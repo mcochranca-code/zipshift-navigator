@@ -3,13 +3,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { createZipShiftApp } from "./index";
 import { closeMySqlPool } from "./db/pool";
 import { resetDatabaseReadiness } from "./db/readiness";
+import { resetDualDatabase } from "./db/dualDatabase";
+import { isServerModuleReady } from "./index";
 
 /**
  * Serverless-safety behavior that needs no database: /api/health always answers 200 JSON,
  * database-backed routes answer 503 JSON when the database is unconfigured, and research and
  * export routes fail closed without a 32+ byte RESEARCH_PSEUDONYM_SECRET.
  */
-const DB_VARS = ["DATABASE_URL", "DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_SSL", "RESEARCH_PSEUDONYM_SECRET", "DEMO_SEED"] as const;
+const DB_VARS = ["LEGACY_DATABASE_URL", "COCKROACH_DATABASE_URL", "DB_MODE", "DATABASE_URL", "DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_SSL", "RESEARCH_PSEUDONYM_SECRET", "DEMO_SEED"] as const;
 const saved: Record<string, string | undefined> = {};
 let server: Server;
 let baseUrl = "";
@@ -33,6 +35,7 @@ beforeEach(async () => {
   for (const name of DB_VARS) delete process.env[name];
   await closeMySqlPool();
   resetDatabaseReadiness();
+  resetDualDatabase();
 });
 
 afterEach(async () => {
@@ -126,5 +129,49 @@ describe("research secret fail-closed", () => {
 
   it("does not affect non-research routes", async () => {
     expect((await get("/api/providers")).status).toBe(200);
+  });
+});
+
+describe("start-up robustness", () => {
+  const TEMPLATE = "mysql://<user>:<password>@<host>:3306/<database>";
+
+  it("finishes module start-up (the serverless adapter refuses a half-started module)", () => {
+    expect(isServerModuleReady()).toBe(true);
+  });
+
+  it("treats a template DATABASE_URL as unset: health 200 db:unconfigured, DB routes 503 JSON", async () => {
+    process.env.DATABASE_URL = TEMPLATE;
+    const health = await get("/api/health");
+    expect(health.status).toBe(200);
+    expect(health.body).toMatchObject({ ok: true, db: "unconfigured" });
+    const cases = await get("/api/cases/mine");
+    expect(cases.status).toBe(503);
+    expect(cases.body.code).toBe("db_unconfigured");
+  });
+
+  it("falls back to DB_* when DATABASE_URL is a template", async () => {
+    Object.assign(process.env, { DATABASE_URL: TEMPLATE, DB_HOST: "127.0.0.1", DB_PORT: "1", DB_USER: "u", DB_PASSWORD: "p", DB_NAME: "n" });
+    const health = await get("/api/health");
+    expect(health.status).toBe(200);
+    expect(health.body.db).toBe("error");
+    const setup = await get("/api/setup/status");
+    expect(setup.status).toBe(503);
+    expect(setup.body.code).toBe("db_unavailable");
+  });
+
+  it("keeps /api/health at 200 db:error when the dual-database adapter cannot start, and other routes at 503 JSON", async () => {
+    // mysql2 throws "Invalid URL" synchronously for this pool URI, as the template value did in production.
+    process.env.LEGACY_DATABASE_URL = TEMPLATE;
+    const health = await get("/api/health");
+    expect(health.status).toBe(200);
+    expect(health.body).toMatchObject({ ok: true, db: "error", databaseMode: "error" });
+    for (const path of ["/api/admin/database-health", "/api/cases/mine", "/api/referrals/status/CASE-2026-ABCDEF"]) {
+      const response = await fetch(`${baseUrl}${path}`);
+      expect(response.status, path).toBeGreaterThanOrEqual(401);
+      expect(response.status, path).not.toBe(500);
+      expect(response.headers.get("content-type"), path).toMatch(/application\/json/);
+      expect(await response.text(), path).not.toMatch(/reading 'has'/);
+    }
+    expect((await fetch(`${baseUrl}/api/providers`)).status).toBe(200);
   });
 });

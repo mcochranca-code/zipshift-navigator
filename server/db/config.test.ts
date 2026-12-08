@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DatabaseConfigError, REQUIRED_TLS, hasDatabaseConfig, mysqlOptionsFromEnv, poolSize } from "./config";
+import { vi } from "vitest";
+import { DatabaseConfigError, REQUIRED_TLS, hasDatabaseConfig, mysqlOptionsFromEnv, poolSize, usableDatabaseUrl } from "./config";
 
 describe("database configuration", () => {
   it("returns null when nothing is configured", () => {
@@ -50,5 +51,26 @@ describe("database configuration", () => {
     expect(poolSize({ VERCEL: "1" })).toBe(2);
     expect(poolSize({})).toBe(8);
     expect(poolSize({ VERCEL: "1", DB_POOL_SIZE: "4" })).toBe(4);
+  });
+
+  it("treats a template or unparseable DATABASE_URL as unset, warns once without the value, and falls back to DB_*", () => {
+    const template = "mysql://<user>:<password>@<host>:3306/<database>";
+    const warnings: string[] = [];
+    expect(usableDatabaseUrl({ DATABASE_URL: template }, (message) => warnings.push(message))).toBeNull();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/placeholders/);
+    expect(warnings[0]).not.toContain("<password>");
+    expect(usableDatabaseUrl({ DATABASE_URL: "not a url at all" }, (message) => warnings.push(message))).toBeNull();
+    expect(warnings[1]).toMatch(/not a valid URL/);
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      expect(hasDatabaseConfig({ DATABASE_URL: template })).toBe(false);
+      expect(mysqlOptionsFromEnv({ DATABASE_URL: template })).toBeNull();
+      const fallback = mysqlOptionsFromEnv({ DATABASE_URL: template, DB_HOST: "gateway01.us-west-2.prod.aws.tidbcloud.com", DB_USER: "u.root", DB_PASSWORD: "p<w>", DB_NAME: "zipshift" })!;
+      expect(fallback).toMatchObject({ host: "gateway01.us-west-2.prod.aws.tidbcloud.com", port: 4000, user: "u.root", password: "p<w>", database: "zipshift" });
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

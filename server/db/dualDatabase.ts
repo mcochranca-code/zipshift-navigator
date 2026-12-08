@@ -194,6 +194,19 @@ export class DualDatabaseAdapter {
 let singleton: DualDatabaseAdapter | undefined;
 /** Returns the process-wide database adapter, creating it on first access. */
 export function getDualDatabase(): DualDatabaseAdapter {
-  singleton ??= new DualDatabaseAdapter();
+  if (singleton) return singleton;
+  try {
+    singleton = new DualDatabaseAdapter();
+  } catch (error) {
+    // Report a bad COCKROACH_/LEGACY_DATABASE_URL as a 503 "misconfigured" (and retry next time),
+    // not as a crash of whatever called it.
+    if (error instanceof DatabaseUnavailableError) throw error;
+    throw new DatabaseUnavailableError("db_misconfigured", `The database adapter could not start: ${error instanceof Error ? error.message : String(error)}`);
+  }
   return singleton;
+}
+
+/** Forgets the adapter so the next call reads the environment again (tests). */
+export function resetDualDatabase() {
+  singleton = undefined;
 }
