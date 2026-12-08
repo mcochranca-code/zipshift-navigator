@@ -1,6 +1,7 @@
 # ZipShift Navigator Documentation
 
 - [`../README.md`](../README.md) — product overview, setup, architecture summary, data model, and validation status.
+- [`deploy-vercel.md`](deploy-vercel.md) — Vercel + TiDB Cloud Starter deployment: same-origin API function, environment variables, automatic migrations, health and 503 behavior.
 - [`API.md`](API.md) — Express API route reference, authentication, authorization, payload conventions, and domain endpoint groups.
 - [`component-hierarchy.md`](component-hierarchy.md) — React shell, product workflows, field operations tree, state boundaries, and extension guidance.
 - [`DUAL_DATABASE_MIGRATION.md`](DUAL_DATABASE_MIGRATION.md) — dual-database refactor strategy, rollout modes, parity checks, and cutover gates.

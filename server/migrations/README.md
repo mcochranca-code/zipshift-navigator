@@ -2,6 +2,12 @@
 
 This directory contains source-controlled SQL migrations for schema changes that are applied to the managed MySQL database through the project migration workflow.
 
+## How migrations run
+
+The API applies every `*.sql` file here automatically, once per process (once per Vercel cold start), in filename order, while holding `GET_LOCK('zipshift_schema_migrations')`. Applied files are recorded in `schema_migrations (name, checksum, applied_at)`. `pnpm db:migrate` does the same on demand. The runner (`server/db/migrate.ts`) rewrites MariaDB-only clauses such as `ADD COLUMN IF NOT EXISTS` / `ADD INDEX IF NOT EXISTS` and multi-clause `ALTER TABLE` into one portable statement per clause guarded by an `information_schema` lookup, so the files stay idempotent on MySQL 8, TiDB, and MariaDB. Write new migrations with `CREATE TABLE IF NOT EXISTS` and one change per `ALTER` clause; avoid ENUMs, engine options, and MariaDB-only syntax.
+
+`20260801_base_schema.sql` creates the core tables (`app_users`, `app_sessions`, `client_profiles`, `saved_resources`, `referral_cases`, `case_events`, `yellowbook_encounters`, `access_feedback`, `generated_reports`, `directory_resources`, `provider_operating_requirements`, `zip_search_aggregates`) so a fresh database such as TiDB Cloud Starter is complete from migrations alone. It is all `CREATE TABLE IF NOT EXISTS`, so existing databases are unchanged. `20261006_add_case_tasks_milestone_links.sql` runs after `20261006_add_longitudinal_milestone_permissions.sql` because its foreign key references `case_milestones`.
+
 The `20260828_add_yellowbook_updated_by_role.sql` migration adds the nullable `yellowbook_encounters.updated_by_role` field. The API writes only the authenticated staff role (`admin` or `researcher`) from the server session; it never trusts a client-supplied attribution value and never stores a staff name in the patient summary card. When privacy mode is enabled, the UI intentionally renders the neutral label `Authorized staff`.
 
 The `20260930_add_study_protocol_consent_foundation.sql` migration establishes the first research-governance boundary: studies, versioned protocol records, study memberships, versioned consent documents, participant consent decisions, and optional study/protocol links on referral cases. Apply it before using the administrator Research foundation panel or linking intake to research participation.
@@ -28,7 +34,7 @@ The website promo video is a deterministic 30-second 1920×1080 motion-graphics 
 
 The `20261015_add_navigator_research_workflows.sql` migration adds additive `research_participant_controls` and `research_assessments` tables. Enrollment is study-scoped and requires an active granted consent; generated pseudonyms and assessment records exclude direct identifiers. Withdrawal marks participant and assessment records inactive, retention changes are auditable, and de-identified CSV exports are logged in `generated_reports`. The integrated researcher workspace now includes the existing-layout Navigator caseload with secure-chat, quiet-hours, FHIR-preview, and stage-advance actions; each meaningful action appends to the existing `case_events` ledger. The Research tab surfaces active protocol/consent versions, consent-gated enrollment, PHQ-9 and PRAPARE-aligned collection, item-9 safety flagging, assessment history, retention controls, withdrawal, and export without replacing the existing Cases, YellowBook, Reports, or Admin research foundation views.
 
-Apply migrations before deploying code that reads or writes their fields, then verify the relevant columns and tables with `SHOW COLUMNS` / `SHOW TABLES`. Migrations are intended to be idempotent for MySQL environments that support `IF NOT EXISTS` clauses.
+Migrations apply automatically before the first database-backed request. To verify, check `schema_migrations` or use `SHOW COLUMNS` / `SHOW TABLES`.
 
 ## 20261016 — Research and secure form completion additions
 

@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac } from "node:crypto";
 
 /**
  * Server-side route policy for research-only accounts (role `researcher`
@@ -77,24 +77,42 @@ export function isResearcherAllowedRoute(method: string, path: string) {
   return RESEARCHER_ALLOWED_ROUTES.some((entry) => entry.method === verb && entry.pattern.test(cleanPath));
 }
 
-let processSecret: string | null = null;
-let warnedAboutSecret = false;
+/** Minimum length of RESEARCH_PSEUDONYM_SECRET, in bytes (UTF-8). */
+export const MIN_RESEARCH_SECRET_BYTES = 32;
+
+export const RESEARCH_SECRET_UNAVAILABLE_MESSAGE = "Research and export features are unavailable until the server's research pseudonym secret is configured.";
+
+/** True when RESEARCH_PSEUDONYM_SECRET is set and at least 32 bytes long. */
+export function isResearchSecretConfigured(env: Record<string, string | undefined> = process.env) {
+  const configured = env.RESEARCH_PSEUDONYM_SECRET;
+  return typeof configured === "string" && Buffer.byteLength(configured, "utf8") >= MIN_RESEARCH_SECRET_BYTES;
+}
 
 /**
- * The server secret behind pseudonymous research IDs. Set
- * RESEARCH_PSEUDONYM_SECRET (32+ random bytes) so IDs stay stable across
- * restarts; without it a per-process secret is used, which still never
- * exposes a case ID but changes the pseudonyms on each restart.
+ * Routes that need the research secret: everything under /api/research and every
+ * export endpoint (…/export, …/export.csv, …/export.pdf). These fail closed with 503
+ * when the secret is missing so pseudonyms can never silently change between instances.
+ */
+export function isResearchOrExportRoute(path: string) {
+  const cleanPath = path.split("?")[0].replace(/\/+$/, "") || "/";
+  return /^\/api\/research(\/|$)/.test(cleanPath) || /\/export(\.[a-z]+)?$/i.test(cleanPath);
+}
+
+export class ResearchSecretMissingError extends Error {
+  constructor() {
+    super(RESEARCH_SECRET_UNAVAILABLE_MESSAGE);
+    this.name = "ResearchSecretMissingError";
+  }
+}
+
+/**
+ * The server secret behind pseudonymous research IDs (RESEARCH_PSEUDONYM_SECRET,
+ * 32+ random bytes, stable across deployments). There is no per-process fallback:
+ * on serverless every instance would mint different pseudonyms, so callers fail closed.
  */
 export function researchPseudonymSecret() {
-  const configured = process.env.RESEARCH_PSEUDONYM_SECRET;
-  if (configured && configured.length >= 16) return configured;
-  if (!processSecret) processSecret = randomBytes(32).toString("hex");
-  if (!warnedAboutSecret && process.env.VITEST !== "true") {
-    warnedAboutSecret = true;
-    console.warn("RESEARCH_PSEUDONYM_SECRET is not set (or shorter than 16 characters); research pseudonyms will change when the server restarts.");
-  }
-  return processSecret;
+  if (!isResearchSecretConfigured()) throw new ResearchSecretMissingError();
+  return process.env.RESEARCH_PSEUDONYM_SECRET as string;
 }
 
 /** Stable, non-reversible research ID for a record: HMAC-SHA256 of its ID under the server secret. */

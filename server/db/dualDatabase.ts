@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Pool as CockroachPool, type QueryResultRow } from "pg";
 import mysql, { type Pool as MySqlPool, type RowDataPacket } from "mysql2/promise";
+import { DatabaseUnavailableError, getMySqlPool, isDatabaseConfigured } from "./pool";
 
 export type DatabaseMode = "legacy" | "shadow" | "cockroach" | "cockroach-readonly-legacy-backup";
 export type DatabaseTarget = "cockroach" | "legacy";
@@ -105,14 +106,19 @@ export class DualDatabaseAdapter {
   private readonly cockroach?: CockroachPool;
   private readonly legacy?: MySqlPool;
   private readonly shadowSampleRate: number;
+  private readonly useSharedPool: boolean;
 
   constructor(options: AdapterOptions = {}) {
     this.mode = options.mode || modeFromEnvironment();
     const cockroachUrl = options.cockroachUrl || process.env.COCKROACH_DATABASE_URL;
-    const legacyUrl = options.legacyUrl || process.env.LEGACY_DATABASE_URL || process.env.DATABASE_URL;
+    // An explicit LEGACY_DATABASE_URL keeps its own pool; otherwise the legacy target is the
+    // primary MySQL-compatible database (DATABASE_URL or DB_*), shared with the rest of the API
+    // so it gets the same TLS settings and serverless pool size.
+    const legacyUrl = options.legacyUrl || process.env.LEGACY_DATABASE_URL;
+    this.useSharedPool = !legacyUrl && options.legacyUrl === undefined && isDatabaseConfigured();
     this.shadowSampleRate = Math.min(1, Math.max(0, options.shadowSampleRate ?? Number(process.env.DB_SHADOW_SAMPLE_RATE || 0.05)));
     this.hasCockroach = Boolean(cockroachUrl);
-    this.hasLegacy = Boolean(legacyUrl);
+    this.hasLegacy = Boolean(legacyUrl) || this.useSharedPool;
     if (cockroachUrl) this.cockroach = new CockroachPool({ connectionString: cockroachUrl, max: Number(process.env.COCKROACH_POOL_SIZE || 8), application_name: "zipshift-navigator" });
     if (legacyUrl) this.legacy = mysql.createPool({ uri: legacyUrl, waitForConnections: true, connectionLimit: Number(process.env.LEGACY_POOL_SIZE || 8), enableKeepAlive: true });
   }
@@ -128,9 +134,10 @@ export class DualDatabaseAdapter {
   }
 
   async queryLegacy<T extends QueryResultRow = QueryResultRow>(sql: string, params: QueryValue[] = [], operation = "legacy-query"): Promise<T[]> {
-    if (!this.legacy) throw new Error("Legacy database is not configured.");
+    const pool = this.legacy ?? (this.useSharedPool ? getMySqlPool() : undefined);
+    if (!pool) throw new DatabaseUnavailableError("db_unconfigured", "The database is not configured.");
     try {
-      const [rows] = await this.legacy.query<RowDataPacket[]>(sql, params);
+      const [rows] = await pool.query<RowDataPacket[]>(sql, params);
       return rows as T[];
     } catch (error) {
       this.parity.recordError("legacy", operation);

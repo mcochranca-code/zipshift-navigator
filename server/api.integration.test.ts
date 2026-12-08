@@ -34,6 +34,8 @@ describeWithDatabase("ZipShift API workflows", () => {
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Test server did not bind to a TCP port.");
     baseUrl = `http://127.0.0.1:${address.port}`;
+    // The first database-backed request applies pending migrations (fresh databases included).
+    await request("/api/setup/status");
 
     adminId = randomUUID();
     const timestamp = Date.now();

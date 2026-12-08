@@ -1,6 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { createServer } from "http";
-import { createPool, type RowDataPacket } from "mysql2/promise";
+import type { RowDataPacket } from "mysql2/promise";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,11 @@ import { withMySqlTransaction } from "./db/transactions";
 import { parseCaseEventInput } from "./caseEvents";
 import { decodeEventCursor, encodeEventCursor, parseLimit } from "./pagination";
 import { accessTier, canAccessIdentifiedData } from "../shared/accessPolicy";
-import { RESEARCHER_FORBIDDEN_MESSAGE, isResearcherAllowedRoute, pseudonymousId } from "./researchAccess";
+import { RESEARCHER_FORBIDDEN_MESSAGE, RESEARCH_SECRET_UNAVAILABLE_MESSAGE, isResearchOrExportRoute, isResearchSecretConfigured, isResearcherAllowedRoute, pseudonymousId } from "./researchAccess";
+import { DatabaseUnavailableError, getMySqlPool, isDatabaseConfigured, isDatabaseConnectionError, lazyPool } from "./db/pool";
+import { loadMigrationFiles, runMigrations } from "./db/migrate";
+import { databaseReadiness, ensureDatabaseReady } from "./db/readiness";
+import { applyDemoSeed, isDemoSeedEnabled } from "./demoSeed";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -128,12 +132,9 @@ interface NavigatorProvider {
   [key: string]: unknown;
 }
 
-const db = createPool({
-  uri: process.env.DATABASE_URL,
-  waitForConnections: true,
-  connectionLimit: 8,
-  enableKeepAlive: true,
-});
+// Resolved lazily: nothing connects until a request needs the database, and an
+// unconfigured database surfaces as a 503 instead of a crash at import time.
+const db = lazyPool;
 
 function now() {
   return Date.now();
@@ -191,11 +192,16 @@ async function loadSession(req: Request): Promise<SessionContext | null> {
   };
 }
 
+/** Secure cookies everywhere except local development over plain http. */
+function useSecureCookies() {
+  return process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL) || process.env.COOKIE_SECURE === "1";
+}
+
 function sendSessionCookie(res: Response, sessionId: string) {
   res.cookie(SESSION_COOKIE, sessionId, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: useSecureCookies(),
     maxAge: SESSION_DURATION_MS,
     path: "/",
   });
@@ -492,6 +498,10 @@ function normalizeYellowBook(row: RowDataPacket) {
 }
 
 async function importDirectoryOnce() {
+  const records = directoryResources as DirectoryRecord[];
+  // Skip the per-record upserts on cold starts once every bundled record is present.
+  const [countRows] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS count FROM directory_resources WHERE source_id IN (${records.map(() => "?").join(", ")})`, records.map((record) => record.sourceId));
+  if (Number(countRows[0]?.count || 0) >= records.length) return;
   const importedAt = now();
   for (const record of directoryResources as DirectoryRecord[]) {
     const canonicalProvider = findCanonicalProvider(record);
@@ -512,6 +522,8 @@ async function importDirectoryOnce() {
 }
 
 async function seedIntakePacketLibrary() {
+  const [countRows] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS count FROM intake_packet_forms WHERE slug IN (${INTAKE_PACKET_SEEDS.map(() => "?").join(", ")}) AND storage_url IN (${INTAKE_PACKET_SEEDS.map(() => "?").join(", ")})`, [...INTAKE_PACKET_SEEDS.map((seed) => seed[0]), ...INTAKE_PACKET_SEEDS.map((seed) => seed[6])]);
+  if (Number(countRows[0]?.count || 0) >= INTAKE_PACKET_SEEDS.length) return;
   const timestamp = now();
   for (const [slug, title, category, description, requiredRole, fileName, storageUrl, pageCount] of INTAKE_PACKET_SEEDS) {
     await db.execute(
@@ -593,12 +605,116 @@ async function recordAccessOutcome({ caseId, value, source, actorUserId, actorRo
   return { id: outcomeId, createdAt };
 }
 
-/** Creates the Express app, initializing required seed data and API routes. */
-export async function createZipShiftApp() {
+/** Routes that answer from bundled data and never touch the database. */
+const DATABASE_FREE_ROUTES = new Set(["/api/health", "/api/providers", "/api/coverage/zips", "/api/emergency-resources", "/api/county-resources"]);
+
+function apiPath(req: Request) {
+  return (req.originalUrl || req.url).split("?")[0].replace(/\/+$/, "") || "/";
+}
+
+/**
+ * Schema migrations plus reference-data seeding, run at most once per process
+ * (per serverless cold start) and retried on the next request if it fails.
+ */
+async function prepareDatabase() {
+  if (process.env.DB_AUTO_MIGRATE !== "0") {
+    const connection = await getMySqlPool().getConnection();
+    try {
+      await runMigrations(connection, loadMigrationFiles());
+    } finally {
+      connection.release();
+    }
+  }
+  await importDirectoryOnce();
+  await seedIntakePacketLibrary();
+  await applyDemoSeed(db, { enabled: isDemoSeedEnabled(), newId: randomUUID });
+}
+
+/** Pings the database for /api/health without running migrations. */
+async function databaseHealth(): Promise<"ok" | "unconfigured" | "error"> {
+  if (!isDatabaseConfigured()) return "unconfigured";
+  try {
+    const ping = db.query("SELECT 1 AS ok");
+    await Promise.race([ping, new Promise((_, reject) => setTimeout(() => reject(new Error("Database health check timed out.")), 4000).unref())]);
+    return "ok";
+  } catch {
+    return "error";
+  }
+}
+
+/** Express 4 does not forward rejected promises; route them to the error handler instead of hanging the request. */
+function forwardAsyncErrors(app: express.Express) {
+  for (const method of ["get", "post", "put", "patch", "delete", "all", "use"] as const) {
+    const original = (app[method] as (...args: unknown[]) => unknown).bind(app);
+    (app as unknown as Record<string, unknown>)[method] = (...args: unknown[]) => {
+      if (method === "get" && args.length === 1 && typeof args[0] === "string") return original(...args);
+      return original(...args.map((arg) => typeof arg === "function" && (arg as (...a: unknown[]) => unknown).length < 4
+        ? (req: Request, res: Response, next: NextFunction) => {
+            try {
+              const result = (arg as (req: Request, res: Response, next: NextFunction) => unknown)(req, res, next);
+              if (result && typeof (result as Promise<unknown>).catch === "function") (result as Promise<unknown>).catch(next);
+            } catch (error) {
+              next(error);
+            }
+          }
+        : arg));
+    };
+  }
+}
+
+export type ZipShiftAppOptions = {
+  /** Serve the built SPA from dist/public with an index.html fallback (off on Vercel, where the CDN serves it). */
+  serveStatic?: boolean;
+};
+
+/** Creates the Express app. Database work is deferred to the first request that needs it. */
+export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
+  const serveStatic = options.serveStatic ?? true;
   const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
+  forwardAsyncErrors(app);
 
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true }));
+
+  app.get("/api/health", async (_req, res) => {
+    const dbStatus = await databaseHealth();
+    res.set("Cache-Control", "no-store").json({
+      ok: true,
+      db: dbStatus,
+      schema: databaseReadiness().state,
+      researchExports: isResearchSecretConfigured() ? "enabled" : "disabled",
+      demoSeed: isDemoSeedEnabled(),
+      databaseMode: getDualDatabase().mode,
+    });
+  });
+
+  // Fail closed: research and export endpoints need a stable pseudonym secret of 32+ bytes.
+  app.use("/api", (req, res, next) => {
+    if (isResearchOrExportRoute(apiPath(req)) && !isResearchSecretConfigured()) {
+      res.status(503).json({ error: RESEARCH_SECRET_UNAVAILABLE_MESSAGE, code: "research_secret_missing" });
+      return;
+    }
+    next();
+  });
+
+  // Database gate: 503 JSON when unconfigured; otherwise migrate/seed once per cold start.
+  app.use("/api", async (req, res, next) => {
+    if (DATABASE_FREE_ROUTES.has(apiPath(req))) return next();
+    if (!isDatabaseConfigured()) {
+      res.status(503).json({ error: "The database is not configured for this deployment.", code: "db_unconfigured" });
+      return;
+    }
+    try {
+      await ensureDatabaseReady(prepareDatabase);
+      next();
+    } catch (error) {
+      console.error("ZipShift database is not ready", error instanceof Error ? error.message : error);
+      const code = error instanceof DatabaseUnavailableError ? error.code : "db_unavailable";
+      res.status(503).json({ error: "The database is temporarily unavailable. Please try again shortly.", code });
+    }
+  });
 
   // Least privilege for research-only accounts, enforced before any handler:
   // only the allowlisted de-identified, aggregate, and pseudonymous routes
@@ -615,10 +731,6 @@ export async function createZipShiftApp() {
       .catch(next);
   });
 
-  await importDirectoryOnce();
-  await seedIntakePacketLibrary();
-
-  app.get("/api/health", (_req, res) => res.json({ ok: true, databaseMode: getDualDatabase().mode }));
   app.get("/api/admin/database-parity", async (req, res) => {
     const session = await requireRole(req, res, ["admin"]);
     if (!session) return;
@@ -708,7 +820,8 @@ export async function createZipShiftApp() {
     const timestamp = now();
     await db.execute("DELETE FROM password_reset_tokens WHERE user_id = ? OR expires_at < ?", [rows[0].id, timestamp]);
     await db.execute("INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)", [randomUUID(), rows[0].id, createHash("sha256").update(rawToken).digest("hex"), timestamp + 30 * 60 * 1000, timestamp]);
-    res.json({ message: generic, ...(process.env.NODE_ENV !== "production" ? { resetToken: rawToken } : {}) });
+    // Never echo the reset token from a deployed environment (Vercel sets VERCEL even on preview builds).
+    res.json({ message: generic, ...(process.env.NODE_ENV !== "production" && !process.env.VERCEL ? { resetToken: rawToken } : {}) });
   });
 
   app.post("/api/auth/reset-password", async (req, res) => {
@@ -727,7 +840,7 @@ export async function createZipShiftApp() {
   app.post("/api/auth/logout", async (req, res) => {
     const session = await getSession(req);
     if (session) await db.execute("DELETE FROM app_sessions WHERE id = ?", [session.id]);
-    res.clearCookie(SESSION_COOKIE, { path: "/" });
+    res.clearCookie(SESSION_COOKIE, { path: "/", httpOnly: true, sameSite: "lax", secure: useSecureCookies() });
     res.json({ success: true });
   });
 
@@ -1946,7 +2059,7 @@ export async function createZipShiftApp() {
     const session = await requireRole(req, res, ["admin", "researcher"]); if (!session) return;
     const query = session.user.role === "admin" ? "" : "JOIN study_memberships m ON m.study_id = s.id AND m.user_id = ? AND m.is_active = TRUE";
     const params = session.user.role === "admin" ? [] : [session.user.id];
-    const [rows] = await db.query<RowDataPacket[]>(`SELECT s.*, owner.display_name AS owner_name FROM studies s ${query} ORDER BY s.updated_at DESC`, params);
+    const [rows] = await db.query<RowDataPacket[]>(`SELECT s.*, owner.display_name AS owner_name FROM studies s ${query} LEFT JOIN app_users owner ON owner.id = s.owner_user_id ORDER BY s.updated_at DESC`, params);
     res.json({ studies: rows.map(normalizeStudy) });
   });
 
@@ -2239,11 +2352,22 @@ export async function createZipShiftApp() {
     }
   });
 
-  const staticPath = process.env.NODE_ENV === "production" ? path.resolve(__dirname, "public") : path.resolve(__dirname, "..", "dist", "public");
-  app.use(express.static(staticPath));
-  app.get("*", (_req, res) => res.sendFile(path.join(staticPath, "index.html")));
+  app.all("/api/*", (_req, res) => res.status(404).json({ error: "API route not found." }));
+
+  if (serveStatic) {
+    const staticPath = process.env.NODE_ENV === "production" ? path.resolve(__dirname, "public") : path.resolve(__dirname, "..", "dist", "public");
+    app.use(express.static(staticPath));
+    app.get("*", (_req, res) => res.sendFile(path.join(staticPath, "index.html")));
+  }
 
   app.use((error: Error, _req: Request, res: Response, _next: NextFunction) => {
+    if (res.headersSent) return;
+    if (isDatabaseConnectionError(error)) {
+      console.error("ZipShift database unavailable", error.message);
+      const code = error instanceof DatabaseUnavailableError ? error.code : "db_unavailable";
+      res.status(503).json({ error: "The database is temporarily unavailable. Please try again shortly.", code });
+      return;
+    }
     console.error(error);
     res.status(500).json({ error: "An unexpected server error occurred." });
   });
@@ -2254,13 +2378,16 @@ export async function createZipShiftApp() {
 /** Starts the HTTP server on `PORT` or the default application port. */
 export async function startServer() {
   const app = await createZipShiftApp();
+  // Warm the schema in the background so the first request is fast; failures retry on demand.
+  if (isDatabaseConfigured()) ensureDatabaseReady(prepareDatabase).catch((error) => console.error("ZipShift database preparation failed; it will retry on the next request.", error instanceof Error ? error.message : error));
   const server = createServer(app);
   const port = Number(process.env.PORT || 3000);
   server.listen(port, () => console.log(`ZipShift API server listening on port ${port}`));
   return server;
 }
 
-if (process.env.VITEST !== "true") {
+// Serverless runtimes import this module for createZipShiftApp and must not open a port.
+if (process.env.VITEST !== "true" && !process.env.VERCEL && process.env.ZIPSHIFT_SERVERLESS !== "1") {
   startServer().catch((error) => {
     console.error("Unable to start ZipShift API server", error);
     process.exitCode = 1;

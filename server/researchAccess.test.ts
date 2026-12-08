@@ -98,3 +98,24 @@ describe("pseudonymous research IDs", () => {
     expect(first).not.toContain("case-123");
   });
 });
+
+describe("research secret configuration", () => {
+  it("requires RESEARCH_PSEUDONYM_SECRET to be at least 32 bytes", async () => {
+    const { isResearchSecretConfigured } = await import("./researchAccess");
+    expect(isResearchSecretConfigured({})).toBe(false);
+    expect(isResearchSecretConfigured({ RESEARCH_PSEUDONYM_SECRET: "a".repeat(31) })).toBe(false);
+    expect(isResearchSecretConfigured({ RESEARCH_PSEUDONYM_SECRET: "a".repeat(32) })).toBe(true);
+    // Byte length, not character count: 11 three-byte characters = 33 bytes.
+    expect(isResearchSecretConfigured({ RESEARCH_PSEUDONYM_SECRET: "€".repeat(11) })).toBe(true);
+  });
+
+  it("identifies research and export routes", async () => {
+    const { isResearchOrExportRoute } = await import("./researchAccess");
+    for (const path of ["/api/research/studies", "/api/research", "/api/research/access-outcomes.csv?x=1", "/api/staff/reports/export", "/api/staff/yellowbook/abc/export.pdf", "/api/research/studies/s/export.csv"]) {
+      expect(isResearchOrExportRoute(path), path).toBe(true);
+    }
+    for (const path of ["/api/health", "/api/researchers", "/api/staff/reports/summary", "/api/directory"]) {
+      expect(isResearchOrExportRoute(path), path).toBe(false);
+    }
+  });
+});

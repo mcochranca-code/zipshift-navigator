@@ -24,6 +24,7 @@ Use this table of contents to find the architecture diagrams, API contract, migr
 | Area | Primary links | Implementation pointers |
 | --- | --- | --- |
 | Getting started | [Local development](#local-development), [API surface](#api-surface) | [`package.json`](package.json), [`vitest.config.ts`](vitest.config.ts) |
+| Deploy (Vercel + TiDB) | [Vercel deployment guide](docs/deploy-vercel.md), [Deploying on Vercel](#deploying-on-vercel) | [`vercel.json`](vercel.json), [`api/index.mjs`](api/index.mjs), [`server/vercel.ts`](server/vercel.ts), [`server/db/migrate.ts`](server/db/migrate.ts) |
 | Architecture | [PlantUML source](docs/zipshift-architecture.puml), [SVG architecture export](docs/zipshift-architecture.svg), [Mermaid architecture](docs/architecture.mmd) | [`server/index.ts`](server/index.ts), [`server/db/dualDatabase.ts`](server/db/dualDatabase.ts) |
 | API and data model | [API reference](docs/API.md), [data-model/API review](docs/data-model-and-api-review.md), [database schema](docs/database-schema.mmd) | [`server/caseEvents.ts`](server/caseEvents.ts), [`server/pagination.ts`](server/pagination.ts) |
 | Performance and security | [Implementation plan](docs/performance-security-compliance-implementation-plan.md), [security/user journeys](docs/user-journeys.mmd) | [`server/db/transactions.ts`](server/db/transactions.ts), [`server/pagination.test.ts`](server/pagination.test.ts), [`server/db/transactions.test.ts`](server/db/transactions.test.ts) |
@@ -216,7 +217,7 @@ pnpm-lock.yaml               Reproducible dependency lockfile
 
 ## Local development
 
-Requirements are Node.js 20.19+ (or 22.12+), pnpm 10.x, and MySQL/MariaDB for API-backed flows. Install dependencies and run the checks:
+Requirements are Node.js 22, pnpm 10.x, and a MySQL-compatible database (TiDB, MySQL 8, or MariaDB) for API-backed flows. Install dependencies and run the checks:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -231,7 +232,22 @@ Start the combined development environment with `pnpm run dev`. The Vite client 
 pnpm run preview -- --host 0.0.0.0 --port 4173
 ```
 
-Use environment variables for database and storage configuration. Never commit credentials, session secrets, signed URLs, private PDFs, or production data. Apply migrations in filename order using the deployment process before enabling a new workflow in production.
+Use environment variables for database and storage configuration. Never commit credentials, session secrets, signed URLs, private PDFs, or production data. Migrations in `server/migrations` are applied automatically (once per process or serverless cold start, under `GET_LOCK`, tracked in `schema_migrations`); `pnpm db:migrate` applies them on demand.
+
+## Deploying on Vercel
+
+The frontend and the Express API deploy together as one Vercel project on one origin: static files come from `dist/public`, and every `/api/*` request runs the Express app in the `api/index.mjs` function (Node.js 22). The database is TiDB Cloud Starter (or any MySQL 8-compatible database) over verified TLS. The full guide is [`docs/deploy-vercel.md`](docs/deploy-vercel.md).
+
+Environment variables (names only; see the guide for values):
+
+| Variable | Purpose |
+| --- | --- |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | TiDB / MySQL connection (port 4000 for TiDB). Or set `DATABASE_URL` instead. |
+| `RESEARCH_PSEUDONYM_SECRET` | 32+ byte secret for research pseudonyms. Without it, research and export endpoints return 503 and everything else works. |
+| `DEMO_SEED` | `1` loads clearly fictional demo resources for a public demo. |
+| `DB_POOL_SIZE`, `DB_AUTO_MIGRATE` | Optional tuning (pool size per instance; `0` turns off automatic migrations). |
+
+`/api/health` always answers 200 JSON with `db: "ok" | "unconfigured" | "error"`. Without a database, the other database-backed routes answer 503 JSON. Sessions live in the `app_sessions` table behind an `HttpOnly`, `Secure`, `SameSite=Lax` cookie, so no session secret is needed and they work across serverless instances.
 
 ## API surface
 
