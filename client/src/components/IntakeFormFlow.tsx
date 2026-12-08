@@ -1,8 +1,93 @@
 import { useState } from "react";
 import { CONTACT_PREFERENCES, CONTACT_PREFERENCE_LABELS, HOUSING_STATUSES, HOUSING_STATUS_LABELS, contactNeedsPhone, isContactPreference } from "../../../shared/accessOutcomes";
 
+/** Every client-facing string in the intake flow, in English and Spanish (brief (c)8). */
+export const INTAKE_COPY = {
+  en: {
+    title: "Ask for help",
+    back: "Go back",
+    progress: "Step {step} of 4",
+    step1: "About you",
+    firstName: "First name or nickname *",
+    firstNamePlaceholder: "First name",
+    lastName: "Last name (optional)",
+    lastNamePlaceholder: "Last name",
+    dob: "Date of birth (optional)",
+    phone: "Phone number (optional)",
+    email: "Email (optional)",
+    step2: "What you need",
+    housing: "Where are you staying right now? (optional)",
+    skip: "Skip this question",
+    income: "Money you get each month (optional)",
+    familySize: "How many people are in your family?",
+    services: "What do you need help with? *",
+    step3: "Papers",
+    papersHelp: "Check the papers you have. Do not upload anything. You can ask for help even if you have no papers.",
+    photoId: "Photo ID",
+    proofOfIncome: "Proof of income",
+    medicalRecords: "Medical records",
+    step4: "Privacy and consent",
+    age: "I am 18 or older, or I have a parent or guardian's OK *",
+    locationPrivacy: "Location privacy",
+    hideLocation: "Hide my location from other people",
+    consent: "I agree to share my information with service groups so they can help me *",
+    sdoh: "You can use where I'm staying to learn who gets help and what gets in the way. (Optional. Researchers only see totals, never your name. If you leave this unchecked, we don't save it.)",
+    reach: "How can we reach you?",
+    accessibility: "Access needs",
+    backButton: "Back",
+    next: "Next",
+    submit: "Send",
+    submitting: "Sending…",
+    failed: "We couldn't send your form. Please try again.",
+    services_list: { "Emergency Shelter": "A place to stay tonight", "Food Assistance": "Food", "Medical Care": "Medical care", "Mental Health": "Mental health", Housing: "Housing", Transportation: "Rides or bus help", "Legal Help": "Legal help", Employment: "A job", "Documents/ID": "Papers or ID" } as Record<string, string>,
+    access_list: { "Large Print": "Large print", "Audio Format": "Audio", "Sign Language Interpreter": "Sign language interpreter", "Service Animal Accommodation": "Service animal" } as Record<string, string>,
+  },
+  es: {
+    title: "Pedir ayuda",
+    back: "Volver",
+    progress: "Paso {step} de 4",
+    step1: "Sobre usted",
+    firstName: "Nombre o apodo *",
+    firstNamePlaceholder: "Nombre",
+    lastName: "Apellido (opcional)",
+    lastNamePlaceholder: "Apellido",
+    dob: "Fecha de nacimiento (opcional)",
+    phone: "Número de teléfono (opcional)",
+    email: "Correo electrónico (opcional)",
+    step2: "Lo que necesita",
+    housing: "¿Dónde se está quedando ahora? (opcional)",
+    skip: "Saltar esta pregunta",
+    income: "Dinero que recibe cada mes (opcional)",
+    familySize: "¿Cuántas personas hay en su familia?",
+    services: "¿Con qué necesita ayuda? *",
+    step3: "Papeles",
+    papersHelp: "Marque los papeles que tiene. No suba nada. Puede pedir ayuda aunque no tenga papeles.",
+    photoId: "Identificación con foto",
+    proofOfIncome: "Comprobante de ingresos",
+    medicalRecords: "Expediente médico",
+    step4: "Privacidad y consentimiento",
+    age: "Tengo 18 años o más, o tengo el permiso de un padre o tutor *",
+    locationPrivacy: "Privacidad de ubicación",
+    hideLocation: "Ocultar mi ubicación a otras personas",
+    consent: "Acepto compartir mi información con grupos de servicio para que me ayuden *",
+    sdoh: "Pueden usar dónde me quedo para saber quién recibe ayuda y qué lo impide. (Opcional. Los investigadores solo ven totales, nunca su nombre. Si no marca esto, no lo guardamos.)",
+    reach: "¿Cómo podemos comunicarnos con usted?",
+    accessibility: "Necesidades de acceso",
+    backButton: "Atrás",
+    next: "Siguiente",
+    submit: "Enviar",
+    submitting: "Enviando…",
+    failed: "No pudimos enviar su formulario. Intente de nuevo.",
+    services_list: { "Emergency Shelter": "Un lugar para quedarse esta noche", "Food Assistance": "Comida", "Medical Care": "Atención médica", "Mental Health": "Salud mental", Housing: "Vivienda", Transportation: "Transporte o ayuda con el autobús", "Legal Help": "Ayuda legal", Employment: "Trabajo", "Documents/ID": "Papeles o identificación" } as Record<string, string>,
+    access_list: { "Large Print": "Letra grande", "Audio Format": "Audio", "Sign Language Interpreter": "Intérprete de lenguaje de señas", "Service Animal Accommodation": "Animal de servicio" } as Record<string, string>,
+  },
+} as const;
+
+const SERVICE_VALUES = ["Emergency Shelter", "Food Assistance", "Medical Care", "Mental Health", "Housing", "Transportation", "Legal Help", "Employment", "Documents/ID"];
+const ACCESS_VALUES = ["Large Print", "Audio Format", "Sign Language Interpreter", "Service Animal Accommodation"];
+
 interface IntakeFormProps {
-  /** Language for the client-facing copy that has Spanish so far. */
+  /** Language for every client-facing string (English and Spanish).*/
   language?: "en" | "es";
   onBack: () => void;
   onSubmit: (data: IntakeData, referralId?: string) => void;
@@ -37,6 +122,7 @@ interface IntakeData {
 }
 
 export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: IntakeFormProps) {
+  const c = INTAKE_COPY[language];
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -116,14 +202,14 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.error || "Failed to submit intake form");
+        throw new Error(c.failed);
       }
 
       const data = await response.json() as { referralId?: string };
       onSubmit(formData, data.referralId);
       // Referral ID: data.referralId is available for confirmation screen
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to submit form");
+      setError(err instanceof Error && err.message ? err.message : c.failed);
       setLoading(false);
     }
   };
@@ -132,12 +218,12 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
     <div className="min-h-screen bg-white flex flex-col">
       {/* Header */}
       <div className="bg-blue-600 text-white p-4 flex items-center gap-3">
-        <button onClick={onBack} className="text-2xl">‹</button>
-        <h1 className="text-xl font-bold">Intake Form</h1>
+        <button type="button" onClick={onBack} className="text-2xl" aria-label={c.back}><span aria-hidden="true">‹</span></button>
+        <h1 className="text-xl font-bold">{c.title}</h1>
       </div>
 
       {/* Progress Indicator */}
-      <div className="flex gap-2 p-4 bg-gray-100">
+      <div className="flex gap-2 p-4 bg-gray-100" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={step} aria-label={c.progress.replace("{step}", String(step))}>
         {[1, 2, 3, 4].map((s) => (
           <div
             key={s}
@@ -160,32 +246,35 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
         {/* Step 1: Personal Information */}
         {step === 1 && (
           <div className="space-y-4">
-            <h2 className="text-lg font-bold">Personal Information</h2>
+            <h2 className="text-lg font-bold">{c.step1}</h2>
             <div>
-              <label className="block text-sm font-medium mb-1">First name or nickname *</label>
+              <label htmlFor="intake-first-name" className="block text-sm font-medium mb-1">{c.firstName}</label>
               <input
+                id="intake-first-name"
                 type="text"
                 value={formData.firstName}
                 onChange={(e) => handleInputChange("firstName", e.target.value)}
                 className="w-full border rounded px-3 py-2"
-                placeholder="First name"
+                placeholder={c.firstNamePlaceholder}
                 disabled={loading}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Last name (optional)</label>
+              <label htmlFor="intake-last-name" className="block text-sm font-medium mb-1">{c.lastName}</label>
               <input
+                id="intake-last-name"
                 type="text"
                 value={formData.lastName}
                 onChange={(e) => handleInputChange("lastName", e.target.value)}
                 className="w-full border rounded px-3 py-2"
-                placeholder="Last name"
+                placeholder={c.lastNamePlaceholder}
                 disabled={loading}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Date of birth (optional)</label>
+              <label htmlFor="intake-dob" className="block text-sm font-medium mb-1">{c.dob}</label>
               <input
+                id="intake-dob"
                 type="date"
                 value={formData.dateOfBirth}
                 onChange={(e) => handleInputChange("dateOfBirth", e.target.value)}
@@ -194,8 +283,9 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Phone Number</label>
+              <label htmlFor="intake-phone" className="block text-sm font-medium mb-1">{c.phone}</label>
               <input
+                id="intake-phone"
                 type="tel"
                 value={formData.phone}
                 onChange={(e) => handleInputChange("phone", e.target.value)}
@@ -205,8 +295,9 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Email</label>
+              <label htmlFor="intake-email" className="block text-sm font-medium mb-1">{c.email}</label>
               <input
+                id="intake-email"
                 type="email"
                 value={formData.email}
                 onChange={(e) => handleInputChange("email", e.target.value)}
@@ -221,9 +312,9 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
         {/* Step 2: Situation Assessment */}
         {step === 2 && (
           <div className="space-y-4">
-            <h2 className="text-lg font-bold">Your Situation</h2>
+            <h2 className="text-lg font-bold">{c.step2}</h2>
             <div>
-              <label htmlFor="intake-housing-status" className="block text-sm font-medium mb-2">Where are you staying right now? (optional)</label>
+              <label htmlFor="intake-housing-status" className="block text-sm font-medium mb-2">{c.housing}</label>
               <select
                 id="intake-housing-status"
                 value={formData.housingStatus}
@@ -231,13 +322,14 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                 className="w-full border rounded px-3 py-2"
                 disabled={loading}
               >
-                <option value="">Skip this question</option>
-                {HOUSING_STATUSES.map((status) => <option key={status} value={status}>{HOUSING_STATUS_LABELS[status].en}</option>)}
+                <option value="">{c.skip}</option>
+                {HOUSING_STATUSES.map((status) => <option key={status} value={status}>{HOUSING_STATUS_LABELS[status][language]}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">Monthly Income</label>
+              <label htmlFor="intake-income" className="block text-sm font-medium mb-2">{c.income}</label>
               <input
+                id="intake-income"
                 type="text"
                 value={formData.monthlyIncome}
                 onChange={(e) => handleInputChange("monthlyIncome", e.target.value)}
@@ -247,8 +339,9 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">Family Size</label>
+              <label htmlFor="intake-family-size" className="block text-sm font-medium mb-2">{c.familySize}</label>
               <input
+                id="intake-family-size"
                 type="number"
                 min="1"
                 value={formData.familySize}
@@ -258,9 +351,9 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">What services do you need? *</label>
+              <p className="block text-sm font-medium mb-2">{c.services}</p>
               <div className="space-y-2">
-                {["Emergency Shelter", "Food Assistance", "Medical Care", "Mental Health", "Housing", "Transportation", "Legal Help", "Employment", "Documents/ID"].map((service) => (
+                {SERVICE_VALUES.map((service) => (
                   <label key={service} className="flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -269,7 +362,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                       className="w-4 h-4"
                       disabled={loading}
                     />
-                    <span className="text-sm">{service}</span>
+                    <span className="text-sm">{c.services_list[service] || service}</span>
                   </label>
                 ))}
               </div>
@@ -280,9 +373,9 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
         {/* Step 3: Documents */}
         {step === 3 && (
           <div className="space-y-4">
-            <h2 className="text-lg font-bold">Documents</h2>
+            <h2 className="text-lg font-bold">{c.step3}</h2>
             {/* No uploads on the client path (brief (c)4, Privacy 2): just tick what you have. */}
-            <p className="text-sm text-gray-600 mb-4">{language === "es" ? "Marque los papeles que tiene. No suba nada. Puede pedir ayuda aunque no tenga papeles." : "Check the papers you have. Do not upload anything. You can ask for help even if you have no papers."}</p>
+            <p className="text-sm text-gray-600 mb-4">{c.papersHelp}</p>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -291,7 +384,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                 className="w-4 h-4"
                 disabled={loading}
               />
-              <span className="text-sm">Photo ID</span>
+              <span className="text-sm">{c.photoId}</span>
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -301,7 +394,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                 className="w-4 h-4"
                 disabled={loading}
               />
-              <span className="text-sm">Proof of Income</span>
+              <span className="text-sm">{c.proofOfIncome}</span>
             </label>
             <label className="flex items-center gap-2">
               <input
@@ -311,7 +404,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                 className="w-4 h-4"
                 disabled={loading}
               />
-              <span className="text-sm">Medical Records</span>
+              <span className="text-sm">{c.medicalRecords}</span>
             </label>
           </div>
         )}
@@ -319,7 +412,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
         {/* Step 4: Privacy & Consent */}
         {step === 4 && (
           <div className="space-y-4">
-            <h2 className="text-lg font-bold">Privacy & Consent</h2>
+            <h2 className="text-lg font-bold">{c.step4}</h2>
             
             <div className="bg-blue-50 border border-blue-200 rounded p-3">
               <label className="flex items-start gap-2">
@@ -330,14 +423,12 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                   className="w-4 h-4 mt-1"
                   disabled={loading}
                 />
-                <span className="text-sm">
-                  I confirm I am 18 years or older (or have guardian consent) *
-                </span>
+                <span className="text-sm">{c.age}</span>
               </label>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Location Privacy</label>
+              <p className="block text-sm font-medium mb-2">{c.locationPrivacy}</p>
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -346,7 +437,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                   className="w-4 h-4"
                   disabled={loading}
                 />
-                <span className="text-sm">Hide my location from other users</span>
+                <span className="text-sm">{c.hideLocation}</span>
               </label>
             </div>
 
@@ -359,9 +450,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                   className="w-4 h-4 mt-1"
                   disabled={loading}
                 />
-                <span className="text-sm">
-                  I consent to sharing my information with service providers to help connect me with resources *
-                </span>
+                <span className="text-sm">{c.consent}</span>
               </label>
             </div>
 
@@ -374,14 +463,12 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                   className="w-4 h-4 mt-1"
                   disabled={loading}
                 />
-                <span className="text-sm">
-                  You can use where I'm staying to understand who gets help and what gets in the way. (Optional. Researchers only see totals, never your name. If you leave this unchecked, we don't save it.)
-                </span>
+                <span className="text-sm">{c.sdoh}</span>
               </label>
             </div>}
 
             <div>
-              <label htmlFor="intake-contact-preference" className="block text-sm font-medium mb-2">How can we reach you?</label>
+              <label htmlFor="intake-contact-preference" className="block text-sm font-medium mb-2">{c.reach}</label>
               <select
                 id="intake-contact-preference"
                 value={formData.contactPreference}
@@ -389,14 +476,14 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                 className="w-full border rounded px-3 py-2"
                 disabled={loading}
               >
-                {CONTACT_PREFERENCES.map((preference) => <option key={preference} value={preference}>{CONTACT_PREFERENCE_LABELS[preference].en}</option>)}
+                {CONTACT_PREFERENCES.map((preference) => <option key={preference} value={preference}>{CONTACT_PREFERENCE_LABELS[preference][language]}</option>)}
               </select>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Accessibility Needs</label>
+              <p className="block text-sm font-medium mb-2">{c.accessibility}</p>
               <div className="space-y-2">
-                {["Large Print", "Audio Format", "Sign Language Interpreter", "Service Animal Accommodation"].map((need) => (
+                {ACCESS_VALUES.map((need) => (
                   <label key={need} className="flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -405,7 +492,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
                       className="w-4 h-4"
                       disabled={loading}
                     />
-                    <span className="text-sm">{need}</span>
+                    <span className="text-sm">{c.access_list[need] || need}</span>
                   </label>
                 ))}
               </div>
@@ -421,7 +508,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
           disabled={step === 1 || loading}
           className="flex-1 px-4 py-3 border rounded font-medium disabled:opacity-50"
         >
-          Back
+          {c.backButton}
         </button>
         {step < 4 ? (
           <button
@@ -429,7 +516,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
             disabled={!canProceed() || loading}
             className="flex-1 px-4 py-3 bg-blue-600 text-white rounded font-medium disabled:opacity-50"
           >
-            Next
+            {c.next}
           </button>
         ) : (
           <button
@@ -437,7 +524,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
             disabled={!canProceed() || loading}
             className="flex-1 px-4 py-3 bg-green-600 text-white rounded font-medium disabled:opacity-50"
           >
-            {loading ? "Submitting..." : "Submit"}
+            {loading ? c.submitting : c.submit}
           </button>
         )}
       </div>
