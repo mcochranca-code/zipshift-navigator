@@ -48,7 +48,7 @@ Set these in **Vercel → Project → Settings → Environment Variables** (Prod
 \* Use either `DATABASE_URL` or the four `DB_HOST`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` values.
 
 Vercel sets `VERCEL` and `NODE_ENV=production` itself; both turn on `Secure` cookies and stop the module from opening its own port.
-Existing optional variables keep their meaning: `BUILT_IN_FORGE_API_URL` / `BUILT_IN_FORGE_API_KEY` (managed PDF storage for the intake packet library), `DB_MODE`, `COCKROACH_DATABASE_URL`, `LEGACY_DATABASE_URL` (dual-database rollout; leave unset for TiDB).
+Existing optional variables keep their meaning: `BUILT_IN_FORGE_API_URL` / `BUILT_IN_FORGE_API_KEY` (managed PDF storage for the intake packet library), `DB_MODE`, `COCKROACH_DATABASE_URL`, `LEGACY_DATABASE_URL` (dual-database rollout; leave unset for TiDB). A `DATABASE_URL`, `LEGACY_DATABASE_URL`, or `COCKROACH_DATABASE_URL` that is not a valid URL or still holds template placeholders such as `<host>` is ignored with a warning (the value is never logged); an ignored `LEGACY_DATABASE_URL` falls back to the primary `DATABASE_URL`/`DB_*` pool. Delete such placeholder values rather than relying on this.
 
 ## Deploy steps
 

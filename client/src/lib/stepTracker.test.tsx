@@ -82,7 +82,7 @@ describe("<StepTracker />", () => {
     act(() => container.querySelector<HTMLButtonElement>('[data-step-kind="called"]')!.click());
     act(() => container.querySelector<HTMLButtonElement>('[data-step-kind="blocked_requirement"]')!.click());
     act(() => container.querySelector<HTMLButtonElement>('[data-step-requirement="proof_of_address"]')!.click());
-    expect(container.querySelector("[data-step-list]")!.textContent).toMatch(/I called.*They asked for something I didn't have: Proof of address/s);
+    expect(container.querySelector("[data-step-list]")!.textContent).toMatch(/I called[\s\S]*They asked for something I didn't have: Proof of address/);
     expect(container.querySelector('[data-barrier="no_address"]')!.getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelectorAll("[data-barrier]")).toHaveLength(13);
     expect(container.querySelector("[data-self-report] textarea, [data-self-report] input[type=text]")).toBeNull();
