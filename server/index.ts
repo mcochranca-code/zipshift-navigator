@@ -9,7 +9,7 @@ import providersData from "../client/src/data/providers.json";
 import { hashPassword, validateEmail, validateLogicalAge, validatePassword, verifyPassword } from "./authUtils";
 import { COVERED_ZIPS, isCoveredZip, presentAggregateDemand } from "./zipAnalytics";
 import { canRecordAccessOutcome, createCaseCsv, hasWorkspaceAccess, isCasePriority, isCaseStatus, normalizeClientProfile } from "./workflowRules";
-import { accessOutcomeReportToCsv, buildAccessOutcomeReport, isContactPreference, normalizeHousingStatus, referralFollowUpState, validateAccessOutcome, MIN_CELL_SIZE, type AccessOutcomeInput, type OutcomeSource } from "../shared/accessOutcomes";
+import { ACCESS_BARRIERS, accessOutcomeReportToCsv, buildAccessOutcomeReport, isAccessBarrier, isContactPreference, normalizeHousingStatus, referralFollowUpState, validateAccessOutcome, MIN_CELL_SIZE, type AccessOutcomeInput, type OutcomeSource } from "../shared/accessOutcomes";
 import { toOutcomeReportRows, type CaseOutcomeSourceRow, type OutcomeLedgerSourceRow } from "./accessOutcomeReport";
 import { buildYellowBookPdf } from "../client/src/lib/yellowbookPdf";
 import { emergencyResources } from "./emergencyResources";
@@ -26,6 +26,9 @@ import { DatabaseUnavailableError, getMySqlPool, isDatabaseConfigured, isDatabas
 import { loadMigrationFiles, runMigrations } from "./db/migrate";
 import { databaseReadiness, ensureDatabaseReady } from "./db/readiness";
 import { applyDemoSeed, isDemoSeedEnabled } from "./demoSeed";
+import { DatabaseWindowLimiter, createReferralStatusHandler, type LookupDb } from "./referralStatus";
+import { isSensitiveLocation, withoutSensitiveLocations } from "../shared/sensitiveLocations";
+import { containsLikelyIdentifier } from "../shared/privacyText";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -128,7 +131,6 @@ interface NavigatorProvider {
   service_category: string;
   hours?: string;
   verification_status?: string;
-  hsai_score?: number;
   [key: string]: unknown;
 }
 
@@ -605,8 +607,30 @@ async function recordAccessOutcome({ caseId, value, source, actorUserId, actorRo
   return { id: outcomeId, createdAt };
 }
 
-/** Routes that answer from bundled data and never touch the database. */
-const DATABASE_FREE_ROUTES = new Set(["/api/health", "/api/providers", "/api/coverage/zips", "/api/emergency-resources", "/api/county-resources"]);
+/**
+ * Routes that answer from bundled data and never touch the database.
+ * A function declaration (hoisted, no start-up state) rather than a module-level Set: when module
+ * start-up aborted half-way in the serverless bundle, the Set was never assigned and every request
+ * failed with "Cannot read properties of undefined (reading 'has')".
+ */
+function isDatabaseFreeRoute(path: string) {
+  return path === "/api/health" || path === "/api/providers" || path === "/api/coverage/zips" || path === "/api/emergency-resources" || path === "/api/county-resources";
+}
+
+/** Set as the last step of module start-up; stays false/undefined if start-up threw part-way. */
+let serverModuleReady = false;
+export function isServerModuleReady() {
+  return serverModuleReady === true;
+}
+
+function safeDatabaseMode(): string {
+  try {
+    return getDualDatabase().mode;
+  } catch (error) {
+    console.error("ZipShift dual-database adapter failed to start", error instanceof Error ? error.message : error);
+    return "error";
+  }
+}
 
 function apiPath(req: Request) {
   return (req.originalUrl || req.url).split("?")[0].replace(/\/+$/, "") || "/";
@@ -678,15 +702,28 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true }));
 
+  // Always 200 JSON: a start-up or configuration failure shows up as db:"error", never as a 500.
   app.get("/api/health", async (_req, res) => {
-    const dbStatus = await databaseHealth();
-    res.set("Cache-Control", "no-store").json({
+    let dbStatus: "ok" | "unconfigured" | "error" = "error";
+    try {
+      dbStatus = await databaseHealth();
+    } catch {
+      dbStatus = "error";
+    }
+    const databaseMode = safeDatabaseMode();
+    let schema = "unknown";
+    try {
+      schema = databaseReadiness().state;
+    } catch {
+      schema = "unknown";
+    }
+    res.set("Cache-Control", "no-store").status(200).json({
       ok: true,
-      db: dbStatus,
-      schema: databaseReadiness().state,
+      db: databaseMode === "error" ? "error" : dbStatus,
+      schema,
       researchExports: isResearchSecretConfigured() ? "enabled" : "disabled",
       demoSeed: isDemoSeedEnabled(),
-      databaseMode: getDualDatabase().mode,
+      databaseMode,
     });
   });
 
@@ -701,7 +738,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
 
   // Database gate: 503 JSON when unconfigured; otherwise migrate/seed once per cold start.
   app.use("/api", async (req, res, next) => {
-    if (DATABASE_FREE_ROUTES.has(apiPath(req))) return next();
+    if (isDatabaseFreeRoute(apiPath(req))) return next();
     if (!isDatabaseConfigured()) {
       res.status(503).json({ error: "The database is not configured for this deployment.", code: "db_unconfigured" });
       return;
@@ -912,10 +949,14 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const city = String(req.query.city || "").trim();
     const category = String(req.query.category || "").trim();
     const rows = await directoryRepository.search({ search, city, category });
-    res.json({ resources: rows.map((row) => ({
+    const viewer = await getSession(req);
+    const showSensitive = Boolean(viewer && canAccessIdentifiedData(viewer.user));
+    // Sensitive-location services are hidden unless care-team staff are signed in (Privacy 5), and the retired
+    // HSAI score is never sent to clients (brief (e)2).
+    res.json({ resources: rows.filter((row) => showSensitive || !isSensitiveLocation(row as unknown as Record<string, unknown>)).map((row) => ({
       id: row.id, sourceId: row.source_id, name: row.name, category: row.category, city: row.city, zip: row.zip,
       canonicalProviderId: row.canonical_provider_id || null,
-      address: row.address, phone: row.phone, verified: Boolean(row.verified), hsaiScore: Number(row.hsai_score),
+      address: row.address, phone: row.phone, verified: Boolean(row.verified),
       transitBurden: row.transit_burden, requiredDocs: parseJson(row.required_docs_json, []), latitude: Number(row.latitude),
       longitude: Number(row.longitude), intakeNotes: row.intake_notes, accessOutcome: row.access_outcome, serviceNotes: row.service_notes,
     })) });
@@ -932,12 +973,12 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
         const current = linkedDirectory.get(row.canonical_provider_id) || [];
         current.push(row);
         linkedDirectory.set(row.canonical_provider_id, current);
-      } else {
+      } else if (!isSensitiveLocation(row as unknown as Record<string, unknown>)) {
         directoryOnly.push(row);
       }
     }
 
-    const navigatorResources = (providersData as NavigatorProvider[]).map((provider) => ({
+    const navigatorResources = (withoutSensitiveLocations(providersData as Array<Record<string, unknown>>) as unknown as NavigatorProvider[]).map((provider) => ({
       id: provider.record_id,
       source: "navigator",
       name: provider.org_name,
@@ -948,7 +989,6 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       phone: provider.phone,
       hours: provider.hours || null,
       verified: provider.verification_status === "Verified",
-      hsaiScore: provider.hsai_score || null,
       directoryReferences: (linkedDirectory.get(provider.record_id) || []).map((row) => row.source_id),
       operatingSchedule: scheduleByProvider.get(provider.record_id)?.summary || null,
       scheduleSource: scheduleByProvider.get(provider.record_id)?.source || null,
@@ -964,7 +1004,6 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       phone: row.phone,
       hours: null,
       verified: Boolean(row.verified),
-      hsaiScore: Number(row.hsai_score),
       directoryReferences: [row.source_id],
     }));
     res.json({
@@ -978,7 +1017,9 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     res.json({ schedules: rows.map((row) => ({ providerId: row.provider_id, providerName: row.provider_name, scheduleSummary: row.schedule_summary, verificationState: row.verification_state, sourceDocument: row.source_document })) });
   });
 
-  app.get("/api/providers", (_req, res) => res.json(providersData));
+  // Public finder data: domestic-violence and other sensitive-location listings are never sent (Privacy 5).
+  const publicProviders = withoutSensitiveLocations(providersData as Array<Record<string, unknown>>);
+  app.get("/api/providers", (_req, res) => res.json(publicProviders));
 
   app.get("/api/coverage/zips", (_req, res) => {
     res.json({ zipCodes: COVERED_ZIPS, privacy: "Zip selections are aggregated by day. ZipShift does not retain IP addresses or user identifiers with search demand." });
@@ -1089,6 +1130,10 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     res.status(201).json({ success: true, referralId: created.caseNumber, caseId: created.id, estimatedFollowUp: "1–2 business days" });
   });
 
+  // Referral status by code, no account (brief (c)5). Coarse status only; see server/referralStatus.ts.
+  const referralLookupDb = db as unknown as LookupDb;
+  app.get("/api/referrals/status/:code", createReferralStatusHandler({ db: referralLookupDb, limiter: new DatabaseWindowLimiter(referralLookupDb) }));
+
   app.get("/api/cases/mine", async (req, res) => {
     const session = await requireSession(req, res);
     if (!session) return;
@@ -1176,21 +1221,31 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   });
 
   app.get("/api/emergency-resources", (_req, res) => {
-    res.json({ emergency: emergencyResources, emergencyInstruction: "For any emergency, immediately call 911." });
+    res.json({ emergency: withoutSensitiveLocations(emergencyResources as unknown as Array<Record<string, unknown>>), emergencyInstruction: "For any emergency, immediately call 911." });
   });
 
   app.get("/api/county-resources", (_req, res) => {
     const lastVerified = "2026-10-16";
-    res.json({ resources: stanislausResources.map((resource) => ({ ...resource, lastVerified })), count: stanislausResources.length, source: "Stanislaus County Resource CSV supplied by the user", lastVerified });
+    const resources = withoutSensitiveLocations(stanislausResources as Array<Record<string, unknown>>);
+    res.json({ resources: resources.map((resource) => ({ ...resource, lastVerified })), count: resources.length, source: "Stanislaus County Resource CSV supplied by the user", lastVerified });
   });
 
   app.post("/api/feedback", async (req, res) => {
     const session = await getSession(req);
-    const body = req.body as { caseId?: string; accessRating?: string; barriers?: unknown; narrative?: string };
+    const body = req.body as { caseId?: string; accessRating?: string; barriers?: unknown; narrative?: string; source?: string };
     const accessRating = body.accessRating === "easy" || body.accessRating === "not_easy" ? body.accessRating : "";
-    const barriers = Array.isArray(body.barriers) ? body.barriers.filter((value): value is string => typeof value === "string").slice(0, 12) : [];
+    // Anonymous self-reports (step tracker, feedback screen) use the 13 barrier codes only.
+    // Labels from older clients are still accepted as short strings; anything else is dropped.
+    const barriers = Array.isArray(body.barriers)
+      ? Array.from(new Set(body.barriers.filter((value): value is string => typeof value === "string" && value.length <= 40))).slice(0, ACCESS_BARRIERS.length)
+      : [];
     const narrative = typeof body.narrative === "string" ? body.narrative.trim().slice(0, 2000) : "";
-    if (!accessRating || (!barriers.length && !narrative)) return res.status(400).json({ error: "Choose an access outcome and provide at least one barrier or note." });
+    const easyStepReport = body.source === "step_tracker" && accessRating === "easy";
+    if (!accessRating || (!barriers.length && !narrative && !easyStepReport)) return res.status(400).json({ error: "Choose an access outcome and provide at least one barrier or note." });
+    // The step tracker's self-report is structured only: barrier codes, no free text (Privacy 2, 3).
+    if (body.source === "step_tracker" && (narrative || !barriers.every(isAccessBarrier))) return res.status(400).json({ error: "Step reports take barrier codes only, with no notes.", code: "structured_only" });
+    // No free-text identifiers (MtR Ethics 1): notes that look like a phone number, email, SSN, or birth date are refused.
+    if (narrative && containsLikelyIdentifier(narrative)) return res.status(400).json({ error: "Please take out phone numbers, emails, birth dates, or ID numbers. Notes stay anonymous.", code: "identifier_in_note" });
     if (body.caseId && !session) return res.status(401).json({ error: "Sign in is required to attach feedback to a referral." });
     const caseId = body.caseId || null;
     if (caseId && session && session.user.role !== "client" && !canAccessIdentifiedData(session.user)) return res.status(403).json({ error: RESEARCHER_FORBIDDEN_MESSAGE });
@@ -2385,6 +2440,8 @@ export async function startServer() {
   server.listen(port, () => console.log(`ZipShift API server listening on port ${port}`));
   return server;
 }
+
+serverModuleReady = true;
 
 // Serverless runtimes import this module for createZipShiftApp and must not open a port.
 if (process.env.VITEST !== "true" && !process.env.VERCEL && process.env.ZIPSHIFT_SERVERLESS !== "1") {

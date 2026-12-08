@@ -20,7 +20,8 @@
     "db:migrate:cursor-indexes": "tsx scripts/migrate-cursor-indexes.ts",
     "db:snapshot:mysql": "tsx scripts/snapshot-mysql-schema.ts",
     "db:migrate": "tsx scripts/migrate.ts",
-    "build:api": "esbuild server/vercel.ts --platform=node --target=node22 --packages=external --bundle --format=esm --outfile=dist/api/zipshift-api.mjs"
+    "build:api": "esbuild server/vercel.ts --platform=node --target=node22 --packages=external --bundle --format=esm --outfile=dist/api/zipshift-api.mjs",
+    "check:readability": "tsx scripts/readability.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",

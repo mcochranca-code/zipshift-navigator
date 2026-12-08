@@ -53,7 +53,8 @@ export type DirectoryRow = {
 
 /** Example repository for the existing pwa_prototype.pwa_prototypes table. */
 export class PwaPrototypeRepository {
-  private readonly database = getDualDatabase();
+  // Resolved on first use, never at import: a bad database setting must not break module start-up.
+  private get database() { return getDualDatabase(); }
 
   list(): Promise<PwaPrototype[]> {
     return this.database.query<PwaPrototype>("SELECT id, name, slug, description, status, version, created_at, updated_at FROM pwa_prototypes ORDER BY updated_at DESC", [], "pwa-prototypes:list");
@@ -69,7 +70,8 @@ export class PwaPrototypeRepository {
 }
 
 export class AuthRepository {
-  private readonly database = getDualDatabase();
+  // Resolved on first use, never at import: a bad database setting must not break module start-up.
+  private get database() { return getDualDatabase(); }
 
   async getSession(sessionId: string, currentTime: number): Promise<SessionRow | undefined> {
     const rows = await this.database.query<SessionRow>(
@@ -89,7 +91,8 @@ export class AuthRepository {
 }
 
 export class ClientProfileRepository {
-  private readonly database = getDualDatabase();
+  // Resolved on first use, never at import: a bad database setting must not break module start-up.
+  private get database() { return getDualDatabase(); }
 
   async getByUserId(userId: string): Promise<ClientProfileRow | undefined> {
     const rows = await this.database.query<ClientProfileRow>("SELECT phone, city, language, accessibility_json FROM client_profiles WHERE user_id = ?", [userId], "profile:get");
@@ -98,7 +101,8 @@ export class ClientProfileRepository {
 }
 
 export class DirectoryRepository {
-  private readonly database = getDualDatabase();
+  // Resolved on first use, never at import: a bad database setting must not break module start-up.
+  private get database() { return getDualDatabase(); }
 
   async search(filters: { search?: string; city?: string; category?: string }): Promise<DirectoryRow[]> {
     const clauses = ["1 = 1"];

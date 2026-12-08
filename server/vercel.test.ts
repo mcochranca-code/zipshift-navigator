@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import express from "express";
 import { afterEach, describe, expect, it } from "vitest";
-import { createVercelHandler, normalizeVercelApiUrl } from "./vercel";
+import { appFromServerModule, createVercelHandler, normalizeVercelApiUrl } from "./vercel";
 
 describe("normalizeVercelApiUrl", () => {
   it("maps the vercel.json rewrite back onto the API path", () => {
@@ -63,8 +63,37 @@ describe("createVercelHandler", () => {
     });
     const base = await serve(handler);
     const first = await fetch(`${base}/api/health`);
-    expect(first.status).toBe(503);
-    expect(await first.json()).toMatchObject({ code: "api_unavailable" });
-    expect((await fetch(`${base}/api/health`)).status).toBe(200);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ ok: false, db: "error", code: "api_startup_failed" });
+    const second = await fetch(`${base}/api/health`);
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ ok: true });
+  });
+
+  it("keeps /api/health at 200 {db:\"error\"} and every other route at 503 JSON while start-up keeps failing", async () => {
+    const handler = createVercelHandler(async () => { throw new TypeError("Cannot read properties of undefined (reading 'has')"); });
+    const base = await serve(handler);
+    for (const url of ["/api/health", "/api?__path=health", "/api/health/"]) {
+      const response = await fetch(`${base}${url}`);
+      expect(response.status, url).toBe(200);
+      expect(await response.json(), url).toMatchObject({ db: "error" });
+    }
+    for (const url of ["/api/cases/mine", "/api?__path=providers", "/api/referrals/status/CASE-2026-ABCDEF"]) {
+      const response = await fetch(`${base}${url}`);
+      expect(response.status, url).toBe(503);
+      expect(response.headers.get("content-type"), url).toMatch(/application\/json/);
+      const body = await response.json() as Record<string, unknown>;
+      expect(body.code, url).toBe("api_unavailable");
+      expect(JSON.stringify(body), url).not.toMatch(/reading 'has'/);
+    }
+  });
+
+  it("refuses a server module whose start-up threw part-way instead of serving half-initialized routes", async () => {
+    let built = false;
+    const halfStarted = { isServerModuleReady: () => false, createZipShiftApp: async () => { built = true; return express(); } };
+    await expect(appFromServerModule(halfStarted)).rejects.toThrow(/did not finish starting/);
+    expect(built).toBe(false);
+    const ready = { isServerModuleReady: () => true, createZipShiftApp: async () => express() };
+    await expect(appFromServerModule(ready)).resolves.toBeTypeOf("function");
   });
 });

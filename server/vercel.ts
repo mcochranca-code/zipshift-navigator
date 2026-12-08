@@ -43,8 +43,26 @@ type AppFactory = () => Promise<Express>;
 async function defaultAppFactory() {
   // Tell the module not to open a port, then load it lazily (after the flag is set).
   process.env.ZIPSHIFT_SERVERLESS ??= "1";
-  const { createZipShiftApp } = await import("./index");
-  return createZipShiftApp({ serveStatic: false });
+  return appFromServerModule(await import("./index"));
+}
+
+type ServerModule = { createZipShiftApp: (options: { serveStatic: boolean }) => Promise<Express>; isServerModuleReady?: () => boolean };
+
+/**
+ * Builds the app from the imported server module, refusing a module whose start-up threw
+ * part-way. In the bundled function a failed module init is not re-run on the next import, so
+ * its module-level values would stay undefined; answering 503 is better than half-working routes.
+ */
+export async function appFromServerModule(serverModule: ServerModule) {
+  if (serverModule.isServerModuleReady && !serverModule.isServerModuleReady()) {
+    throw new Error("The ZipShift server module did not finish starting.");
+  }
+  return serverModule.createZipShiftApp({ serveStatic: false });
+}
+
+function isHealthPath(url: string | undefined) {
+  const path = (url || "").split("?")[0].replace(/\/+$/, "");
+  return path === "/api/health";
 }
 
 /** Builds a Vercel (req, res) handler around the Express app. */
@@ -65,8 +83,15 @@ export function createVercelHandler(factory: AppFactory = defaultAppFactory) {
       app = await getApp();
     } catch (error) {
       console.error("ZipShift API failed to start", error);
-      res.statusCode = 503;
       res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      // Health stays 200 so monitors see what failed instead of a dead function.
+      if (isHealthPath(req.url)) {
+        res.statusCode = 200;
+        res.end(JSON.stringify({ ok: false, db: "error", code: "api_startup_failed" }));
+        return;
+      }
+      res.statusCode = 503;
       res.end(JSON.stringify({ error: "The API is temporarily unavailable.", code: "api_unavailable" }));
       return;
     }

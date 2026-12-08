@@ -56,3 +56,8 @@ Migrations apply automatically before the first database-backed request. To veri
 - `referral_access_outcomes`: append-only ledger of outcomes (`connected`, `not_connected`, `lost_contact`) with structured barrier codes (`no_transport`, `no_id`, `no_phone`, `no_address`, `hours`, `eligibility`, `waitlist`, `cost`, `documentation`, `safety`, `stigma`, `language`, `other`), the housing status at the time of the outcome, connection time, and source (`staff` or `client`). Time to connection is `connected_at − referral_cases.created_at`.
 
 Writes are limited to administrators and staff with a care-team `specialist_role`; researchers without a care-team role read only `/api/research/access-outcomes`, which returns aggregates by housing status with cells of 1–10 suppressed (plus complementary suppression) and an aggregate-only CSV. Vocabulary and suppression rules live in `shared/accessOutcomes.ts`.
+
+## 20261208 — Referral status lookup rate limits
+
+`20261208_add_referral_status_lookup_limits.sql` adds `referral_status_lookup_limits (bucket_key, window_start, request_count, updated_at)` for the public `GET /api/referrals/status/:code` lookup (brief (c)5). Each row is a fixed 15-minute window for one client; `bucket_key` is a salted SHA-256 of the client IP and the day (salt: `RATE_LIMIT_SALT`, else `RESEARCH_PSEUDONYM_SECRET`), so raw IPs are never stored and keys from different days can't be linked. Rows older than a day are pruned opportunistically. `CREATE TABLE IF NOT EXISTS`, MySQL 8 / TiDB / MariaDB compatible.
+

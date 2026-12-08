@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T23:18:36.574Z",
+  "generatedAt": "2026-12-08T23:33:18.345Z",
   "inputDir": "server/migrations",
   "outputDir": "db/cockroach-migrations",
   "files": [
@@ -132,6 +132,12 @@
       "warnings": [
         "20261106_add_access_outcomes_and_housing_status.sql: CHAR(36) identifiers are preserved for compatibility; native UUID conversion is deferred"
       ]
+    },
+    {
+      "source": "20261208_add_referral_status_lookup_limits.sql",
+      "output": "20261208_add_referral_status_lookup_limits.cockroach.sql",
+      "sha256": "479b8ffacc50f1f83a6c9ea9e640560062b40e87d4dbb6218a92873a57ffc4da",
+      "warnings": []
     }
   ]
 }

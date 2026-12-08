@@ -109,7 +109,7 @@ describe("Client drop-off safeguards", () => {
   it("offers walk-in / no-ID filters, an empty state, and honest provider details", async () => {
     await openFirstProviderFromSearch();
     // Every listing is reachable: none is hidden for lacking a distance.
-    expect(Number(container.querySelector('main [role="status"][aria-live="polite"]')!.textContent!.split(" ")[0])).toBe(40);
+    expect(Number(container.querySelector('main [role="status"][aria-live="polite"]')!.textContent!.split(" ")[0])).toBe(38); // 40 bundled listings minus 2 domestic-violence sites hidden by Privacy 5
     const noId = buttonByText("No ID needed");
     act(() => noId.click());
     await settle(10);
