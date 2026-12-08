@@ -27,6 +27,15 @@ import Breadcrumbs from "../components/Breadcrumbs";
 import { acceptsWalkIns, hoursStatus, noIdRequired } from "../../../shared/providerAccess";
 import { DOCUMENT_STATE_LABELS, FAILURE_COPY, FAILURE_REASONS, ID_FEE_HELP, REFERRAL_STATE_LABELS, alternateRoutes, documentLabel, documentRequirements, formatDay, idHelpRelevant, nextStepSummary, orNotStated, provenance, referralInfo, rulesToAskAbout, similarServices, type DocumentState, type FailureReason } from "../../../shared/recordProvenance";
 import { SESSION_KEYS, analyticsSessionKey, clearAllSessionData, purgeLegacyDeviceData, readSession, rememberOnDevice, removeSession, setRememberOnDevice, writeSession } from "../lib/sessionStore";
+import { ACCESS_BARRIERS, ACCESS_BARRIER_LABELS, type AccessBarrier } from "../../../shared/accessOutcomes";
+import { isSafetySearch, withoutSensitiveLocations } from "../../../shared/sensitiveLocations";
+import { findLikelyIdentifiers } from "../../../shared/privacyText";
+import { dataAsOf, formatAsOf, useOnlineStatus } from "../lib/offline";
+import ReferralStatusCheck from "../components/ReferralStatusCheck";
+import StepTracker from "../components/StepTracker";
+import DvHotlineCard from "../components/DvHotlineCard";
+import OfflineBanner from "../components/OfflineBanner";
+import InstallPrompt from "../components/InstallPrompt";
 import { CONTACT_PREFERENCES, CONTACT_PREFERENCE_LABELS, HOUSING_STATUSES, HOUSING_STATUS_LABELS, contactNeedsPhone, type ContactPreference, type HousingStatus } from "../../../shared/accessOutcomes";
 
 interface Provider {
@@ -71,7 +80,7 @@ interface Provider {
 type Screen =
   | "splash" | "home" | "map" | "favorites" | "gethelp" | "more"
   | "search-results" | "resource-detail" | "before-you-go" | "directions"
-  | "about" | "privacy" | "terms" | "feedback" | "settings"
+  | "about" | "privacy" | "terms" | "feedback" | "settings" | "referral-status"
   | "intake-form" | "admin-dashboard" | "researcher-analytics" | "referral-history" | "client-profile" | "client-directory" | "county-directory" | "emergency-directory" | "notifications" | "referral-destination" | "role-portal" | "staff-intake" | "referrals-dispatch" | "care-coordination" | "specialist-dashboard" | "guided-entry";
 
 interface ClientSessionUser {
@@ -245,7 +254,7 @@ function RenderSlot<P extends object>({ render, ...props }: { render: (props: P)
 const SCREEN_TITLES: Partial<Record<Screen, string>> = {
   home: "Home", map: "Resource map", favorites: "Saved resources", gethelp: "Get help", more: "More",
   "search-results": "Search results", "resource-detail": "Resource detail", "before-you-go": "Before you go", directions: "Directions",
-  about: "About", privacy: "Privacy", terms: "Terms", feedback: "Feedback", settings: "Settings",
+  about: "About", privacy: "Privacy", terms: "Terms", feedback: "Feedback", settings: "Settings", "referral-status": "Check my referral",
   "intake-form": "Intake form", "admin-dashboard": "Admin workspace", "researcher-analytics": "Research workspace", "referral-history": "Referral history",
   "client-profile": "Profile", "client-directory": "Client directory", "county-directory": "County resource directory", "emergency-directory": "Emergency resources",
   notifications: "Notifications", "referral-destination": "Referral destination", "role-portal": "Choose a workspace", "staff-intake": "Staff intake",
@@ -307,7 +316,9 @@ export default function Home() {
   const [feedbackError, setFeedbackError] = useState("");
   const [clientUser, setClientUser] = useState<ClientSessionUser | null>(null);
   const [sessionUser, setSessionUser] = useState<ClientSessionUser | null>(null);
-  const [providers, setProviders] = useState<Provider[]>(providersData as Provider[]);
+  // Privacy 5: domestic-violence and other sensitive-location listings never enter the public finder.
+  const [providers, setProviders] = useState<Provider[]>(() => withoutSensitiveLocations(providersData as Provider[]));
+  const online = useOnlineStatus();
   const [guideProviders, setGuideProviders] = useState<QuickGuideProvider[]>([]);
   const [navigatorLoading, setNavigatorLoading] = useState(true);
   const [navigatorLoadError, setNavigatorLoadError] = useState("");
@@ -416,11 +427,11 @@ export default function Home() {
         const [providerResponse, countyResponse, settingsResponse] = await Promise.all([fetch("/api/providers"), fetch("/api/county-resources"), fetch("/api/global-settings")]);
         if (providerResponse.ok) {
           const liveProviders = await providerResponse.json() as Provider[];
-          if (Array.isArray(liveProviders) && liveProviders.length > 0) setProviders(liveProviders);
+          if (Array.isArray(liveProviders) && liveProviders.length > 0) setProviders(withoutSensitiveLocations(liveProviders));
         }
         if (countyResponse.ok) {
           const body = await countyResponse.json() as { resources?: Array<{ id: string; name: string; category: string; phone: string; address: string; hours: string; website: string; serviceArea: string; lastVerified?: string }> };
-          setGuideProviders((body.resources || []).map((resource) => ({ record_id: resource.id, org_name: resource.name, program_name: resource.category || "Community resource", city: resource.serviceArea.split(",")[0] || "Stanislaus County", service_category: resource.category || "Community resource", phone: resource.phone || "", address: resource.address || "", hours: resource.hours || "", website: resource.website || "", lastVerified: resource.lastVerified })));
+          setGuideProviders(withoutSensitiveLocations(body.resources || []).map((resource) => ({ record_id: resource.id, org_name: resource.name, program_name: resource.category || "Community resource", city: resource.serviceArea.split(",")[0] || "Stanislaus County", service_category: resource.category || "Community resource", phone: resource.phone || "", address: resource.address || "", hours: resource.hours || "", website: resource.website || "", lastVerified: resource.lastVerified })));
         }
         if (settingsResponse.ok) {
           const body = await settingsResponse.json() as { settings?: GlobalEditorSettings };
@@ -454,7 +465,7 @@ export default function Home() {
         // client profile. Unsigned visitors still land in the workspace selector.
         setScreen(auth.user.role === "admin" ? "admin-dashboard" : auth.user.role === "researcher" ? "researcher-analytics" : "client-profile");
       } catch {
-        setNavigatorLoadError("Showing the locally cached resource directory while live data reconnects.");
+        setNavigatorLoadError("offline");
       } finally {
         setNavigatorLoading(false);
       }
@@ -572,6 +583,7 @@ export default function Home() {
       submit: "Submit",
       next: "Next",
       back: "Back",
+      checkReferral: "Check my referral",
     },
     es: {
       findHelpNearby: "Encuentra ayuda por necesidad. Prepárate antes de ir.",
@@ -642,6 +654,7 @@ export default function Home() {
       submit: "Enviar",
       next: "Siguiente",
       back: "Atrás",
+      checkReferral: "Revisar mi referencia",
     },
   };
   const t = translations[language];
@@ -674,6 +687,11 @@ export default function Home() {
     
     return matchesSearch && matchesCat && matchesDistance && matchesOpenNow && matchesZip && matchesAccess;
   });
+
+  // "Data as of" for the offline banner (brief (c)9): the newest date the bundled or cached listings carry.
+  const listingsAsOf = dataAsOf(providers);
+  const listingsAsOfLabel = formatAsOf(listingsAsOf, language);
+  const safetySearch = isSafetySearch(searchQuery) || selectedCategories.includes("legal");
 
   // Theme
   const bg = darkMode ? "#111827" : "#ffffff";
@@ -954,6 +972,7 @@ export default function Home() {
                 { icon: Landmark, label: "County resource directory", dest: "county-directory" as Screen },
                 { icon: UserCircle, label: t.profile, dest: "client-profile" as Screen },
                 { icon: CircleHelp, label: t.helpCenter, dest: "gethelp" as Screen },
+                { icon: ClipboardList, label: t.checkReferral, dest: "referral-status" as Screen },
                 { icon: MessageSquare, label: t.feedback, dest: "feedback" as Screen },
                 { icon: Info, label: t.aboutApp, dest: "about" as Screen },
                 { icon: ShieldCheck, label: t.privacy, dest: "privacy" as Screen },
@@ -1023,6 +1042,7 @@ export default function Home() {
   const Header = ({ title, showBack = false, showBookmark = false, onBookmark }: {
     title?: React.ReactNode; showBack?: boolean; showBookmark?: boolean; onBookmark?: () => void;
   }) => (
+    <>
     <header className="zipshift-client-header" style={{
       position: "sticky", top: 0, zIndex: 50,
       background: bg, borderBottom: `1px solid ${borderColor}`,
@@ -1054,6 +1074,8 @@ export default function Home() {
         <span aria-hidden="true" style={{ width: 20, height: 2, background: fg, borderRadius: 1 }} />
       </button>
     </header>
+    {!online && <OfflineBanner language={language} asOf={listingsAsOf} />}
+    </>
   );
 
   // ─── FILTERS DRAWER ───────────────────────────────────────────────────────
@@ -1140,8 +1162,9 @@ export default function Home() {
           <div style={{ marginBottom: 16 }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: fg }}>{t.goodMorning}</div>
             <div style={{ fontSize: 14, color: subFg }}>{t.howCanWeHelp}</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><button onClick={() => setScreen("guided-entry")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "#fff", padding: "11px 14px", fontWeight: 900, fontSize: 12, cursor: "pointer" }}><Sparkles size={15} aria-hidden="true" />{language === "es" ? "Empezar aquí" : "Start here"}</button><button onClick={() => setQuickGuideOpen(true)} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><FileText size={15} aria-hidden="true" />{language === "es" ? "Guía rápida de recursos" : "Quick resource guide"}</button><button onClick={() => setLandingConsent("privacy")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ShieldCheck size={15} aria-hidden="true" />{language === "es" ? "Privacidad y consentimiento" : "Privacy & consent"}</button><button onClick={() => setLandingConsent("research")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Consentimiento de investigación" : "Research consent"}</button></div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><button onClick={() => setScreen("guided-entry")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "#fff", padding: "11px 14px", fontWeight: 900, fontSize: 12, cursor: "pointer" }}><Sparkles size={15} aria-hidden="true" />{language === "es" ? "Empezar aquí" : "Start here"}</button><button onClick={() => setQuickGuideOpen(true)} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><FileText size={15} aria-hidden="true" />{language === "es" ? "Guía rápida de recursos" : "Quick resource guide"}</button><button type="button" data-open-referral-status onClick={() => navigate("referral-status")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Revisar mi referencia" : "Check my referral"}</button><button onClick={() => setLandingConsent("privacy")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ShieldCheck size={15} aria-hidden="true" />{language === "es" ? "Privacidad y consentimiento" : "Privacy & consent"}</button><button onClick={() => setLandingConsent("research")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Consentimiento de investigación" : "Research consent"}</button></div>
           </div>
+          <InstallPrompt language={language} engaged={recentlyViewed.length > 0} />
           {sessionNotice && <p role="status" style={{ margin: "0 0 16px", padding: "12px 14px", borderRadius: 10, background: darkMode ? "#052e16" : "#dcfce7", color: darkMode ? "#bbf7d0" : "#14532d", fontSize: 14, fontWeight: 700 }}>{sessionNotice}</p>}
           {(() => {
             const resume = providers.find((provider) => provider.record_id === recentlyViewed[0]);
@@ -1149,14 +1172,14 @@ export default function Home() {
             return <section aria-labelledby="zs-resume-title" style={{ marginBottom: 20, padding: "14px", border: `1px solid ${borderColor}`, borderRadius: 12, background: cardBg }}>
               <h2 id="zs-resume-title" style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 800, color: fg }}>{language === "es" ? "Continúe donde se quedó" : "Pick up where you left off"}</h2>
               {resume && <button type="button" onClick={() => openProvider(resume)} style={{ display: "flex", width: "100%", minHeight: 48, alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 10, border: `1px solid ${borderColor}`, background: bg, color: fg, fontSize: 15, fontWeight: 700, cursor: "pointer", textAlign: "left" }}><span>{resume.org_name}</span><span aria-hidden="true">›</span></button>}
-              {lastReferralCode && <p style={{ margin: resume ? "10px 0 0" : 0, fontSize: 14, color: fg }}>{language === "es" ? "Su código de referencia:" : "Your referral code:"} <strong style={{ fontFamily: "ui-monospace, monospace", letterSpacing: 0.5 }}>{lastReferralCode}</strong></p>}
+              {lastReferralCode && <p style={{ margin: resume ? "10px 0 0" : 0, fontSize: 14, color: fg }}>{language === "es" ? "Su código de referencia:" : "Your referral code:"} <strong style={{ fontFamily: "ui-monospace, monospace", letterSpacing: 0.5 }}>{lastReferralCode}</strong> <button type="button" onClick={() => navigate("referral-status")} style={{ border: "none", background: "none", color: "var(--zs-color-brand)", fontWeight: 800, fontSize: 14, cursor: "pointer", padding: 0, textDecoration: "underline" }}>{language === "es" ? "Revisar estado" : "Check status"}</button></p>}
             </section>;
           })()}
           {lowData ? <p style={{ marginBottom: 20, fontSize: 13, color: subFg }}>{language === "es" ? "Modo de pocos datos activado: video e imágenes ocultos." : "Low-data mode is on: video and images are hidden."} <button type="button" onClick={() => setLowData(false)} style={{ border: "none", background: "none", color: "var(--zs-color-brand)", fontWeight: 700, cursor: "pointer", padding: 0, fontSize: 13 }}>{language === "es" ? "Mostrar" : "Show them"}</button></p> :           <section aria-labelledby="zipshift-promo-title" style={{ marginBottom: 20, overflow: "hidden", borderRadius: 16, background: "#142846", boxShadow: "0 14px 30px rgba(20,40,70,0.16)" }}>
             <video src={PROMO_VIDEO} controls muted playsInline preload="metadata" style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }} aria-label="ZipShift Navigator 30-second overview video" />
             <div style={{ padding: "12px 14px 14px", color: "#fff" }}><div id="zipshift-promo-title" style={{ fontWeight: 800, fontSize: 14 }}>{language === "es" ? "Conoce ZipShift Navigator" : "See ZipShift Navigator in action"}</div><div style={{ marginTop: 4, color: "#b8ece7", fontSize: 12 }}>{language === "es" ? "Recursos, acceso y coordinación en un solo lugar." : "Resources, access, and care coordination in one place."}</div></div>
           </section>}
-          {navigatorLoadError && <div role="status" style={{ marginBottom: 14, padding: "10px 12px", borderRadius: 9, background: darkMode ? "#163d42" : "#e3f5f3", color: darkMode ? "#b8ece7" : "#0f766e", fontSize: 12 }}>{navigatorLoadError}</div>}
+          {navigatorLoadError && online && <div role="status" data-offline-fallback style={{ marginBottom: 14, padding: "10px 12px", borderRadius: 9, background: darkMode ? "#163d42" : "#e3f5f3", color: darkMode ? "#b8ece7" : "#0f766e", fontSize: 13 }}>{language === "es" ? `No pudimos conectar con el servidor. Mostrando la lista del ${listingsAsOfLabel}.` : `We can't reach the server. Showing listings as of ${listingsAsOfLabel}.`}</div>}
           {/* Search bar */}
           <div style={{
             display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "10px 14px",
@@ -1291,6 +1314,7 @@ export default function Home() {
         <div style={{ padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span role="status" aria-live="polite" style={{ fontSize: 13, color: subFg }}>{filteredProviders.length} {t.results}</span>
         </div>
+        {safetySearch && <DvHotlineCard language={language} />}
         {filteredProviders.length === 0 && <div style={{ margin: "8px 16px 16px", padding: "18px 16px", border: `1px solid ${borderColor}`, borderRadius: 12, background: cardBg }}>
           <h2 style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 800, color: fg }}>{language === "es" ? "No encontramos lugares con esos filtros" : "No places match these filters"}</h2>
           <p style={{ margin: "0 0 12px", fontSize: 14, color: subFg, lineHeight: 1.5 }}>{language === "es" ? "Quite filtros para ver más, o llame al 211 para hablar con alguien." : "Clear filters to see more, or call 211 to talk to someone."}</p>
@@ -1550,6 +1574,8 @@ export default function Home() {
               <a href="tel:211" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "2px solid #15803d", color: "#15803d", fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Phone size={16} aria-hidden="true" /> {es ? "Llamar al 211" : "Call 211"}</a>
             </div>}
           </section>
+          {/* Session-only step log with optional anonymous self-report (brief (c)7) */}
+          <StepTracker key={p.record_id} placeId={p.record_id} language={language} colors={{ fg, subFg, borderColor, cardBg }} />
           {/* Hours */}
           <div style={{ marginBottom: 16, padding: "12px 14px", background: cardBg, borderRadius: 10 }}>
             <div style={{ fontWeight: 700, fontSize: 12, color: subFg, letterSpacing: 0.5, marginBottom: 8 }}>{t.hours}</div>
@@ -1861,13 +1887,14 @@ export default function Home() {
               </div>}
               <div style={{ fontSize: 14, color: subFg, marginBottom: 24, lineHeight: 1.6, maxWidth: 420, marginInline: "auto" }}>
                 {aorData.contactPreference === "check_back_with_code"
-                  ? (language === "es" ? "Sin teléfono está bien. Muestre este código en cualquier oficina asociada o en un refugio, y el personal podrá ver su solicitud." : "No phone is fine. Show this code at any partner office or shelter and staff can look up your request.")
+                  ? (language === "es" ? "Sin teléfono está bien. Revise el estado aquí con su código, o muéstrelo en cualquier oficina asociada o refugio." : "No phone is fine. Check back here with your code, or show it at any partner office or shelter.")
                   : aorData.contactPreference === "case_manager"
                     ? (language === "es" ? "Nos comunicaremos por medio de su administrador de caso o el personal del refugio en 1 a 2 días hábiles." : "We'll reach you through your case manager or shelter staff within 1–2 business days.")
                     : aorData.contactPreference === "shared_phone_no_details"
                       ? (language === "es" ? "Le llamaremos en 1 a 2 días hábiles y no dejaremos detalles en mensajes." : "We'll call within 1–2 business days and won't leave details in messages.")
                       : (language === "es" ? "Un coordinador le contactará en 1 a 2 días hábiles." : "A coordinator will contact you within 1–2 business days.")}
               </div>
+              {lastReferralCode && <div style={{ marginBottom: 16 }}><button type="button" data-check-referral-link onClick={() => navigate("referral-status")} style={{ minHeight: 48, padding: "12px 20px", borderRadius: 10, border: "2px solid var(--zs-color-brand)", background: "transparent", color: "var(--zs-color-brand)", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Revisar con mi código" : "Check back with my code"}</button></div>}
               <button onClick={() => { setAorSubmitted(false); setAorStep(0); setAorData({ name: "", phone: "", situation: "", needs: [], consent: false, contactPreference: "", housingStatus: "", sdohConsent: false }); setAorHandoff(null); navigate("home"); }}
                 style={{
                   padding: "14px 32px", background: "var(--zs-color-brand)", color: "#fff",
@@ -2049,6 +2076,7 @@ export default function Home() {
             { icon: CalendarDays, label: "Referral History", dest: "referral-history" as Screen },
             { icon: Landmark, label: "Full Service Directory", dest: "client-directory" as Screen },
             { icon: CircleHelp, label: t.helpCenter, dest: "gethelp" as Screen },
+            { icon: ClipboardList, label: t.checkReferral, dest: "referral-status" as Screen },
             { icon: MessageSquare, label: t.feedback, dest: "feedback" as Screen },
             { icon: Info, label: t.aboutApp, dest: "about" as Screen },
             { icon: ShieldCheck, label: t.privacy, dest: "privacy" as Screen },
@@ -2284,6 +2312,20 @@ export default function Home() {
             : (language === "es" ? "Solo por esta sesión: nada se guarda después de cerrar esta página o tocar Terminar sesión." : "This session only: nothing is kept after you close this page or tap End session.")}</p>
           <button type="button" onClick={endSession} style={{ marginTop: 8, width: "100%", minHeight: 48, borderRadius: 10, border: "2px solid #b91c1c", background: "transparent", color: "#b91c1c", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Terminar sesión y borrar este teléfono" : "End session and clear this phone"}</button>
         </div>
+        </main>
+        <RenderSlot render={BottomNav} />
+      </div>
+    );
+  }
+
+  // ─── CHECK MY REFERRAL (brief (c)5) ────────────────────────────────────────
+  if (screen === "referral-status") {
+    return (
+      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
+        <RenderSlot render={HamburgerMenu} />
+        <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{t.checkReferral}</span>} showBack />
+        <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
+          <ReferralStatusCheck language={language} initialCode={lastReferralCode} colors={{ fg, subFg, borderColor, cardBg, bg }} />
         </main>
         <RenderSlot render={BottomNav} />
       </div>

@@ -23,11 +23,12 @@ const SENSITIVE_PATTERNS: RegExp[] = [
   /\bhaven\s+women/i,
 ];
 
-type ListingText = Record<string, unknown>;
+type ListingText = object;
 const FIELDS = ["org_name", "program_name", "service_category", "address", "name", "category", "subcategory", "programName"] as const;
 
 function listingText(listing: ListingText) {
-  return FIELDS.map((field) => (typeof listing[field] === "string" ? (listing[field] as string) : "")).join(" \u2022 ");
+  const record = listing as Record<string, unknown>;
+  return FIELDS.map((field) => (typeof record[field] === "string" ? (record[field] as string) : "")).join(" \u2022 ");
 }
 
 /** True when a listing is a domestic-violence or other sensitive-location service. */
