@@ -84,15 +84,29 @@ describe("researcher lockdown over HTTP", () => {
   const call = (token: string, route: string, init: RequestInit = {}) => fetch(`${baseUrl}${route}`, { ...init, headers: { "content-type": "application/json", "x-session-id": token, ...(init.headers || {}) } });
   const exportAudits = () => state.executed.filter(({ sql, params }) => sql.includes("admin_audit_log") && params.includes("DATA_EXPORTED"));
 
+  const savedEnv = { DATABASE_URL: process.env.DATABASE_URL, RESEARCH_PSEUDONYM_SECRET: process.env.RESEARCH_PSEUDONYM_SECRET, DB_AUTO_MIGRATE: process.env.DB_AUTO_MIGRATE };
+
   beforeAll(async () => {
+    // The mocked pool stands in for a configured database; research routes need a 32+ byte secret.
+    process.env.DATABASE_URL = "mysql://test@127.0.0.1:3306/zipshift_test";
+    process.env.RESEARCH_PSEUDONYM_SECRET = "test-research-pseudonym-secret-0123456789";
+    process.env.DB_AUTO_MIGRATE = "0";
     const { createZipShiftApp } = await import("./index");
     server = createServer(await createZipShiftApp());
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Test server did not bind.");
     baseUrl = `http://127.0.0.1:${address.port}`;
+    // Reference-data seeding runs on the first database-backed request; do it before the tests count writes.
+    await fetch(`${baseUrl}/api/setup/status`);
   });
-  afterAll(async () => { await new Promise<void>((resolve) => server.close(() => resolve())); });
+  afterAll(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    for (const [name, value] of Object.entries(savedEnv)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
   beforeEach(() => { state.executed.length = 0; });
 
   it("answers 403 to a researcher on every identified or write route the server registers", async () => {

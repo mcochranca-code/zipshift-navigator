@@ -3,9 +3,13 @@
   "version": "1.0.0",
   "type": "module",
   "license": "MIT",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "sh -c 'NODE_ENV=development PORT=3001 tsx server/index.ts & api_pid=$!; trap \"kill $api_pid\" EXIT INT TERM; vite --host'",
     "build": "vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
+    "build:vercel": "vite build && pnpm run build:api",
     "start": "NODE_ENV=production node dist/index.js",
     "preview": "vite preview --host",
     "check": "tsc --noEmit",
@@ -14,7 +18,9 @@
     "db:translate-mysql": "tsx scripts/translate-mysql-migrations.ts",
     "db:translate-mysql:check": "tsx scripts/translate-mysql-migrations.ts --check",
     "db:migrate:cursor-indexes": "tsx scripts/migrate-cursor-indexes.ts",
-    "db:snapshot:mysql": "tsx scripts/snapshot-mysql-schema.ts"
+    "db:snapshot:mysql": "tsx scripts/snapshot-mysql-schema.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "build:api": "esbuild server/vercel.ts --platform=node --target=node22 --packages=external --bundle --format=esm --outfile=dist/api/zipshift-api.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",

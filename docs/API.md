@@ -64,7 +64,7 @@ Clients should not depend on database error text, SQL details, signed storage UR
 
 | Method | Route | Contract and authorization |
 | --- | --- | --- |
-| `GET` | `/health` | Public liveness response `{ ok: true, databaseMode }`. Does not prove that every domain query is healthy. |
+| `GET` | `/health` | Public liveness response, always `200`: `{ ok: true, db: "ok" \| "unconfigured" \| "error", schema, researchExports: "enabled" \| "disabled", demoSeed, databaseMode }`. `db` comes from a `SELECT 1` ping; `schema` reports whether migrations have run in this instance. Does not prove that every domain query is healthy. When the database is unconfigured, other database-backed routes answer `503 {"code":"db_unconfigured"}`; research and export routes answer `503 {"code":"research_secret_missing"}` until `RESEARCH_PSEUDONYM_SECRET` (32+ bytes) is set. |
 | `GET` | `/setup/status` | Public setup state `{ needsAdminSetup }`. |
 | `POST` | `/setup/admin` | Setup-only administrator creation. Requires display name 2–100 characters, valid email, and a password with at least 12 characters containing letters and numbers. Returns `201 { user }`; returns `409` after setup exists. |
 | `GET` | `/providers` | Public curated provider seed dataset. |
