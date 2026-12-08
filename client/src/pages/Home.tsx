@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Accessibility, Activity, ArrowLeft, ArrowRight, Bell, Brain, Building2, BusFront, CalendarDays, CheckCircle2, ChevronRight, CircleHelp, Clock3, ClipboardList, FileText, Globe2, Heart, HeartPulse, Home as HomeIcon, House, Info, Landmark, Map, MapPin, Menu, MessageSquare, MoreHorizontal, Navigation, Phone, Scale, Search, Settings, Share2, ShieldCheck, SlidersHorizontal, Sparkles, Stethoscope, UserCircle, UsersRound, Utensils, X } from "lucide-react";
+import { Accessibility, Activity, ArrowLeft, ArrowRight, Bell, Brain, Building2, BusFront, CalendarDays, CheckCircle2, ChevronRight, CircleHelp, Clock3, ClipboardList, FileText, Globe2, Heart, HeartPulse, Home as HomeIcon, House, Info, Landmark, LogOut, Map, MapPin, Menu, MessageSquare, MoreHorizontal, Navigation, Phone, Scale, Search, Settings, Share2, ShieldCheck, SlidersHorizontal, Sparkles, Stethoscope, UserCircle, UsersRound, Utensils, X } from "lucide-react";
 import ZipShiftMap from "../components/ZipShiftMap";
 import IntakeFormFlow from "../components/IntakeFormFlow";
 import AdminDashboard from "../components/AdminDashboard";
@@ -24,7 +24,9 @@ import providersData from "../data/providers.json";
 import { announce, useDialogA11y, useScreenChangeFocus } from "../lib/a11y";
 import { BrandedSplash } from "../components/motion/Loaders";
 import Breadcrumbs from "../components/Breadcrumbs";
-import { acceptsWalkIns, documentsToBring, hoursStatus, isVerified, noIdRequired } from "../../../shared/providerAccess";
+import { acceptsWalkIns, hoursStatus, noIdRequired } from "../../../shared/providerAccess";
+import { DOCUMENT_STATE_LABELS, FAILURE_COPY, FAILURE_REASONS, ID_FEE_HELP, REFERRAL_STATE_LABELS, alternateRoutes, documentLabel, documentRequirements, formatDay, idHelpRelevant, nextStepSummary, orNotStated, provenance, referralInfo, rulesToAskAbout, similarServices, type DocumentState, type FailureReason } from "../../../shared/recordProvenance";
+import { SESSION_KEYS, analyticsSessionKey, clearAllSessionData, purgeLegacyDeviceData, readSession, rememberOnDevice, removeSession, setRememberOnDevice, writeSession } from "../lib/sessionStore";
 import { CONTACT_PREFERENCES, CONTACT_PREFERENCE_LABELS, HOUSING_STATUSES, HOUSING_STATUS_LABELS, contactNeedsPhone, type ContactPreference, type HousingStatus } from "../../../shared/accessOutcomes";
 
 interface Provider {
@@ -48,12 +50,20 @@ interface Provider {
   capacity_status: string;
   waitlist_status: string;
   verification_status: string;
-  verification_date: string;
+  verification_date?: string;
+  /** Provenance (brief (c)2). Seed records say "sample data". */
+  source?: string | null;
+  source_url?: string | null;
+  last_verified?: string | null;
+  compiled_date?: string | null;
+  /** Optional structured fields (brief (c)3, (c)11). */
+  document_requirements?: Array<{ document: string; state: DocumentState; alternative?: string | null }>;
+  self_referral_route?: string | null;
+  prerequisites?: string[];
   qr_record_id: string;
   transit_feasibility: string;
   service_node_cluster: string;
   referral_sources: string;
-  hsai_score: number;
   lat: number;
   lng: number;
 }
@@ -190,16 +200,11 @@ function hoursDisplay(p: Provider, language: "en" | "es" = "en", now = new Date(
   return { state: "unknown", word: es ? "Llame para confirmar el horario" : "Call to confirm hours", label: short || (es ? "Horario no publicado" : "Hours not listed"), color: "#b45309" };
 }
 
-const LOCAL_KEYS = { saved: "zipshift.saved.local", recent: "zipshift.recent.local", language: "zipshift.language", largeText: "zipshift.largeText", lowData: "zipshift.lowData", sharedDevice: "zipshift.sharedDevice", lastReferral: "zipshift.lastReferralCode" } as const;
-function readLocal<T>(key: string, fallback: T): T {
-  try { const raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw) as T; } catch { return fallback; }
-}
-function writeLocal(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage may be unavailable */ }
-}
-function removeLocal(keys: string[]) {
-  try { keys.forEach((key) => localStorage.removeItem(key)); } catch { /* storage may be unavailable */ }
-}
+// Session-only by default (brief (c)1): these read and write sessionStorage,
+// or localStorage only after the person opts in to "remember on this device".
+const LOCAL_KEYS = SESSION_KEYS;
+const readLocal = readSession;
+const writeLocal = writeSession;
 function prefersSaveData() {
   try { return Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData); } catch { return false; }
 }
@@ -215,8 +220,8 @@ function spanishProviderDescription(provider: Provider) {
 
 type FieldEventType = "guided_start" | "guided_completion" | "guided_dropoff" | "resource_open" | "resource_call" | "resource_directions" | "resource_website" | "resource_share" | "resource_save" | "before_you_go_open" | "directions_handoff" | "search_no_results";
 function sendFieldEvent(eventType: FieldEventType, resourceId?: string, metadata?: Record<string, unknown>) {
-  let sessionKey = "";
-  try { const key = "zipshift.field-test.session"; sessionKey = localStorage.getItem(key) || crypto.randomUUID().replaceAll("-", ""); localStorage.setItem(key, sessionKey); } catch { /* optional when storage is unavailable */ }
+  // One key per page load, kept in memory only: no cross-visit analytics key.
+  const sessionKey = analyticsSessionKey();
   void fetch("/api/analytics/field-event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventType, resourceId, sessionKey, metadata }) }).catch(() => undefined);
 }
 
@@ -256,23 +261,23 @@ export default function Home() {
   const [screen, setScreen] = useState<Screen>("splash");
   const [prevScreen, setPrevScreen] = useState<Screen>("home");
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
+  // Opt-in only. Before any other read, drop data older versions kept on every device.
+  const [rememberDevice, setRememberDevice] = useState(() => { purgeLegacyDeviceData(); return rememberOnDevice(); });
+  const [sessionNotice, setSessionNotice] = useState("");
+  const [tryNextReason, setTryNextReason] = useState<FailureReason | null>(null);
   const [language, setLanguage] = useState<"en" | "es">(() => readLocal<string>(LOCAL_KEYS.language, "en") === "es" ? "es" : "en");
   const [darkMode, setDarkMode] = useState(false);
   const [largeText, setLargeText] = useState(() => readLocal<boolean>(LOCAL_KEYS.largeText, false) === true);
   // Low-data mode skips the promo video and provider logos; it starts on when the browser asks to save data.
   const [lowData, setLowData] = useState(() => readLocal<boolean | null>(LOCAL_KEYS.lowData, null) ?? prefersSaveData());
-  // Shared-phone mode keeps saved places, recent views and referral codes off this device.
-  const [sharedDevice, setSharedDevice] = useState(() => readLocal<boolean>(LOCAL_KEYS.sharedDevice, false) === true);
   const [walkInOnly, setWalkInOnly] = useState(false);
   const [noIdOnly, setNoIdOnly] = useState(false);
-  const [lastReferralCode, setLastReferralCode] = useState<string | null>(() => readLocal<boolean>(LOCAL_KEYS.sharedDevice, false) ? null : readLocal<string | null>(LOCAL_KEYS.lastReferral, null));
+  const [lastReferralCode, setLastReferralCode] = useState<string | null>(() => readLocal<string | null>(LOCAL_KEYS.lastReferral, null));
   const [shareStatus, setShareStatus] = useState("");
-  const [reduceMotion, setReduceMotion] = useState(() => {
-    try { return localStorage.getItem("zipshift.reduceMotion") === "true"; } catch { return false; }
-  });
+  const [reduceMotion, setReduceMotion] = useState(() => readLocal<boolean>(LOCAL_KEYS.reduceMotion, false) === true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem("zipshift.sidebar.collapsed") === "true"; } catch { return false; }
+    return readLocal<boolean>(LOCAL_KEYS.sidebarCollapsed, false) === true;
   });
   const [globalSettings, setGlobalSettings] = useState<GlobalEditorSettings>({ brandColor: "#159d92", accentColor: "#0d8077", surfaceColor: "#f7f9fc", textScale: 1, radiusScale: 1, sidebarDefaultCollapsed: false });
   const [notificationCount, setNotificationCount] = useState(0);
@@ -281,8 +286,8 @@ export default function Home() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [maxDistance, setMaxDistance] = useState(25);
   const [openNow, setOpenNow] = useState(false);
-  const [savedProviders, setSavedProviders] = useState<string[]>(() => readLocal<boolean>(LOCAL_KEYS.sharedDevice, false) ? [] : readLocal<string[]>(LOCAL_KEYS.saved, []).filter((id) => typeof id === "string"));
-  const [recentlyViewed, setRecentlyViewed] = useState<string[]>(() => readLocal<boolean>(LOCAL_KEYS.sharedDevice, false) ? [] : readLocal<string[]>(LOCAL_KEYS.recent, []).filter((id) => typeof id === "string"));
+  const [savedProviders, setSavedProviders] = useState<string[]>(() => readLocal<string[]>(LOCAL_KEYS.saved, []).filter((id) => typeof id === "string"));
+  const [recentlyViewed, setRecentlyViewed] = useState<string[]>(() => readLocal<string[]>(LOCAL_KEYS.recent, []).filter((id) => typeof id === "string"));
   const [favTab, setFavTab] = useState<"favorites" | "recent">("favorites");
   const [checklist, setChecklist] = useState<Record<string, boolean>>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -322,7 +327,7 @@ export default function Home() {
   const drawerTouchStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    try { localStorage.setItem("zipshift.sidebar.collapsed", String(sidebarCollapsed)); } catch { /* localStorage may be unavailable */ }
+    if (sidebarCollapsed) writeLocal(LOCAL_KEYS.sidebarCollapsed, true); else removeSession(LOCAL_KEYS.sidebarCollapsed);
   }, [sidebarCollapsed]);
 
   useEffect(() => {
@@ -384,21 +389,16 @@ export default function Home() {
   useEffect(() => {
     if (reduceMotion) document.documentElement.dataset.zsMotion = "reduce";
     else delete document.documentElement.dataset.zsMotion;
-    try { localStorage.setItem("zipshift.reduceMotion", String(reduceMotion)); } catch { /* localStorage may be unavailable */ }
+    if (reduceMotion) writeLocal(LOCAL_KEYS.reduceMotion, true); else removeSession(LOCAL_KEYS.reduceMotion);
   }, [reduceMotion]);
 
   useEffect(() => { writeLocal(LOCAL_KEYS.language, language); }, [language]);
   useEffect(() => { writeLocal(LOCAL_KEYS.largeText, largeText); }, [largeText]);
   useEffect(() => { writeLocal(LOCAL_KEYS.lowData, lowData); }, [lowData]);
   useEffect(() => {
-    writeLocal(LOCAL_KEYS.sharedDevice, sharedDevice);
-    if (sharedDevice) removeLocal([LOCAL_KEYS.saved, LOCAL_KEYS.recent, LOCAL_KEYS.lastReferral, "zipshift.field-test.session"]);
-  }, [sharedDevice]);
-  useEffect(() => {
-    if (sharedDevice) return;
-    writeLocal(LOCAL_KEYS.saved, savedProviders);
-    writeLocal(LOCAL_KEYS.recent, recentlyViewed);
-  }, [savedProviders, recentlyViewed, sharedDevice]);
+    if (savedProviders.length) writeLocal(LOCAL_KEYS.saved, savedProviders); else removeSession(LOCAL_KEYS.saved);
+    if (recentlyViewed.length) writeLocal(LOCAL_KEYS.recent, recentlyViewed); else removeSession(LOCAL_KEYS.recent);
+  }, [savedProviders, recentlyViewed, rememberDevice]);
 
   useEffect(() => {
     const requestedScreen = new URLSearchParams(window.location.search).get("screen") as Screen | null;
@@ -427,7 +427,7 @@ export default function Home() {
           if (body.settings) {
             setGlobalSettings(body.settings);
             try {
-              if (!localStorage.getItem("zipshift.sidebar.collapsed") && body.settings.sidebarDefaultCollapsed) setSidebarCollapsed(true);
+              if (!readLocal<boolean>(LOCAL_KEYS.sidebarCollapsed, false) && body.settings.sidebarDefaultCollapsed) setSidebarCollapsed(true);
             } catch { /* localStorage may be unavailable */ }
           }
         }
@@ -511,7 +511,7 @@ export default function Home() {
       viewAll: "View all",
       open: "Open",
       closed: "Closed",
-      verified: "Verified Provider",
+      verified: "Checked by staff",
       hours: "HOURS",
       services: "SERVICES",
       about: "ABOUT",
@@ -581,7 +581,7 @@ export default function Home() {
       viewAll: "Ver todo",
       open: "Abierto",
       closed: "Cerrado",
-      verified: "Proveedor Verificado",
+      verified: "Revisado por personal",
       hours: "HORARIO",
       services: "SERVICIOS",
       about: "ACERCA DE",
@@ -688,6 +688,7 @@ export default function Home() {
     setPrevScreen(screen);
     setScreen(to);
     setMenuOpen(false);
+    setSessionNotice("");
     if (to === "home") { setActiveNavTab("home"); }
     else if (to === "map") { setActiveNavTab("map"); }
     else if (to === "favorites") { setActiveNavTab("favorites"); }
@@ -719,7 +720,7 @@ export default function Home() {
       let body: { error?: string; referralId?: string } = {};
       try { body = text ? JSON.parse(text) : {}; } catch { body = {}; }
       if (!response.ok) throw new Error(body.error || "Unable to submit the referral.");
-      if (body.referralId) { setLastReferralCode(body.referralId); if (!sharedDevice) writeLocal(LOCAL_KEYS.lastReferral, body.referralId); }
+      if (body.referralId) { setLastReferralCode(body.referralId); writeLocal(LOCAL_KEYS.lastReferral, body.referralId); }
       setAorSubmitted(true);
     } catch (error) {
       setAorSubmitError(error instanceof Error ? error.message : "Unable to submit the referral.");
@@ -728,15 +729,25 @@ export default function Home() {
 
   const openProvider = (p: Provider) => {
     setSelectedProvider(p);
+    setTryNextReason(null);
+    setShareStatus("");
     sendFieldEvent("resource_open", p.record_id, { language });
     setRecentlyViewed((prev) => [p.record_id, ...prev.filter((id) => id !== p.record_id)].slice(0, 10));
     navigate("resource-detail");
   };
 
+  const nextStepText = (p: Provider) => {
+    const status = hoursDisplay(p, language);
+    const fresh = provenance(p).verified;
+    if (status.state === "unknown" || !fresh) return language === "es" ? "Llame primero para confirmar que están abiertos y que pueden ayudarle hoy." : "Call first to check they're open and can help you today.";
+    if (status.state === "closed") return language === "es" ? "Están cerrados ahora. Guarde este lugar o prepárese para ir cuando abran." : "They're closed right now. Save this place or get ready to go when they open.";
+    return language === "es" ? "Están abiertos. Revise qué llevar y vaya." : "They're open. Check what to bring, then go.";
+  };
+
   const shareProvider = async (p: Provider) => {
     // Plain text works over SMS, on shared phones, and can be read aloud or written down.
-    const status = hoursDisplay(p, language);
-    const text = [p.org_name, p.address, p.phone ? `${language === "es" ? "Tel" : "Phone"}: ${p.phone}` : "", p.hours ? `${language === "es" ? "Horario" : "Hours"}: ${p.hours}` : status.word].filter(Boolean).join("\n");
+    // Non-PHI next-step summary (brief (c)12): listing facts only, nothing about the person.
+    const text = nextStepSummary(p, { language, nextStep: nextStepText(p) });
     sendFieldEvent("resource_share", p.record_id);
     try {
       if (navigator.share) { await navigator.share({ title: p.org_name, text }); setShareStatus(""); return; }
@@ -757,6 +768,36 @@ export default function Home() {
         setSavedProviders((prev) => isSaved ? [...prev, id] : prev.filter((x) => x !== id));
       });
     }
+  };
+
+  // One tap clears everything this visit left in the browser (brief (c)1).
+  const endSession = () => {
+    clearAllSessionData();
+    setRememberDevice(false);
+    if (clientUser) {
+      void fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
+      authenticatedSession.current = false;
+      setClientUser(null);
+      setSessionUser(null);
+    }
+    setSavedProviders([]); setRecentlyViewed([]); setLastReferralCode(null); setChecklist({});
+    setSearchQuery(""); setSelectedCategories([]); setSelectedZip("all"); setOpenNow(false); setWalkInOnly(false); setNoIdOnly(false); setMaxDistance(25);
+    setSelectedProvider(null); setShareStatus(""); setTryNextReason(null); setDirectionsOpen(false); setManualLocation(""); setManualCoordinates(null); setUserLocation(null); setLocationStatus("idle");
+    setAorData({ name: "", phone: "", situation: "", needs: [], consent: false, contactPreference: "", housingStatus: "", sdohConsent: false }); setAorHandoff(null); setAorSubmitted(false); setAorStep(0);
+    setFeedbackAccess(null); setFeedbackBarriers([]); setFeedbackText(""); setFeedbackSubmitted(false);
+    const message = language === "es" ? "Sesión terminada. No queda nada de esta visita en este teléfono." : "Session ended. Nothing from this visit is kept on this phone.";
+    navigate("home");
+    setSessionNotice(message);
+    announce(message);
+  };
+
+  const toggleRememberDevice = () => {
+    const next = !rememberDevice;
+    setRememberOnDevice(next);
+    setRememberDevice(next);
+    announce(next
+      ? (language === "es" ? "Se recordará en este dispositivo" : "Remembering on this device")
+      : (language === "es" ? "Solo por esta sesión" : "This session only"));
   };
 
   const startProfileSignIn = () => {
@@ -1001,6 +1042,10 @@ export default function Home() {
           fontSize: 20, color: selectedProvider && savedProviders.includes(selectedProvider.record_id) ? "#dc2626" : subFg,
         }}><Heart className="zs-heart" size={18} strokeWidth={1.8} fill={selectedProvider && savedProviders.includes(selectedProvider.record_id) ? "currentColor" : "none"} aria-hidden="true" /></button>
       )}
+      <button type="button" onClick={endSession} data-end-session aria-label={language === "es" ? "Terminar sesión y borrar este teléfono" : "End session and clear this phone"} style={{
+        display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44, minWidth: 44, padding: "0 8px", borderRadius: 10,
+        border: `1px solid ${borderColor}`, background: cardBg, color: fg, fontSize: 12, fontWeight: 800, cursor: "pointer", flexShrink: 0,
+      }}><LogOut size={16} aria-hidden="true" /><span>{language === "es" ? "Terminar" : "End session"}</span></button>
       <button type="button" ref={menuButtonRef} className="zs-icon-button" onClick={() => setMenuOpen(true)} aria-label={language === "es" ? "Abrir menú" : "Open menu"} aria-haspopup="dialog" aria-expanded={menuOpen} style={{
         display: "flex", flexDirection: "column", gap: 4, alignItems: "center", justifyContent: "center",
       }}>
@@ -1078,7 +1123,7 @@ export default function Home() {
   if (screen === "home" && navigatorLoading) {
     return <div className="zipshift-navigator-loading" role="status" aria-live="polite" aria-busy="true">
       <div className="zipshift-loading-orbit" aria-hidden="true"><span /><span /><span /></div>
-      <div className="zipshift-loading-copy"><strong>Loading ZipShift Navigator</strong><span>Fetching verified resources and current availability…</span></div>
+      <div className="zipshift-loading-copy"><strong>Loading ZipShift Navigator</strong><span>{language === "es" ? "Cargando la lista de recursos…" : "Loading the resource list…"}</span></div>
       <div className="zipshift-loading-skeleton-grid" aria-hidden="true"><span /><span /><span /><span /></div>
     </div>;
   }
@@ -1097,8 +1142,9 @@ export default function Home() {
             <div style={{ fontSize: 14, color: subFg }}>{t.howCanWeHelp}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><button onClick={() => setScreen("guided-entry")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "#fff", padding: "11px 14px", fontWeight: 900, fontSize: 12, cursor: "pointer" }}><Sparkles size={15} aria-hidden="true" />{language === "es" ? "Empezar aquí" : "Start here"}</button><button onClick={() => setQuickGuideOpen(true)} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><FileText size={15} aria-hidden="true" />{language === "es" ? "Guía rápida de recursos" : "Quick resource guide"}</button><button onClick={() => setLandingConsent("privacy")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ShieldCheck size={15} aria-hidden="true" />{language === "es" ? "Privacidad y consentimiento" : "Privacy & consent"}</button><button onClick={() => setLandingConsent("research")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid #b8d9d8", borderRadius: 10, background: cardBg, color: "#0f766e", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Consentimiento de investigación" : "Research consent"}</button></div>
           </div>
+          {sessionNotice && <p role="status" style={{ margin: "0 0 16px", padding: "12px 14px", borderRadius: 10, background: darkMode ? "#052e16" : "#dcfce7", color: darkMode ? "#bbf7d0" : "#14532d", fontSize: 14, fontWeight: 700 }}>{sessionNotice}</p>}
           {(() => {
-            const resume = !sharedDevice ? providers.find((provider) => provider.record_id === recentlyViewed[0]) : undefined;
+            const resume = providers.find((provider) => provider.record_id === recentlyViewed[0]);
             if (!resume && !lastReferralCode) return null;
             return <section aria-labelledby="zs-resume-title" style={{ marginBottom: 20, padding: "14px", border: `1px solid ${borderColor}`, borderRadius: 12, background: cardBg }}>
               <h2 id="zs-resume-title" style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 800, color: fg }}>{language === "es" ? "Continúe donde se quedó" : "Pick up where you left off"}</h2>
@@ -1281,6 +1327,7 @@ export default function Home() {
                     <div style={{ fontSize: 12, marginTop: 2 }}>
                       <span style={{ color: status.color, fontWeight: 600 }}>{status.word}</span>{status.label ? <>{" · "}<span style={{ color: subFg }}>{status.label}</span></> : null}
                     </div>
+                    {(() => { const prov = provenance(p); return prov.sample || prov.stale ? <div style={{ fontSize: 12, color: "#92400e", marginTop: 2 }}>{prov.sample ? (language === "es" ? "Datos de muestra" : "Sample data") : null}{prov.sample && prov.stale ? " · " : null}{prov.stale ? (language === "es" ? "puede estar desactualizado" : "may be out of date") : null}</div> : null; })()}
                     {(acceptsWalkIns(p) || noIdRequired(p)) && <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
                       {acceptsWalkIns(p) && <span style={{ borderRadius: 999, background: "#dcfce7", color: "#14532d", padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{language === "es" ? "Sin cita" : "Walk-ins OK"}</span>}
                       {noIdRequired(p) && <span style={{ borderRadius: 999, background: "#dcfce7", color: "#14532d", padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{language === "es" ? "No necesita ID" : "No ID needed"}</span>}
@@ -1355,11 +1402,27 @@ export default function Home() {
     const catId = getCategoryForProvider(p);
     const status = hoursDisplay(p, language);
     const isSaved = savedProviders.includes(p.record_id);
+    const es = language === "es";
+    const prov = provenance(p);
+    const fresh = prov.verified;
+    const docs = documentRequirements(p, language);
+    const rules = rulesToAskAbout(p);
+    const referral = referralInfo(p, language);
+    const routes = alternateRoutes(p, language);
+    const similar = similarServices(p, providers, getCategoryForProvider);
+    const docTone: Record<DocumentState, { bg: string; fg: string }> = {
+      required: { bg: "#fee2e2", fg: "#7f1d1d" },
+      alternative_accepted: { bg: "#dcfce7", fg: "#14532d" },
+      not_required: { bg: "#dcfce7", fg: "#14532d" },
+      not_stated: { bg: "#f3f4f6", fg: "#374151" },
+      unknown: { bg: "#fef3c7", fg: "#78350f" },
+    };
+    const sectionLabel = { fontWeight: 700, fontSize: 12, color: subFg, letterSpacing: 0.5, marginBottom: 8 } as const;
     return (
       <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 100 }}>
         <RenderSlot render={HamburgerMenu} />
         <RenderSlot render={Header}
-          title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>Resource Detail</span>}
+          title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{es ? "Detalle" : "Resource Detail"}</span>}
           showBack
           showBookmark
           onBookmark={() => toggleSave(p.record_id)}
@@ -1376,38 +1439,63 @@ export default function Home() {
             }}>{!lowData && <img src={getProviderLogo(p)} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} style={{ width: "100%", height: "100%", objectFit: "contain", padding: 5 }} />}<CategoryGlyph catId={catId} /></div>
             <div style={{ flex: 1 }}>
               <h2 style={{ fontSize: 18, fontWeight: 700, color: fg, margin: "0 0 4px" }}>{p.org_name}</h2>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                {isVerified(p)
-                  ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "#15803d", fontWeight: 600 }}><CheckCircle2 size={14} aria-hidden="true" /> {t.verified}{p.verification_date ? ` · ${p.verification_date}` : ""}</span>
-                  : <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "#b45309", fontWeight: 600 }}><Info size={14} aria-hidden="true" /> {language === "es" ? "Sin verificar — llame para confirmar" : "Not yet verified — call to confirm"}</span>}
+              <div data-provenance style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                {prov.sample
+                  ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "#92400e", fontWeight: 700 }}><Info size={14} aria-hidden="true" /> {es ? "Datos de muestra — no revisados por personal" : "Sample data — not checked by staff"}</span>
+                  : fresh && prov.lastVerified
+                    ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "#15803d", fontWeight: 600 }}><CheckCircle2 size={14} aria-hidden="true" /> {t.verified} · {formatDay(prov.lastVerified, language)}</span>
+                    : <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "#b45309", fontWeight: 600 }}><Info size={14} aria-hidden="true" /> {es ? "No revisado — llame para confirmar" : "Not checked — call to confirm"}</span>}
+                {prov.stale && <span data-stale-label style={{ borderRadius: 999, background: "#fef3c7", color: "#78350f", padding: "2px 8px", fontSize: 12, fontWeight: 800 }}>{es ? "Puede estar desactualizado" : "May be out of date"}</span>}
               </div>
               <div style={{ fontSize: 12, color: subFg, marginTop: 4 }}>
-                {p.address} · <span style={{ color: fg }}>{getDistanceLabel(p)}</span>
+                {orNotStated(p.address, language)} · <span style={{ color: fg }}>{getDistanceLabel(p)}</span>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
-                {p.language_access && <span style={{ borderRadius: 999, background: "#eef2ff", color: "#4338ca", padding: "4px 8px", fontSize: 11, fontWeight: 700 }}>{language === "es" ? `Idiomas: ${p.language_access}` : `Languages: ${p.language_access}`}</span>}
+                {p.language_access && !/^unknown$/i.test(p.language_access.trim()) && <span style={{ borderRadius: 999, background: "#eef2ff", color: "#4338ca", padding: "4px 8px", fontSize: 11, fontWeight: 700 }}>{language === "es" ? `Idiomas: ${p.language_access}` : `Languages: ${p.language_access}`}</span>}
                 {p.ada_access && <span style={{ borderRadius: 999, background: "#fff7ed", color: "#9a3412", padding: "4px 8px", fontSize: 11, fontWeight: 700 }}>{language === "es" ? `Acceso: ${p.ada_access}` : `Access: ${p.ada_access}`}</span>}
                 {acceptsWalkIns(p) && <span style={{ borderRadius: 999, background: "#dcfce7", color: "#14532d", padding: "4px 8px", fontSize: 12, fontWeight: 800 }}>{language === "es" ? "Sin cita" : "Walk-ins OK"}</span>}
                 {noIdRequired(p) && <span style={{ borderRadius: 999, background: "#dcfce7", color: "#14532d", padding: "4px 8px", fontSize: 12, fontWeight: 800 }}>{language === "es" ? "No necesita ID" : "No ID needed"}</span>}
               </div>
             </div>
           </div>
+          {/* Requirements before any contact action (brief (c)3, (c)11) */}
+          <section aria-labelledby="zs-requirements" data-requirements style={{ marginBottom: 16, padding: "14px", border: `1px solid ${borderColor}`, borderRadius: 12, background: cardBg }}>
+            <h2 id="zs-requirements" style={{ margin: "0 0 4px", fontSize: 16, fontWeight: 800, color: fg }}>{es ? "Antes de llamar o ir" : "Before you call or go"}</h2>
+            <p style={{ margin: "0 0 10px", fontSize: 13, color: subFg }}>{es ? "Lo que dice este listado sobre papeles y referencias." : "What this listing says about papers and referrals."}</p>
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+              {docs.map((item) => <li key={`${item.document}-${item.state}`} data-doc-state={item.state} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 14, color: fg }}>
+                <span style={{ fontWeight: 700 }}>{documentLabel(item.document, language)}</span>
+                <span style={{ borderRadius: 999, padding: "2px 8px", fontSize: 12, fontWeight: 800, background: docTone[item.state].bg, color: docTone[item.state].fg }}>{DOCUMENT_STATE_LABELS[language][item.state]}</span>
+                {item.alternative && <span style={{ flexBasis: "100%", fontSize: 13, color: subFg }}>{item.alternative}</span>}
+              </li>)}
+            </ul>
+            {rules.length > 0 && <p style={{ margin: "10px 0 0", fontSize: 13, color: fg }}>{es ? "Reglas para preguntar:" : "Rules to ask about:"} {rules.join(", ")}</p>}
+            <div data-referral-state={referral.state} style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${borderColor}` }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: fg }}>{REFERRAL_STATE_LABELS[language][referral.state]}</div>
+              <div style={{ fontSize: 13, color: fg, marginTop: 2, lineHeight: 1.5 }}>{referral.selfReferral}</div>
+              {referral.prerequisites.length > 0 && <div style={{ fontSize: 13, color: subFg, marginTop: 4 }}>{es ? "Puede necesitar primero:" : "You may need first:"} {referral.prerequisites.join(", ")}</div>}
+            </div>
+            {idHelpRelevant(docs) && <div role="note" data-id-fee-help style={{ marginTop: 12, padding: "10px 12px", borderRadius: 10, background: bg, border: `1px dashed ${borderColor}` }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: fg }}>{ID_FEE_HELP[language].title}</div>
+              <p style={{ margin: "4px 0 0", fontSize: 13, color: fg, lineHeight: 1.5 }}>{ID_FEE_HELP[language].body}</p>
+            </div>}
+          </section>
           {/* Action buttons */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
             {[
               { icon: Phone, label: language === "es" ? "Llamar" : "Call", action: () => { sendFieldEvent("resource_call", p.record_id); if (p.phone) window.open(`tel:${p.phone}`); } },
               { icon: Landmark, label: language === "es" ? "Sitio web" : "Website", action: () => { sendFieldEvent("resource_website", p.record_id); if (p.website) window.open(p.website.startsWith("http") ? p.website : `https://${p.website}`, "_blank"); } },
               { icon: Navigation, label: t.directions, action: () => { sendFieldEvent("resource_directions", p.record_id, { lowData }); setDirectionsOpen((open) => !open); if (!userLocation && navigator.geolocation) { setLocationStatus("locating"); navigator.geolocation.getCurrentPosition((position) => { setUserLocation({ lat: position.coords.latitude, lng: position.coords.longitude }); setLocationStatus("ready"); }, () => setLocationStatus("denied"), { enableHighAccuracy: true, timeout: 8000, maximumAge: 300000 }); } } },
-              { icon: ClipboardList, label: "Refer", action: () => navigate("referral-destination") },
-              { icon: Share2, label: language === "es" ? "Compartir" : "Share", action: () => void shareProvider(p) },
-              { icon: Heart, label: "Save", action: () => toggleSave(p.record_id) },
+              { icon: ClipboardList, label: es ? "Referir" : "Refer", action: () => navigate("referral-destination") },
+              { icon: Share2, label: es ? "Compartir pasos" : "Share next steps", action: () => void shareProvider(p) },
+              { icon: Heart, label: es ? "Guardar" : "Save", action: () => toggleSave(p.record_id) },
             ].map((btn) => (
-              <button key={btn.label} type="button" onClick={btn.action} aria-pressed={btn.label === "Save" ? isSaved : undefined} style={{
+              <button key={btn.label} type="button" onClick={btn.action} aria-pressed={btn.icon === Heart ? isSaved : undefined} style={{
                 flex: "1 1 72px", minHeight: 56, display: "flex", flexDirection: "column", alignItems: "center",
                 gap: 4, padding: "10px 4px", background: "var(--zs-color-brand)", color: "#fff",
                 border: "none", borderRadius: 10, cursor: "pointer", fontSize: 11, fontWeight: 600,
               }}>
-                <btn.icon size={20} strokeWidth={1.8} fill={btn.label === "Save" && isSaved ? "currentColor" : "none"} aria-hidden="true" />
+                <btn.icon size={20} strokeWidth={1.8} fill={btn.icon === Heart && isSaved ? "currentColor" : "none"} aria-hidden="true" />
                 {btn.label}
               </button>
             ))}
@@ -1432,21 +1520,40 @@ export default function Home() {
           <section aria-labelledby="zs-next-step" style={{ marginBottom: 20, padding: "14px", border: "2px solid #16a34a", borderRadius: 12, background: darkMode ? "#052e16" : "#f0fdf4" }}>
             <h2 id="zs-next-step" style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 800, color: fg }}>{language === "es" ? "Siguiente paso" : "Your next step"}</h2>
             <p style={{ margin: "0 0 12px", fontSize: 14, color: fg, lineHeight: 1.5 }}>
-              {status.state === "unknown" || !isVerified(p)
-                ? (language === "es" ? "Llame primero para confirmar que están abiertos y que pueden ayudarle hoy." : "Call first to check they're open and can help you today.")
-                : status.state === "closed"
-                  ? (language === "es" ? "Están cerrados ahora. Guarde este lugar o prepárese para ir cuando abran." : "They're closed right now. Save this place or get ready to go when they open.")
-                  : (language === "es" ? "Están abiertos. Revise qué llevar y vaya." : "They're open. Check what to bring, then go.")}
+              {nextStepText(p)}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {p.phone && <a href={`tel:${p.phone}`} onClick={() => sendFieldEvent("resource_call", p.record_id)} style={{ flex: "1 1 160px", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: 6, minHeight: 48, padding: "12px 14px", borderRadius: 10, background: status.state === "open" && isVerified(p) ? "transparent" : "#15803d", color: status.state === "open" && isVerified(p) ? "#15803d" : "#fff", border: "2px solid #15803d", fontWeight: 800, fontSize: 16, textDecoration: "none" }}><Phone size={18} aria-hidden="true" /> {language === "es" ? `Llamar ${p.phone}` : `Call ${p.phone}`}</a>}
-              <button type="button" onClick={() => { sendFieldEvent("before_you_go_open", p.record_id); navigate("before-you-go"); }} style={{ flex: "1 1 160px", minHeight: 48, padding: "12px 14px", borderRadius: 10, background: status.state === "open" && isVerified(p) ? "#15803d" : "transparent", color: status.state === "open" && isVerified(p) ? "#fff" : "#15803d", border: "2px solid #15803d", fontWeight: 800, fontSize: 16, cursor: "pointer" }}>{t.iNeedThisHelp}</button>
+              {p.phone && <a href={`tel:${p.phone}`} onClick={() => sendFieldEvent("resource_call", p.record_id)} style={{ flex: "1 1 160px", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: 6, minHeight: 48, padding: "12px 14px", borderRadius: 10, background: status.state === "open" && fresh ? "transparent" : "#15803d", color: status.state === "open" && fresh ? "#15803d" : "#fff", border: "2px solid #15803d", fontWeight: 800, fontSize: 16, textDecoration: "none" }}><Phone size={18} aria-hidden="true" /> {language === "es" ? `Llamar ${p.phone}` : `Call ${p.phone}`}</a>}
+              <button type="button" onClick={() => { sendFieldEvent("before_you_go_open", p.record_id); navigate("before-you-go"); }} style={{ flex: "1 1 160px", minHeight: 48, padding: "12px 14px", borderRadius: 10, background: status.state === "open" && fresh ? "#15803d" : "transparent", color: status.state === "open" && fresh ? "#fff" : "#15803d", border: "2px solid #15803d", fontWeight: 800, fontSize: 16, cursor: "pointer" }}>{t.iNeedThisHelp}</button>
             </div>
+          </section>
+          {/* Try Next: other routes and a fallback after a dead end (brief (c)6) */}
+          <section aria-labelledby="zs-try-next" data-try-next style={{ marginBottom: 20, padding: "14px", border: `1px solid ${borderColor}`, borderRadius: 12 }}>
+            <h2 id="zs-try-next" style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 800, color: fg }}>{es ? "Otras formas de llegar" : "Other ways to reach them"}</h2>
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+              {routes.map((route) => <li key={route.kind}>{route.href
+                ? <a href={route.href} target={route.kind === "website" ? "_blank" : undefined} rel={route.kind === "website" ? "noopener noreferrer" : undefined} style={{ display: "flex", alignItems: "center", minHeight: 44, padding: "8px 12px", borderRadius: 10, border: `1px solid ${borderColor}`, color: "#0f766e", fontWeight: 700, fontSize: 14, textDecoration: "none" }}>{route.label}</a>
+                : <span style={{ display: "flex", alignItems: "center", minHeight: 44, padding: "8px 12px", borderRadius: 10, border: `1px solid ${borderColor}`, color: fg, fontWeight: 700, fontSize: 14 }}>{route.label}</span>}</li>)}
+            </ul>
+            <h3 style={{ margin: "14px 0 8px", fontSize: 15, fontWeight: 800, color: fg }}>{es ? "¿No funcionó?" : "Didn't work?"}</h3>
+            <div role="group" aria-label={es ? "¿Qué pasó?" : "What happened?"} style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {FAILURE_REASONS.map((reason) => <button key={reason} type="button" aria-pressed={tryNextReason === reason} onClick={() => setTryNextReason((current) => current === reason ? null : reason)} style={{ minHeight: 44, padding: "8px 12px", borderRadius: 999, border: `2px solid ${tryNextReason === reason ? "#b45309" : borderColor}`, background: tryNextReason === reason ? "#fef3c7" : bg, color: tryNextReason === reason ? "#78350f" : fg, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{FAILURE_COPY[language][reason].button}</button>)}
+            </div>
+            {tryNextReason && <div data-try-next-fallback role="status" style={{ marginTop: 12 }}>
+              <p style={{ margin: "0 0 10px", fontSize: 14, color: fg, lineHeight: 1.5 }}>{FAILURE_COPY[language][tryNextReason].message}</p>
+              {similar.length > 0 && <>
+                <div style={sectionLabel}>{es ? "LUGARES PARECIDOS" : "SIMILAR PLACES"}</div>
+                <ul style={{ listStyle: "none", margin: "0 0 10px", padding: 0, display: "grid", gap: 8 }}>
+                  {similar.map((item) => <li key={item.record_id}><button type="button" onClick={() => openProvider(item)} style={{ display: "flex", width: "100%", minHeight: 44, alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 12px", borderRadius: 10, border: `1px solid ${borderColor}`, background: cardBg, color: fg, fontWeight: 700, fontSize: 14, cursor: "pointer", textAlign: "left" }}><span>{item.org_name}</span><span aria-hidden="true">›</span></button></li>)}
+                </ul>
+              </>}
+              <a href="tel:211" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "2px solid #15803d", color: "#15803d", fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Phone size={16} aria-hidden="true" /> {es ? "Llamar al 211" : "Call 211"}</a>
+            </div>}
           </section>
           {/* Hours */}
           <div style={{ marginBottom: 16, padding: "12px 14px", background: cardBg, borderRadius: 10 }}>
             <div style={{ fontWeight: 700, fontSize: 12, color: subFg, letterSpacing: 0.5, marginBottom: 8 }}>{t.hours}</div>
-            <div style={{ fontSize: 14, color: fg }}>{p.hours || (language === "es" ? "Horario no publicado — llame antes de ir" : "Hours not listed — call before you go")}</div>
+            <div style={{ fontSize: 14, color: fg }}>{p.hours || (language === "es" ? "No lo dicen públicamente — llame antes de ir" : "Not publicly stated — call before you go")}</div>
             <div style={{ marginTop: 6, fontSize: 13 }}>
               <span style={{ color: status.color, fontWeight: 700 }}>{status.word}</span>
               {status.state === "open" && <span style={{ color: subFg }}> · {status.label}</span>}
@@ -1479,14 +1586,22 @@ export default function Home() {
             {p.ada_access && <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "#15803d", marginTop: 4 }}><Accessibility size={14} aria-hidden="true" /> {language === "es" ? `Acceso: ${p.ada_access}` : p.ada_access}</div>}
           </div>
           {/* Additional info */}
-          {(p.walk_in_allowed || p.referral_required || p.language_access) && (
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ fontWeight: 700, fontSize: 12, color: subFg, letterSpacing: 0.5, marginBottom: 8 }}>ADDITIONAL INFO</div>
-              {p.walk_in_allowed && <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>Walk-in: {p.walk_in_allowed}</div>}
-              {p.referral_required && <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>Referral: {p.referral_required}</div>}
-              {p.language_access && <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{language === "es" ? `Idiomas: ${p.language_access}` : `Languages: ${p.language_access}`}</div>}
-            </div>
-          )}
+          <div style={{ marginBottom: 20 }}>
+            <div style={sectionLabel}>{es ? "MÁS INFORMACIÓN" : "ADDITIONAL INFO"}</div>
+            <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Sin cita" : "Walk-in"}: {orNotStated(p.walk_in_allowed, language)}</div>
+            <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Idiomas" : "Languages"}: {orNotStated(p.language_access, language)}</div>
+            <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Lista de espera" : "Waitlist"}: {orNotStated(p.waitlist_status, language)}</div>
+            <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Mascotas" : "Pets"}: {orNotStated(p.pets_policy, language)}</div>
+          </div>
+          {/* Source and age (brief (c)2, Privacy 7) */}
+          <section aria-labelledby="zs-source" data-source style={{ marginBottom: 20, padding: "12px 14px", background: cardBg, borderRadius: 10 }}>
+            <h2 id="zs-source" style={{ ...sectionLabel, margin: "0 0 8px" }}>{es ? "DE DÓNDE VIENE ESTA INFORMACIÓN" : "WHERE THIS INFO COMES FROM"}</h2>
+            <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Fuente" : "Source"}: {prov.sample ? (es ? "datos de muestra" : "sample data") : prov.sourceUrl ? <a href={prov.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#0f766e", fontWeight: 700 }}>{prov.sourceLabel || prov.sourceUrl}</a> : orNotStated(prov.sourceLabel, language)}</div>
+            <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Última revisión" : "Last checked"}: {prov.lastVerified ? formatDay(prov.lastVerified, language) : prov.sample ? (es ? "No revisado por personal" : "Not checked by staff") : orNotStated(null, language)}</div>
+            {prov.sample && p.compiled_date && <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Registro de muestra creado" : "Sample record made"}: {formatDay(p.compiled_date, language)}</div>}
+            {prov.stale && <div style={{ fontSize: 13, color: "#78350f", fontWeight: 700, marginBottom: 4 }}>{es ? `Puede estar desactualizado (más de 90 días o sin fecha).` : `May be out of date (over 90 days old, or no date).`}</div>}
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: fg, lineHeight: 1.5 }}>{es ? "Esto no es información en vivo. Estar en la lista no garantiza el servicio. Llame o pregunte antes de ir." : "This is not live information. A listing does not guarantee service. Call or ask before you go."}</p>
+          </section>
         </div>
         </main>
         <RenderSlot render={BottomNav} />
@@ -1517,13 +1632,18 @@ export default function Home() {
   if (screen === "before-you-go") {
     const p = selectedProvider;
     const es = language === "es";
-    const bring = p ? documentsToBring(p) : [];
-    const idOptional = p ? noIdRequired(p) : false;
+    // Client-only checklist (brief (c)4): it lives in this screen's memory, accepts no files, and sends nothing.
+    const docs = p ? documentRequirements(p, language) : [];
+    const idOptional = p ? (noIdRequired(p) || docs.every((item) => item.state === "not_required")) : false;
+    const notStated = docs.some((item) => item.state === "not_stated");
     const alternatives = (p?.document_alternatives || []).filter(Boolean);
     const status = p ? hoursDisplay(p, language) : null;
+    const stateDesc: Record<DocumentState, string> = es
+      ? { required: "Este lugar lo pide", alternative_accepted: "Aceptan otros papeles si no lo tiene", not_required: "No se necesita", not_stated: "No lo dicen públicamente", unknown: "No se sabe si lo piden — pregunte" }
+      : { required: "This place asks for it", alternative_accepted: "Other papers OK if you don't have it", not_required: "Not needed", not_stated: "Not publicly stated", unknown: "Not clear if they need it — ask" };
     // Only what this provider lists, plus optional items that speed things up.
     const checklistItems = [
-      ...bring.map((item) => ({ key: `doc:${item}`, label: item, desc: es ? "Lo pide este lugar" : "This place asks for it" })),
+      ...docs.filter((item) => item.state === "required" || item.state === "alternative_accepted" || item.state === "unknown").map((item) => ({ key: `doc:${item.document}`, label: documentLabel(item.document, language), desc: item.alternative ? `${stateDesc[item.state]} · ${item.alternative}` : stateDesc[item.state] })),
       { key: "opt:medi-cal", label: es ? "Tarjeta de Medi-Cal (si tiene)" : "Medi-Cal card (if you have one)", desc: es ? "Opcional — puede acelerar el servicio" : "Optional — can speed things up" },
       { key: "opt:case-manager", label: es ? "Contacto de su administrador de caso (si tiene)" : "Case manager's name and phone (if you have one)", desc: es ? "Opcional" : "Optional" },
     ];
@@ -1554,8 +1674,14 @@ export default function Home() {
             {status && <div style={{ fontSize: 14, marginTop: 6 }}><span style={{ color: status.color, fontWeight: 700 }}>{status.word}</span>{status.state === "open" && <span style={{ color: subFg }}> · {status.label}</span>}</div>}
           </div>}
           {idOptional && <div role="note" style={{ padding: "12px 14px", borderRadius: 10, background: darkMode ? "#052e16" : "#dcfce7", color: darkMode ? "#bbf7d0" : "#14532d", fontWeight: 700, fontSize: 15, marginBottom: 16 }}>{es ? "Puede ir aunque no tenga identificación." : "You can go even if you don't have ID."}</div>}
+          {notStated && <div role="note" data-doc-not-stated style={{ padding: "12px 14px", borderRadius: 10, background: cardBg, border: `1px solid ${borderColor}`, color: fg, fontSize: 14, lineHeight: 1.5, marginBottom: 16 }}>{es ? "Este lugar no dice públicamente qué papeles pide. Lleve la identificación que tenga y pregunte cuando llame." : "This place does not say what papers you need. Bring any ID you have, and ask when you call."}</div>}
           <h2 style={{ fontWeight: 700, fontSize: 13, color: subFg, letterSpacing: 0.5, margin: "0 0 12px" }}>{t.checklist}</h2>
+          <p style={{ margin: "-6px 0 12px", fontSize: 13, color: subFg }}>{es ? "Esta lista se queda en esta pantalla. No se envía a nadie y no se sube ningún archivo." : "This list stays on this screen. Nothing is sent, and nothing is uploaded."}</p>
           {checklistItems.map(box)}
+          {!idOptional && idHelpRelevant(docs) && <div role="note" style={{ padding: "12px 14px", borderRadius: 10, border: `1px dashed ${borderColor}`, marginBottom: 16 }}>
+            <div style={{ fontWeight: 800, fontSize: 14, color: fg }}>{ID_FEE_HELP[language].title}</div>
+            <p style={{ margin: "4px 0 0", fontSize: 14, color: fg, lineHeight: 1.5 }}>{ID_FEE_HELP[language].body}</p>
+          </div>}
           {!idOptional && alternatives.length > 0 && <div style={{ padding: "12px 14px", borderRadius: 10, border: `1px solid ${borderColor}`, marginBottom: 16 }}>
             <div style={{ fontWeight: 700, fontSize: 14, color: fg, marginBottom: 6 }}>{es ? "¿No tiene ID o documentos? Pregunte:" : "No ID or papers? Ask about:"}</div>
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, color: fg, lineHeight: 1.6 }}>{alternatives.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -1961,14 +2087,17 @@ export default function Home() {
               { label: t.darkMode, value: darkMode, toggle: () => setDarkMode(!darkMode) },
                 { label: t.reduceMotion, value: reduceMotion, toggle: () => setReduceMotion(!reduceMotion) },
               { label: language === "es" ? "Modo de pocos datos" : "Low-data mode", value: lowData, toggle: () => setLowData(!lowData) },
-              { label: language === "es" ? "Teléfono compartido (no guardar en este teléfono)" : "Shared phone (don't keep my info on this phone)", value: sharedDevice, toggle: () => setSharedDevice(!sharedDevice) },
+              { label: language === "es" ? "Recordar en este dispositivo" : "Remember on this device", value: rememberDevice, toggle: toggleRememberDevice },
             ].map((opt) => (
               <div key={opt.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
                 <span style={{ color: fg, fontSize: 14 }}>{opt.label}</span>
                 <button type="button" role="switch" aria-checked={opt.value} aria-label={opt.label} onClick={opt.toggle} className="zs-switch" />
               </div>
             ))}
-          <button type="button" onClick={() => { removeLocal([LOCAL_KEYS.saved, LOCAL_KEYS.recent, LOCAL_KEYS.lastReferral, "zipshift.field-test.session", "zipshift-notification-read"]); if (!clientUser) setSavedProviders([]); setRecentlyViewed([]); setLastReferralCode(null); announce(language === "es" ? "Datos borrados de este teléfono" : "Cleared from this phone"); }} style={{ marginTop: 8, width: "100%", minHeight: 48, borderRadius: 10, border: "2px solid #b91c1c", background: "transparent", color: "#b91c1c", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Borrar mis lugares y búsquedas de este teléfono" : "Clear my saved places and history from this phone"}</button>
+          <p role="note" style={{ margin: "4px 0 10px", fontSize: 13, lineHeight: 1.5, color: subFg }}>{rememberDevice
+            ? (language === "es" ? "Cuidado: sus lugares guardados y lo que vio se quedan en este dispositivo. Cualquier persona que use este teléfono los puede ver. Úselo solo en su propio teléfono." : "Careful: your saved places and what you looked at stay on this device. Anyone who uses this phone can see them. Only use this on your own phone.")
+            : (language === "es" ? "Solo por esta sesión: nada se guarda después de cerrar esta página o tocar Terminar sesión." : "This session only: nothing is kept after you close this page or tap End session.")}</p>
+          <button type="button" onClick={endSession} style={{ marginTop: 8, width: "100%", minHeight: 48, borderRadius: 10, border: "2px solid #b91c1c", background: "transparent", color: "#b91c1c", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Terminar sesión y borrar este teléfono" : "End session and clear this phone"}</button>
           </div>
         </div>
         </main>
@@ -1992,7 +2121,7 @@ export default function Home() {
           <div style={{ background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 12, padding: "16px", marginBottom: 16 }}>
             <div style={{ fontWeight: 700, fontSize: 15, color: fg, marginBottom: 8 }}>About ZipShift</div>
             <p style={{ color: subFg, fontSize: 14, lineHeight: 1.6, margin: 0 }}>
-              ZipShift is a community resource navigation tool designed to help individuals and families in Stanislaus County find verified social services, prepare for appointments, and connect with the support they need.
+              ZipShift is a community resource navigation tool designed to help individuals and families in Stanislaus County find social services, prepare for appointments, and connect with the support they need.
             </p>
           </div>
           <div style={{ background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 12, padding: "16px", marginBottom: 16 }}>
@@ -2072,8 +2201,8 @@ export default function Home() {
         <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
         <div style={{ padding: "20px 16px" }}>
           {[
-            { title: "Information We Collect", body: "ZipShift collects only the minimum information necessary to provide services. This includes location data (with your permission), search queries, and saved resources. Covered-ZIP search demand is stored only as an anonymous daily aggregate; ZipShift does not retain IP addresses, account identifiers, or search terms with that metric." },
-            { title: "How We Use Your Information", body: "Your data is used solely to improve your experience within the app — providing relevant resource suggestions, calculating distances, and personalizing your saved resources list." },
+            { title: language === "es" ? "Solo por esta sesión" : "This session only", body: language === "es" ? "Sin una cuenta, lo que guarda y lo que ve se queda solo en esta pestaña del navegador. Se borra al cerrar la página o al tocar Terminar sesión. Puede elegir Recordar en este dispositivo si es su propio teléfono." : "Without an account, what you save and look at stays only in this browser tab. It is cleared when you close the page or tap End session. You can choose Remember on this device if it is your own phone." },
+            { title: language === "es" ? "Información que recibimos" : "Information we receive", body: language === "es" ? "La ubicación solo se usa si usted la permite, para calcular distancias. Las búsquedas por código postal se cuentan solo como totales diarios anónimos. No guardamos su dirección IP ni sus palabras de búsqueda con esos totales. La lista de papeles no acepta archivos y no se envía." : "Location is used only if you allow it, to work out distances. ZIP searches are counted only as anonymous daily totals. We do not keep your IP address or search words with those totals. The papers checklist takes no files and is not sent anywhere." },
             { title: "Data Sharing", body: "We do not sell your personal data to third parties. Anonymized, aggregated usage data may be shared with community partners to improve resource availability." },
             { title: "Your Rights", body: "You may request deletion of your account and associated data at any time by contacting us through the Feedback section." },
             { title: "Contact", body: "For privacy concerns, contact us at privacy@zipshift.app" },
@@ -2143,14 +2272,17 @@ export default function Home() {
             { label: t.darkMode, value: darkMode, toggle: () => setDarkMode(!darkMode) },
                 { label: t.reduceMotion, value: reduceMotion, toggle: () => setReduceMotion(!reduceMotion) },
             { label: language === "es" ? "Modo de pocos datos" : "Low-data mode", value: lowData, toggle: () => setLowData(!lowData) },
-            { label: language === "es" ? "Teléfono compartido (no guardar en este teléfono)" : "Shared phone (don't keep my info on this phone)", value: sharedDevice, toggle: () => setSharedDevice(!sharedDevice) },
+            { label: language === "es" ? "Recordar en este dispositivo" : "Remember on this device", value: rememberDevice, toggle: toggleRememberDevice },
           ].map((opt) => (
             <div key={opt.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <span style={{ color: fg, fontSize: 15 }}>{opt.label}</span>
               <button type="button" role="switch" aria-checked={opt.value} aria-label={opt.label} onClick={opt.toggle} className="zs-switch" />
             </div>
           ))}
-          <button type="button" onClick={() => { removeLocal([LOCAL_KEYS.saved, LOCAL_KEYS.recent, LOCAL_KEYS.lastReferral, "zipshift.field-test.session", "zipshift-notification-read"]); if (!clientUser) setSavedProviders([]); setRecentlyViewed([]); setLastReferralCode(null); announce(language === "es" ? "Datos borrados de este teléfono" : "Cleared from this phone"); }} style={{ marginTop: 8, width: "100%", minHeight: 48, borderRadius: 10, border: "2px solid #b91c1c", background: "transparent", color: "#b91c1c", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Borrar mis lugares y búsquedas de este teléfono" : "Clear my saved places and history from this phone"}</button>
+          <p role="note" style={{ margin: "4px 0 10px", fontSize: 13, lineHeight: 1.5, color: subFg }}>{rememberDevice
+            ? (language === "es" ? "Cuidado: sus lugares guardados y lo que vio se quedan en este dispositivo. Cualquier persona que use este teléfono los puede ver. Úselo solo en su propio teléfono." : "Careful: your saved places and what you looked at stay on this device. Anyone who uses this phone can see them. Only use this on your own phone.")
+            : (language === "es" ? "Solo por esta sesión: nada se guarda después de cerrar esta página o tocar Terminar sesión." : "This session only: nothing is kept after you close this page or tap End session.")}</p>
+          <button type="button" onClick={endSession} style={{ marginTop: 8, width: "100%", minHeight: 48, borderRadius: 10, border: "2px solid #b91c1c", background: "transparent", color: "#b91c1c", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Terminar sesión y borrar este teléfono" : "End session and clear this phone"}</button>
         </div>
         </main>
         <RenderSlot render={BottomNav} />
@@ -2166,10 +2298,11 @@ export default function Home() {
   if (screen === "intake-form") {
     return (
       <main id="main-content" key={screen} className="zs-screen"><IntakeFormFlow
+        language={language}
         onBack={() => setScreen("gethelp")}
         onSubmit={(data, referralId) => {
           // Show the same confirmation (with the referral code) as Get Help instead of a blocking alert.
-          if (referralId) { setLastReferralCode(referralId); if (!sharedDevice) writeLocal(LOCAL_KEYS.lastReferral, referralId); }
+          if (referralId) { setLastReferralCode(referralId); writeLocal(LOCAL_KEYS.lastReferral, referralId); }
           setAorData((prev) => ({ ...prev, contactPreference: (CONTACT_PREFERENCES as readonly string[]).includes(data.contactPreference) ? data.contactPreference as ContactPreference : "" }));
           setAorSubmitted(true);
           navigate("gethelp");

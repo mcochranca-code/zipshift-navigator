@@ -182,7 +182,7 @@ describe("useDialogA11y", () => {
 });
 
 const baseProvider: Provider = {
-  record_id: "p1", org_name: "Modesto Food Hub", program_name: "Pantry", city: "Modesto", service_category: "Benefits / Food Assistance", phone: "209-555-0100", website: "", address: "100 Main St, Modesto, CA 95354", hours: "9-5", walk_in_allowed: "yes", referral_required: "no", documents_required: [], document_alternatives: [], language_access: "", ada_access: "", pets_policy: "", partners_policy: "", capacity_status: "", waitlist_status: "", verification_status: "verified", verification_date: "", qr_record_id: "", transit_feasibility: "", service_node_cluster: "", referral_sources: "", hsai_score: 4.2, lat: 37.64, lng: -120.99,
+  record_id: "p1", org_name: "Modesto Food Hub", program_name: "Pantry", city: "Modesto", service_category: "Benefits / Food Assistance", phone: "209-555-0100", website: "", address: "100 Main St, Modesto, CA 95354", hours: "9-5", walk_in_allowed: "yes", referral_required: "no", documents_required: [], document_alternatives: [], language_access: "", ada_access: "", pets_policy: "", partners_policy: "", capacity_status: "", waitlist_status: "", verification_status: "verified", verification_date: "", qr_record_id: "", transit_feasibility: "", service_node_cluster: "", referral_sources: "", lat: 37.64, lng: -120.99,
 };
 
 describe("ZipShiftMap accessible alternative", () => {
