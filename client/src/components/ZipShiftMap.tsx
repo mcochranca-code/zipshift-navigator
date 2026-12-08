@@ -37,12 +37,11 @@ export interface Provider {
   capacity_status: string;
   waitlist_status: string;
   verification_status: string;
-  verification_date: string;
+  verification_date?: string;
   qr_record_id: string;
   transit_feasibility: string;
   service_node_cluster: string;
   referral_sources: string;
-  hsai_score: number;
   lat: number;
   lng: number;
 }

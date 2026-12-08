@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { writeSession } from "../lib/sessionStore";
 import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, FileSearch, Map as MapIcon, MapPin, RotateCcw, Save, Search, ShieldAlert } from "lucide-react";
 import ZipShiftMap, { type Provider } from "./ZipShiftMap";
 
@@ -56,7 +57,8 @@ export default function ReferralDestinationFlow({ providers, initialProviderId, 
   const saveForLater = () => {
     if (!selected) return;
     const draft = { providerId: selected.record_id, requestedService, savedAt: Date.now() };
-    localStorage.setItem("zipshift-referral-draft", JSON.stringify(draft));
+    // Session-only (brief (c)1): the draft is gone when the tab closes or the session ends.
+    writeSession("zipshift-referral-draft", draft);
     setSaved(true);
     setState("saved");
   };

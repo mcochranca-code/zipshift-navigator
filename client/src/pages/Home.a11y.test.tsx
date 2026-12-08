@@ -42,6 +42,7 @@ afterEach(() => {
   container.remove();
   vi.unstubAllGlobals();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe("Home navigation and screen-reader support", () => {
@@ -129,12 +130,13 @@ describe("Client drop-off safeguards", () => {
     act(() => firstCard.click());
     await settle(40);
     expect(container.textContent).toContain("Your next step");
-    // Saving works without an account and survives a reload on this device.
+    // Saving works without an account, but only for this session: nothing lands on the device.
     const save = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Save")!;
     act(() => save.click());
     await settle(10);
     expect(save.getAttribute("aria-pressed")).toBe("true");
-    expect(JSON.parse(localStorage.getItem("zipshift.saved.local") || "[]")).toHaveLength(1);
+    expect(JSON.parse(sessionStorage.getItem("zipshift.saved.local") || "[]")).toHaveLength(1);
+    expect(localStorage.getItem("zipshift.saved.local")).toBeNull();
     expect(container.textContent).not.toContain("Closes 5:00 PM");
     // A pending live-region announcement can fire while axe runs; keep it inside act().
     let results!: axe.AxeResults;

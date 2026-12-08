@@ -1,8 +1,10 @@
 # ZipShift Navigator
 
-ZipShift Navigator is a role-aware community-resource, referral, care-coordination, and research workflow PWA. It combines a React 19 client with an Express API, MySQL/MariaDB persistence, incremental SQL migrations, private document storage, consent and role safeguards, field operations tooling, research configuration, and printable resource workflows.
+ZipShift Navigator is an **informatics-based intervention strategy** for the route between a need and an actionable contact with a community service in Stanislaus County. This repository is its working prototype: a React 19 client with an Express API, MySQL/MariaDB persistence, incremental SQL migrations, consent and role safeguards, field operations tooling, research configuration, and printable resource workflows.
 
-The application is designed for teams that need to move from resource discovery to referral follow-up without losing privacy, auditability, accessibility, or study-specific controls. Client-facing screens, staff workflows, researcher tools, and admin controls share the same visual system and route shell.
+ZipShift has not been validated, and it makes no claim that it improves access to services. That question is for a future blinded comparison against business as usual. It is not live, clinical, emergency, or HIPAA infrastructure.
+
+> **A listing does not guarantee service.** Records can be out of date. The bundled demo records are **sample data**, not checked by staff. Always call or ask before you go. In an emergency, call 911. For free help finding services, call 211.
 
 ## Research presentation: Paper Walls
 
@@ -67,9 +69,14 @@ Database-backed integration tests and API workflows require a configured MySQL/M
 
 ### Client and community-resource experience
 
-- Localized resource discovery and directory browsing.
+- Localized (English and Spanish) resource discovery and directory browsing, with no account needed.
+- **Session-only by default:** saved places, history, and the papers checklist stay in the browser tab and are cleared by one-tap **End session** or by closing the page. "Remember on this device" is an explicit opt-in with a plain warning. No cross-visit analytics key.
+- **Provenance on every record:** source, last-checked date, a "may be out of date" label past 90 days, and "Not publicly stated" instead of blanks. Seed records are labelled sample data.
+- **Requirements before contact:** each document coded as needed, other papers OK, not needed, not publicly stated, or unknown; referral rules with a self-referral route; general California no-fee / reduced-fee ID guidance. The checklist takes no uploads and sends nothing.
+- **Try Next:** every channel a listing has plus 211, and a fallback after a wrong number, a closed door, or being turned away (similar services by name, never by score).
+- Plain-text next-step summary to share with a navigator (listing facts only, nothing about the person).
 - Search, saved resources, referral handoff, and branded printable guides.
-- QR codes and last-verified dates on provider cards.
+- QR codes on provider cards.
 - Privacy and research consent entry points with role-aware routing.
 - Emergency, county, and specialized resource directories.
 

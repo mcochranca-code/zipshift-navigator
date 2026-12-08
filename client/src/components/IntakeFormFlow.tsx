@@ -2,6 +2,8 @@ import { useState } from "react";
 import { CONTACT_PREFERENCES, CONTACT_PREFERENCE_LABELS, HOUSING_STATUSES, HOUSING_STATUS_LABELS, contactNeedsPhone, isContactPreference } from "../../../shared/accessOutcomes";
 
 interface IntakeFormProps {
+  /** Language for the client-facing copy that has Spanish so far. */
+  language?: "en" | "es";
   onBack: () => void;
   onSubmit: (data: IntakeData, referralId?: string) => void;
 }
@@ -34,7 +36,7 @@ interface IntakeData {
   accessibilityNeeds: string[];
 }
 
-export default function IntakeFormFlow({ onBack, onSubmit }: IntakeFormProps) {
+export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: IntakeFormProps) {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -279,7 +281,8 @@ export default function IntakeFormFlow({ onBack, onSubmit }: IntakeFormProps) {
         {step === 3 && (
           <div className="space-y-4">
             <h2 className="text-lg font-bold">Documents</h2>
-            <p className="text-sm text-gray-600 mb-4">Upload any documents that might help us serve you better.</p>
+            {/* No uploads on the client path (brief (c)4, Privacy 2): just tick what you have. */}
+            <p className="text-sm text-gray-600 mb-4">{language === "es" ? "Marque los papeles que tiene. No suba nada. Puede pedir ayuda aunque no tenga papeles." : "Check the papers you have. Do not upload anything. You can ask for help even if you have no papers."}</p>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
