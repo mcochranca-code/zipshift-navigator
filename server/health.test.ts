@@ -159,12 +159,12 @@ describe("start-up robustness", () => {
     expect(setup.body.code).toBe("db_unavailable");
   });
 
-  it("keeps /api/health at 200 db:error when the dual-database adapter cannot start, and other routes at 503 JSON", async () => {
-    // mysql2 throws "Invalid URL" synchronously for this pool URI, as the template value did in production.
-    process.env.LEGACY_DATABASE_URL = TEMPLATE;
+  it("ignores placeholder LEGACY_ and COCKROACH_DATABASE_URL: health stays 200 JSON and other routes answer JSON, never 500", async () => {
+    // mysql2 used to throw "Invalid URL" synchronously for this pool URI, which crashed start-up in production.
+    Object.assign(process.env, { LEGACY_DATABASE_URL: TEMPLATE, COCKROACH_DATABASE_URL: "postgresql://<user>:<password>@<host>:26257/<db>" });
     const health = await get("/api/health");
     expect(health.status).toBe(200);
-    expect(health.body).toMatchObject({ ok: true, db: "error", databaseMode: "error" });
+    expect(health.body).toMatchObject({ ok: true, db: "unconfigured", databaseMode: "legacy" });
     for (const path of ["/api/admin/database-health", "/api/cases/mine", "/api/referrals/status/CASE-2026-ABCDEF"]) {
       const response = await fetch(`${baseUrl}${path}`);
       expect(response.status, path).toBeGreaterThanOrEqual(401);
@@ -173,5 +173,15 @@ describe("start-up robustness", () => {
       expect(await response.text(), path).not.toMatch(/reading 'has'/);
     }
     expect((await fetch(`${baseUrl}/api/providers`)).status).toBe(200);
+  });
+
+  it("falls back to the primary DB_* pool when LEGACY_DATABASE_URL is a placeholder", async () => {
+    Object.assign(process.env, { LEGACY_DATABASE_URL: TEMPLATE, DB_HOST: "127.0.0.1", DB_PORT: "1", DB_USER: "u", DB_PASSWORD: "p", DB_NAME: "n" });
+    const health = await get("/api/health");
+    expect(health.status).toBe(200);
+    expect(health.body).toMatchObject({ db: "error", databaseMode: "legacy" });
+    const setup = await get("/api/setup/status");
+    expect(setup.status).toBe(503);
+    expect(setup.body.code).toBe("db_unavailable");
   });
 });

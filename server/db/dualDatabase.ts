@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Pool as CockroachPool, type QueryResultRow } from "pg";
 import mysql, { type Pool as MySqlPool, type RowDataPacket } from "mysql2/promise";
 import { DatabaseUnavailableError, getMySqlPool, isDatabaseConfigured } from "./pool";
+import { databaseUrlProblem, usableUrlVariable } from "./config";
 
 export type DatabaseMode = "legacy" | "shadow" | "cockroach" | "cockroach-readonly-legacy-backup";
 export type DatabaseTarget = "cockroach" | "legacy";
@@ -98,6 +99,14 @@ export class ParityMonitor {
   }
 }
 
+function explicitUrl(value: string | undefined, label: string): string | null {
+  if (!value) return null;
+  const problem = databaseUrlProblem(value);
+  if (!problem) return value;
+  console.warn(`ZipShift: ignoring the ${label} option because ${problem}.`);
+  return null;
+}
+
 export class DualDatabaseAdapter {
   readonly mode: DatabaseMode;
   readonly hasCockroach: boolean;
@@ -110,17 +119,38 @@ export class DualDatabaseAdapter {
 
   constructor(options: AdapterOptions = {}) {
     this.mode = options.mode || modeFromEnvironment();
-    const cockroachUrl = options.cockroachUrl || process.env.COCKROACH_DATABASE_URL;
+    // Placeholder or malformed URLs (e.g. "mysql://<user>:<password>@<host>:3306/<database>") are
+    // treated as unset with a warning; construction never throws because of them.
+    const cockroachUrl = explicitUrl(options.cockroachUrl, "cockroachUrl") ?? usableUrlVariable("COCKROACH_DATABASE_URL");
     // An explicit LEGACY_DATABASE_URL keeps its own pool; otherwise the legacy target is the
     // primary MySQL-compatible database (DATABASE_URL or DB_*), shared with the rest of the API
     // so it gets the same TLS settings and serverless pool size.
-    const legacyUrl = options.legacyUrl || process.env.LEGACY_DATABASE_URL;
-    this.useSharedPool = !legacyUrl && options.legacyUrl === undefined && isDatabaseConfigured();
+    let legacyUrl = explicitUrl(options.legacyUrl, "legacyUrl") ?? usableUrlVariable("LEGACY_DATABASE_URL");
     this.shadowSampleRate = Math.min(1, Math.max(0, options.shadowSampleRate ?? Number(process.env.DB_SHADOW_SAMPLE_RATE || 0.05)));
-    this.hasCockroach = Boolean(cockroachUrl);
-    this.hasLegacy = Boolean(legacyUrl) || this.useSharedPool;
-    if (cockroachUrl) this.cockroach = new CockroachPool({ connectionString: cockroachUrl, max: Number(process.env.COCKROACH_POOL_SIZE || 8), application_name: "zipshift-navigator" });
-    if (legacyUrl) this.legacy = mysql.createPool({ uri: legacyUrl, waitForConnections: true, connectionLimit: Number(process.env.LEGACY_POOL_SIZE || 8), enableKeepAlive: true });
+    let cockroach: CockroachPool | undefined;
+    if (cockroachUrl) {
+      try {
+        cockroach = new CockroachPool({ connectionString: cockroachUrl, max: Number(process.env.COCKROACH_POOL_SIZE || 8), application_name: "zipshift-navigator" });
+      } catch (error) {
+        console.warn("ZipShift: COCKROACH_DATABASE_URL could not be used; Cockroach is disabled.", error instanceof Error ? error.message : error);
+      }
+    }
+    let legacy: MySqlPool | undefined;
+    if (legacyUrl) {
+      try {
+        legacy = mysql.createPool({ uri: legacyUrl, waitForConnections: true, connectionLimit: Number(process.env.LEGACY_POOL_SIZE || 8), enableKeepAlive: true });
+      } catch (error) {
+        console.warn("ZipShift: LEGACY_DATABASE_URL could not be used; falling back to the primary database.", error instanceof Error ? error.message : error);
+        legacyUrl = null;
+      }
+    }
+    this.cockroach = cockroach;
+    this.legacy = legacy;
+    // An explicit empty legacyUrl option means "no legacy target"; otherwise a missing or unusable
+    // legacy URL falls back to the primary pool.
+    this.useSharedPool = !legacy && options.legacyUrl !== "" && isDatabaseConfigured();
+    this.hasCockroach = Boolean(cockroach);
+    this.hasLegacy = Boolean(legacy) || this.useSharedPool;
   }
 
   async query<T extends QueryResultRow = QueryResultRow>(sql: string, params: QueryValue[] = [], operation = "query"): Promise<T[]> {

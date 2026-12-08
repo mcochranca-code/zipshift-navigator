@@ -1240,7 +1240,8 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       ? Array.from(new Set(body.barriers.filter((value): value is string => typeof value === "string" && value.length <= 40))).slice(0, ACCESS_BARRIERS.length)
       : [];
     const narrative = typeof body.narrative === "string" ? body.narrative.trim().slice(0, 2000) : "";
-    if (!accessRating || (!barriers.length && !narrative)) return res.status(400).json({ error: "Choose an access outcome and provide at least one barrier or note." });
+    const easyStepReport = body.source === "step_tracker" && accessRating === "easy";
+    if (!accessRating || (!barriers.length && !narrative && !easyStepReport)) return res.status(400).json({ error: "Choose an access outcome and provide at least one barrier or note." });
     // The step tracker's self-report is structured only: barrier codes, no free text (Privacy 2, 3).
     if (body.source === "step_tracker" && (narrative || !barriers.every(isAccessBarrier))) return res.status(400).json({ error: "Step reports take barrier codes only, with no notes.", code: "structured_only" });
     // No free-text identifiers (MtR Ethics 1): notes that look like a phone number, email, SSN, or birth date are refused.

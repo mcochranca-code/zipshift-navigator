@@ -6,14 +6,15 @@ import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * Regression for production: DATABASE_URL (and possibly LEGACY_DATABASE_URL) held the template
- * "mysql://<user>:<password>@<host>:3306/<database>". In the esbuild bundle that Vercel runs, a throw
- * during module start-up left module-level values unassigned, so /api/health answered 500 and other
+ * Regression for production: LEGACY_DATABASE_URL (and DATABASE_URL / COCKROACH_DATABASE_URL) held the
+ * template "mysql://<user>:<password>@<host>:3306/<database>". mysql2's createPool({ uri }) threw
+ * "Invalid URL" while the dual-database adapter was built during module start-up; in the esbuild
+ * bundle that Vercel runs, the aborted start-up left module-level values unassigned, so /api/health answered 500 and other
  * routes failed with "Cannot read properties of undefined (reading 'has')". This builds the real
  * bundle (same flags as `pnpm build:api`) and checks health stays 200 and other routes answer 503 JSON.
  */
 const TEMPLATE = "mysql://<user>:<password>@<host>:3306/<database>";
-const ENV = ["DATABASE_URL", "LEGACY_DATABASE_URL", "VERCEL", "ZIPSHIFT_SERVERLESS", "DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_PORT"] as const;
+const ENV = ["DATABASE_URL", "LEGACY_DATABASE_URL", "COCKROACH_DATABASE_URL", "VERCEL", "ZIPSHIFT_SERVERLESS", "DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_PORT"] as const;
 const saved: Record<string, string | undefined> = {};
 let server: Server;
 let base = "";
@@ -21,7 +22,7 @@ let base = "";
 beforeAll(async () => {
   for (const name of ENV) saved[name] = process.env[name];
   for (const name of ENV) delete process.env[name];
-  Object.assign(process.env, { DATABASE_URL: TEMPLATE, LEGACY_DATABASE_URL: TEMPLATE, VERCEL: "1", ZIPSHIFT_SERVERLESS: "1" });
+  Object.assign(process.env, { DATABASE_URL: TEMPLATE, LEGACY_DATABASE_URL: TEMPLATE, COCKROACH_DATABASE_URL: "postgresql://<user>:<password>@<host>:26257/<db>", VERCEL: "1", ZIPSHIFT_SERVERLESS: "1" });
   const outDir = path.resolve("node_modules/.cache/zipshift-bundle-test");
   mkdirSync(outDir, { recursive: true });
   const outfile = path.join(outDir, `zipshift-api-${process.pid}.mjs`);
@@ -48,7 +49,7 @@ describe("bundled Vercel function with a template DATABASE_URL", () => {
       const response = await fetch(`${base}/api?__path=health`);
       expect(response.status).toBe(200);
       const body = await response.json() as Record<string, unknown>;
-      expect(body.db).toMatch(/^(error|unconfigured)$/);
+      expect(body).toMatchObject({ ok: true, db: "unconfigured", databaseMode: "legacy" });
     }
   });
 

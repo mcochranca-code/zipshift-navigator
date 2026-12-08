@@ -144,31 +144,42 @@ export function mysqlOptionsFromParts(env: Env = process.env): PoolOptions {
 const warnedDatabaseUrls = new Set<string>();
 
 /**
- * DATABASE_URL as a usable string, or null. A value that is not a URL, or that still holds
- * template placeholders such as mysql://<user>:<password>@<host>:3306/<database>, is treated
- * as unset (with one warning per value) so the DB_* variables, or "unconfigured", apply instead
- * of every request failing on a pasted example.
+ * Why a database URL can't be used, or "" when it can. A value that is not a URL, or that still
+ * holds template placeholders such as mysql://<user>:<password>@<host>:3306/<database>, is unusable.
  */
-export function usableDatabaseUrl(env: Env = process.env, warn: (message: string) => void = console.warn): string | null {
-  if (!present(env.DATABASE_URL)) return null;
-  const value = env.DATABASE_URL.trim();
-  let reason = "";
-  if (/[<>]/.test(value)) reason = "it still contains template placeholders (< or >)";
-  else {
-    try {
-      new URL(value);
-    } catch {
-      reason = "it is not a valid URL";
-    }
+export function databaseUrlProblem(value: string): string {
+  if (/[<>]/.test(value)) return "it still contains template placeholders (< or >)";
+  try {
+    new URL(value);
+  } catch {
+    return "it is not a valid URL";
   }
+  return "";
+}
+
+/**
+ * The named URL variable (DATABASE_URL, LEGACY_DATABASE_URL, COCKROACH_DATABASE_URL) as a usable
+ * string, or null. An unusable value is treated as unset, with one warning per variable and value,
+ * so the DB_* variables (or "unconfigured") apply instead of every request failing on a pasted example.
+ */
+export function usableUrlVariable(name: string, env: Env = process.env, warn: (message: string) => void = console.warn): string | null {
+  const raw = env[name];
+  if (!present(raw)) return null;
+  const value = raw.trim();
+  const reason = databaseUrlProblem(value);
   if (!reason) return value;
-  const fingerprint = `${reason}:${value.length}`;
+  const fingerprint = `${name}:${reason}:${value.length}`;
   if (!warnedDatabaseUrls.has(fingerprint)) {
     warnedDatabaseUrls.add(fingerprint);
     // Never log the value itself: it may hold a password.
-    warn(`ZipShift: ignoring DATABASE_URL because ${reason}; using DB_* settings instead if they are set.`);
+    warn(`ZipShift: ignoring ${name} because ${reason}; ${name === "DATABASE_URL" ? "using DB_* settings instead if they are set" : "falling back to the primary database (DATABASE_URL or DB_*)"}.`);
   }
   return null;
+}
+
+/** DATABASE_URL as a usable string, or null (see usableUrlVariable). */
+export function usableDatabaseUrl(env: Env = process.env, warn: (message: string) => void = console.warn): string | null {
+  return usableUrlVariable("DATABASE_URL", env, warn);
 }
 
 /** True when a usable DATABASE_URL or any of the separate DB_* variables is set. */
