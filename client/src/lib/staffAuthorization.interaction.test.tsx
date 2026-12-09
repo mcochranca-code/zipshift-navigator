@@ -92,7 +92,9 @@ describe("staff portal and intake authorization interactions", () => {
       if (String(input) === "/api/admin/users") return Promise.resolve(jsonResponse({ users: [] }));
       if (String(input) === "/api/admin/pages") return Promise.resolve(jsonResponse({ pages: [] }));
       if (String(input) === "/api/admin/audit") return Promise.resolve(jsonResponse({ entries: [] }));
-      if (String(input) === "/api/admin/global-settings") return Promise.resolve(jsonResponse({ settings: { brandColor: "#159d92", accentColor: "#0d8077", surfaceColor: "#f7f9fc", textScale: 1, radiusScale: 1, sidebarDefaultCollapsed: false }, revisions: [] }));
+      if (String(input) === "/api/admin/agencies") return Promise.resolve(jsonResponse({ agencies: [{ id: "agency-1", name: "Default agency", agencyType: "program", county: "Stanislaus", dsaStatus: "none", ackMode: "on_platform", isActive: true, memberCount: 1 }] }));
+      if (String(input) === "/api/admin/invites") return Promise.resolve(jsonResponse({ invites: [] }));
+      if (String(input) === "/api/admin/global-settings") return Promise.resolve(jsonResponse({ settings: { brandColor: "#0d8077", accentColor: "#0d8077", surfaceColor: "#f7f9fc", textScale: 1, radiusScale: 1, sidebarDefaultCollapsed: false }, revisions: [] }));
       throw new Error(`Unexpected request: ${String(input)}`);
     });
 
@@ -101,6 +103,9 @@ describe("staff portal and intake authorization interactions", () => {
     await settle();
 
     expect(container.textContent).toContain("Editors suite");
+    expect(container.textContent).toContain("Invite a staff member");
+    expect(container.textContent).toContain("passes 4.5:1");
+    expect(container.textContent).not.toContain("New password");
     expect(fetchMock).toHaveBeenCalledWith("/api/admin/global-settings", { credentials: "include" });
   });
 

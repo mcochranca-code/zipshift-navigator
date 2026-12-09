@@ -9,12 +9,20 @@ import FieldOperationsDock from "./components/field/FieldOperationsDock";
 import { FieldOperationsProvider } from "./components/field/FieldOperationsContext";
 import { Analytics } from "@vercel/analytics/react";
 import { LiveAnnouncer, SkipLink } from "./lib/a11y";
+import { StaffAccountLink } from "./components/StaffAuth";
+
+/** Invite and reset links (?invite=, ?reset=) open their own screen; everything else is Home. */
+function Landing() {
+  const search = typeof window === "undefined" ? "" : window.location.search;
+  if (/[?&](invite|reset)=/.test(search)) return <StaffAccountLink />;
+  return <Home />;
+}
 
 
 function Router() {
   return (
     <Switch>
-      <Route path={"/"} component={Home} />
+      <Route path={"/"} component={Landing} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

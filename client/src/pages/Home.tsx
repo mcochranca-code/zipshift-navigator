@@ -306,7 +306,7 @@ export default function Home() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     return readLocal<boolean>(LOCAL_KEYS.sidebarCollapsed, false) === true;
   });
-  const [globalSettings, setGlobalSettings] = useState<GlobalEditorSettings>({ brandColor: "#159d92", accentColor: "#0d8077", surfaceColor: "#f7f9fc", textScale: 1, radiusScale: 1, sidebarDefaultCollapsed: false });
+  const [globalSettings, setGlobalSettings] = useState<GlobalEditorSettings>({ brandColor: "#0d8077", accentColor: "#0d8077", surfaceColor: "#f7f9fc", textScale: 1, radiusScale: 1, sidebarDefaultCollapsed: false });
   const [notificationCount, setNotificationCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedZip, setSelectedZip] = useState("all");

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, BookOpen, ClipboardCheck, ClipboardList, Download, FileJson, FlaskConical, FolderKanban, ImageDown, LayoutDashboard, MessageSquare, Send, Settings2, ShieldCheck, UsersRound, type LucideIcon } from "lucide-react";
 import YellowBookEncounter from "./YellowBookEncounter";
 import AdminControlCenter from "./AdminControlCenter";
+import StaffInvitesPanel from "./StaffInvitesPanel";
+import { MfaChallenge, MfaEnrollment, StaffAuthShell } from "./StaffAuth";
 import AccessOutcomeRecorder from "./AccessOutcomeRecorder";
 import AccessOutcomesPanel from "./AccessOutcomesPanel";
 import { useDialogA11y } from "../lib/a11y";
@@ -171,6 +173,9 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 function LoginPanel({ role, onAuthenticated, onBack }: { role: StaffRole; onAuthenticated: () => void; onBack: () => void }) {
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [setupToken, setSetupToken] = useState("");
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [enrolling, setEnrolling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -194,18 +199,24 @@ function LoginPanel({ role, onAuthenticated, onBack }: { role: StaffRole; onAuth
     setSubmitting(true);
     setError(null);
     try {
-      await requestJson(needsSetup ? "/api/setup/admin" : "/api/auth/login", {
+      const result = await requestJson<{ mfaRequired?: boolean; challenge?: string; mfaEnrollmentRequired?: boolean }>(needsSetup ? "/api/setup/admin" : "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(needsSetup ? { displayName: name, email, password } : { email, password }),
+        body: JSON.stringify(needsSetup ? { displayName: name, email, password, setupToken } : { email, password }),
       });
-      onAuthenticated();
+      // Staff always finish with a second step: a code, or first-time authenticator setup.
+      if (result?.mfaRequired && result.challenge) setChallenge(result.challenge);
+      else if (result?.mfaEnrollmentRequired) setEnrolling(true);
+      else onAuthenticated();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (challenge) return <StaffAuthShell><MfaChallenge challenge={challenge} onDone={onAuthenticated} onCancel={() => { setChallenge(null); setPassword(""); }} /></StaffAuthShell>;
+  if (enrolling) return <StaffAuthShell><MfaEnrollment onDone={onAuthenticated} /></StaffAuthShell>;
 
   return (
     <div className="min-h-screen bg-slate-100 px-5 py-10 flex items-center justify-center">
@@ -214,10 +225,11 @@ function LoginPanel({ role, onAuthenticated, onBack }: { role: StaffRole; onAuth
           <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-brand p-2"><img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" className="h-full w-full object-contain brightness-0 invert" /></div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">ZipShift {role === "admin" ? "Admin Portal" : "Research Portal"}</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight text-[#142846]">{needsSetup ? "Set up the first administrator" : `Sign in to ${role === "admin" ? "Admin" : "Researcher"} workspace`}</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-500">{needsSetup ? "Create the first administrator account. New staff accounts are then created inside the protected Admin workspace." : "Use your database-backed staff account. Sessions are securely persisted after sign-in."}</p>
+          <p className="mt-2 text-sm leading-6 text-slate-500">{needsSetup ? "Create the first administrator account with the setup token from the deployment settings. Everyone else joins by invite, and every staff account uses two-step sign-in." : "Sign in with your staff account and your authenticator app. Staff sessions end after 30 minutes idle or 12 hours."}</p>
         </div>
         {error && <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
         {loading ? <div className="py-8 text-center text-sm text-slate-500">Checking workspace access…</div> : <>
+          {needsSetup && <label className="mb-4 block text-sm font-semibold text-slate-700">Setup token<input required type="password" autoComplete="off" value={setupToken} onChange={(event) => setSetupToken(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-brand" placeholder="ADMIN_BOOTSTRAP_TOKEN" /></label>}
           {needsSetup && <label className="mb-4 block text-sm font-semibold text-slate-700">Display name<input required value={name} onChange={(event) => setName(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-brand" placeholder="Operations lead" /></label>}
           <label className="mb-4 block text-sm font-semibold text-slate-700">Email address<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-brand" placeholder="name@organization.org" /></label>
           <label className="mb-6 block text-sm font-semibold text-slate-700">Password<input required minLength={12} type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-brand" placeholder="At least 12 characters" /></label>
@@ -231,6 +243,7 @@ function LoginPanel({ role, onAuthenticated, onBack }: { role: StaffRole; onAuth
 
 export default function StaffWorkspace({ role, onBack, onSessionChange }: StaffWorkspaceProps) {
   const [user, setUser] = useState<WorkspaceUser | null>(null);
+  const [mfaPending, setMfaPending] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [activeSection, setActiveSection] = useState<StaffSection>(role === "admin" ? "cases" : "overview");
   const [cases, setCases] = useState<CaseRecord[]>([]);
@@ -251,8 +264,6 @@ export default function StaffWorkspace({ role, onBack, onSessionChange }: StaffW
   const [selectedAssessments, setSelectedAssessments] = useState<ResearchAssessment[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [teamForm, setTeamForm] = useState({ displayName: "", email: "", password: "", role: "researcher" });
-  const [teamMessage, setTeamMessage] = useState<string | null>(null);
 
   // Research-only accounts (no care-team assignment) see de-identified and
   // aggregate tools only; the server refuses the rest with 403 regardless.
@@ -263,7 +274,8 @@ export default function StaffWorkspace({ role, onBack, onSessionChange }: StaffW
   const loadSession = async () => {
     setCheckingSession(true);
     try {
-      const data = await requestJson<{ user: WorkspaceUser }>("/api/auth/me");
+      const data = await requestJson<{ user: WorkspaceUser; mfa?: { verified: boolean } | null }>("/api/auth/me");
+      setMfaPending(data.mfa?.verified === false);
       setUser(data.user);
       onSessionChange?.(data.user);
       if (data.user.role !== role) setError(`This account is not authorized for the ${role} workspace.`);
@@ -388,30 +400,17 @@ export default function StaffWorkspace({ role, onBack, onSessionChange }: StaffW
     } catch (err) { setError(err instanceof Error ? err.message : "Unable to advance the referral stage."); }
   };
 
-  const createStaff = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setTeamMessage(null);
-    try {
-      await requestJson("/api/staff/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(teamForm),
-      });
-      setTeamMessage("Staff account created. The new user can now sign in through their workspace.");
-      setTeamForm({ displayName: "", email: "", password: "", role: "researcher" });
-    } catch (err) { setTeamMessage(err instanceof Error ? err.message : "Unable to create the staff account."); }
-  };
-
   const logout = async () => {
     await requestJson("/api/auth/logout", { method: "POST" }).catch(() => undefined);
     setUser(null);
   };
 
   if (checkingSession) return <div className="min-h-screen bg-slate-100 flex items-center justify-center text-sm font-medium text-slate-500">Loading secure workspace…</div>;
+  if (user && user.role === role && mfaPending) return <StaffAuthShell><MfaEnrollment onDone={() => void loadSession()} /></StaffAuthShell>;
   if (!user || user.role !== role) return <LoginPanel role={role} onAuthenticated={() => { setActiveSection(role === "admin" ? "team" : "overview"); void loadSession(); }} onBack={onBack} />;
 
   const title = activeSection === "outcomes" ? "Access Outcomes" : activeSection === "overview" ? "Researcher Analytics" : activeSection === "navigator" ? "Navigator Caseload" : activeSection === "directory" ? "Service Directory" : activeSection === "cases" ? (role === "admin" ? "Referrals & Cases" : "Research Cases") : activeSection === "research" ? "Research & Data" : activeSection === "yellowbook" ? "YellowBook Encounter" : activeSection === "reports" ? "Reports & Exports" : "Role-based Staff Access";
-  const subtitle = activeSection === "outcomes" ? "Whether people reach referred services, how long it takes, and what blocks them — by housing status, de-identified." : activeSection === "overview" ? "Analyze live case activity, provider coverage, and HSAI-ready event signals." : activeSection === "navigator" ? "Coordinate pseudonymized caseloads, referral stages, secure chat, and FHIR previews." : activeSection === "directory" ? "Browse the imported Stanislaus and Turlock resource directory, with provenance retained." : activeSection === "cases" ? "Track secure service requests, assign outcomes, and close the loop on access." : activeSection === "research" ? "Enroll consented participants, collect versioned measures, and preserve retention controls." : activeSection === "yellowbook" ? "Open a Ceramic-style, case-linked encounter record with adaptive HSAI prompts." : activeSection === "reports" ? "Generate audit-ready summaries and export real case activity." : "Create restricted Administrator and Researcher accounts.";
+  const subtitle = activeSection === "outcomes" ? "Whether people reach referred services, how long it takes, and what blocks them — by housing status, de-identified." : activeSection === "overview" ? "Analyze live case activity, provider coverage, and HSAI-ready event signals." : activeSection === "navigator" ? "Coordinate pseudonymized caseloads, referral stages, secure chat, and FHIR previews." : activeSection === "directory" ? "Browse the imported Stanislaus and Turlock resource directory, with provenance retained." : activeSection === "cases" ? "Track secure service requests, assign outcomes, and close the loop on access." : activeSection === "research" ? "Enroll consented participants, collect versioned measures, and preserve retention controls." : activeSection === "yellowbook" ? "Open a Ceramic-style, case-linked encounter record with adaptive HSAI prompts." : activeSection === "reports" ? "Generate audit-ready summaries and export real case activity." : "Invite staff by role and agency, manage agencies, and keep access least-privilege.";
 
   return (
     <div className="min-h-screen bg-[#f7f9fc] text-[#142846] lg:flex">
@@ -435,7 +434,7 @@ export default function StaffWorkspace({ role, onBack, onSessionChange }: StaffW
         {activeSection === "research" && <ResearchConsole studies={studies} selectedStudyId={selectedStudyId} onStudyChange={(value) => { setSelectedStudyId(value); setSelectedParticipantId(""); }} config={researchConfig} participants={researchParticipants} cases={identifiedAccess ? cases.filter((record) => record.studyId === selectedStudyId) : []} canEnroll={identifiedAccess} loading={loadingData} selectedParticipantId={selectedParticipantId} onParticipantChange={setSelectedParticipantId} assessments={selectedAssessments} onRefresh={() => { void loadResearch(); if (selectedParticipantId) void loadParticipantAssessments(selectedParticipantId); }} onError={setError} />}
         {activeSection === "yellowbook" && (yellowBookCase ? <YellowBookEncounter caseId={yellowBookCase.id} caseNumber={yellowBookCase.caseNumber} clientName={yellowBookCase.clientName} serviceCategory={yellowBookCase.serviceCategory} onBack={() => setActiveSection("cases")} /> : <YellowBookLauncher cases={cases} loading={loadingData} onOpen={(record) => setYellowBookCase(record)} />)}
         {activeSection === "reports" && <ReportsPanel report={report} zipDemand={zipDemand} loading={loadingData} onExport={identifiedAccess ? () => window.open("/api/staff/reports/export", "_blank", "noopener,noreferrer") : undefined} />}
-        {activeSection === "team" && <div className="space-y-6"><TeamPanel form={teamForm} message={teamMessage} onChange={setTeamForm} onSubmit={createStaff} /><AdminControlCenter /></div>}
+        {activeSection === "team" && <div className="space-y-6"><StaffInvitesPanel /><AdminControlCenter /></div>}
       </main>
 
       {selectedCase && <CaseDetailModal caseRecord={selectedCase} canRecordOutcome={identifiedAccess} onChange={setSelectedCase} onOutcomeRecorded={(update) => { setSelectedCase((current) => current ? { ...current, ...update } : current); setCases((current) => current.map((record) => record.id === selectedCase.id ? { ...record, ...update } : record)); }} onClose={() => setSelectedCase(null)} onSave={() => void updateCase()} />}
@@ -596,10 +595,6 @@ function DirectoryPanel({ resources, loading, search, onSearch, onSubmit }: { re
 function ReportsPanel({ report, zipDemand, loading, onExport }: { report: ReportSummary | null; zipDemand: ZipDemandReport | null; loading: boolean; onExport?: () => void }) {
   const summary = report?.summary || { totalCases: 0, openCases: 0, completedCases: 0, completionRate: 0, totalDirectoryResources: 0, verifiedDirectoryResources: 0, averageHsai: 0 };
   return <div className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-4"><div><h2 className="text-xl font-black">Outcome & Compliance Reports</h2><p className="mt-1 text-sm text-slate-500">Exports contain live records only; no synthetic report rows are generated.</p></div>{onExport ? <button onClick={onExport} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-[#0d8077]">⇩ Export case CSV</button> : <p className="max-w-xs text-xs text-slate-500">Identified case exports are limited to administrators and care-team staff. Use the Access outcomes aggregate CSV.</p>}</div><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"><MetricCard label="Tracked Cases" value={summary.totalCases} detail="Total secure case records" /><MetricCard label="Successful Access" value={`${summary.completionRate}%`} detail="Completed case share" tone="teal" /><MetricCard label="Open Reviews" value={summary.openCases} detail="New, pending, or active" tone="amber" /><MetricCard label="Average HSAI" value={summary.averageHsai ? summary.averageHsai.toFixed(1) : "—"} detail="Attached directory records" tone="sky" /></div><div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]"><section className="rounded-xl border border-slate-200 bg-white p-6"><h3 className="text-lg font-black">Report scope</h3><div className="mt-5 space-y-3 text-sm text-slate-600"><label className="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-3"><input type="checkbox" defaultChecked className="accent-brand" />Case outcomes and status changes</label><label className="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-3"><input type="checkbox" defaultChecked className="accent-brand" />Navigation and contact events</label><label className="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-3"><input type="checkbox" defaultChecked className="accent-brand" />Directory coverage and verification</label></div><p className="mt-5 text-xs leading-5 text-slate-500">Exports are logged to the reports ledger and respect the active staff role.</p></section><section className="rounded-xl border border-slate-200 bg-white p-6"><h3 className="text-lg font-black">Recent event signals</h3><div className="mt-5 divide-y divide-slate-100">{loading ? <p className="py-6 text-sm text-slate-500">Loading report signals…</p> : report?.events.length ? report.events.map((event) => <div key={event.eventType} className="flex items-center justify-between py-3"><span className="text-sm font-semibold text-slate-600">{event.eventType}</span><span className="rounded bg-teal-50 px-2 py-1 text-xs font-black text-[#148d84]">{event.count}</span></div>) : <p className="py-6 text-sm text-slate-500">No captured events yet.</p>}</div></section></div><section className="rounded-xl border border-slate-200 bg-white p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><h3 className="text-lg font-black">Covered-ZIP demand trends</h3><p className="mt-1 text-sm text-slate-500">Aggregated service-search demand for prevention planning over the past {zipDemand?.periodDays || 90} days.</p></div><span className="rounded bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600">Minimum cohort: {zipDemand?.minimumCohort || 3}</span></div><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{zipDemand?.demand.length ? zipDemand.demand.map((item) => <div key={item.zipCode} className="rounded-lg bg-slate-50 px-4 py-3"><p className="text-sm font-black text-[#142846]">{item.zipCode}</p><p className="mt-1 text-sm font-bold text-[#148d84]">{item.suppressed ? "Suppressed" : `${item.searchCount} searches`}</p></div>) : <p className="text-sm text-slate-500">No reportable ZIP demand cohorts yet.</p>}</div><p className="mt-5 text-xs leading-5 text-slate-500">{zipDemand?.methodology || "ZIP demand uses aggregate selections only."}</p></section></div>;
-}
-
-function TeamPanel({ form, message, onChange, onSubmit }: { form: { displayName: string; email: string; password: string; role: string }; message: string | null; onChange: (next: { displayName: string; email: string; password: string; role: string }) => void; onSubmit: (event: React.FormEvent) => void }) {
-  return <div className="max-w-2xl rounded-xl border border-slate-200 bg-white p-6"><h2 className="text-xl font-black">Create staff account</h2><p className="mt-1 text-sm text-slate-500">Create a proper database-backed account for an Administrator or Researcher. Client accounts are created through the Navigator profile flow.</p>{message && <div className="mt-5 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-[#148d84]">{message}</div>}<form onSubmit={onSubmit} className="mt-6 grid gap-4 md:grid-cols-2"><label className="text-sm font-bold text-slate-700">Display name<input required value={form.displayName} onChange={(event) => onChange({ ...form, displayName: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-brand" /></label><label className="text-sm font-bold text-slate-700">Email<input required type="email" value={form.email} onChange={(event) => onChange({ ...form, email: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-brand" /></label><label className="text-sm font-bold text-slate-700">Role<select value={form.role} onChange={(event) => onChange({ ...form, role: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-brand"><option value="researcher">Researcher</option><option value="admin">Administrator</option></select></label><label className="text-sm font-bold text-slate-700">Temporary password<input required minLength={12} type="password" value={form.password} onChange={(event) => onChange({ ...form, password: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-brand" placeholder="At least 12 characters" /></label><div className="md:col-span-2"><button className="rounded-lg bg-brand px-5 py-3 text-sm font-bold text-white hover:bg-[#0d8077]">Create staff account</button></div></form></div>;
 }
 
 function CaseDetailModal({ caseRecord, canRecordOutcome, onChange, onOutcomeRecorded, onClose, onSave }: { caseRecord: CaseRecord; canRecordOutcome: boolean; onChange: (record: CaseRecord) => void; onOutcomeRecorded: (update: Partial<CaseRecord>) => void; onClose: () => void; onSave: () => void }) {

@@ -61,3 +61,19 @@ Writes are limited to administrators and staff with a care-team `specialist_role
 
 `20261208_add_referral_status_lookup_limits.sql` adds `referral_status_lookup_limits (bucket_key, window_start, request_count, updated_at)` for the public `GET /api/referrals/status/:code` lookup (brief (c)5). Each row is a fixed 15-minute window for one client; `bucket_key` is a salted SHA-256 of the client IP and the day (salt: `RATE_LIMIT_SALT`, else `RESEARCH_PSEUDONYM_SECRET`), so raw IPs are never stored and keys from different days can't be linked. Rows older than a day are pruned opportunistically. `CREATE TABLE IF NOT EXISTS`, MySQL 8 / TiDB / MariaDB compatible.
 
+
+## 20261209 — Agencies, staff roles, invites, MFA (staff workflow PR 2)
+
+`20261209_add_agencies_roles_mfa_invites.sql` (MySQL 8 / TiDB / MariaDB; all `CREATE TABLE IF NOT EXISTS` and guarded single-clause `ALTER`s):
+
+- `agencies` (program or partner; county; data-sharing agreement status and date; acknowledgement mode) with a seeded **Default agency** (`00000000-0000-4000-8000-000000000001`). Every existing case and handoff is placed in it.
+- `staff_memberships (user_id, agency_id, role, team, caseload_cap)`, one row per agency. `role` is one of the 10 roles in `shared/permissions.ts`; `team` is an attribute. **Backfill (safe default mapping):** `admin` → `org_admin`; `peer_support_specialist` → `peer`; `intake_specialist`/`care_coordinator` → `navigator`; other specialists → `clinical` (team kept); research-only → `researcher`.
+- `invites` (single-use, SHA-256 token hash, 72 h, role/agency/team preset). Admin-typed passwords are gone: `POST /api/staff/users` and `POST /api/admin/users/:id/reset-password` were removed.
+- `staff_mfa_factors` (TOTP secret, AES-256-GCM with `MFA_ENCRYPTION_KEY`), `staff_mfa_recovery_codes` (10, hashed, single-use), `mfa_challenges` (5-minute second-step tokens).
+- `app_sessions.last_seen_at`, `mfa_verified_at`, `is_staff`: staff sessions are 12 h absolute and 30 min idle; client sessions are unchanged.
+- `app_users.failed_login_count`, `locked_until`: 5 failed sign-ins (password or MFA code) lock the account for 15 minutes.
+- `referral_cases.agency_id`, `care_team_handoffs.from_agency_id` / `to_agency_id`: case scoping and partner-agency handoffs.
+- `break_glass_grants` (org admin, one case, typed reason, 1 hour) and `staff_notifications` (supervisor alerts).
+- Stored `brandColor` `#159d92` (3.35:1) is rewritten to `#0d8077` (4.80:1).
+
+See `docs/staff-roles-and-access.md` for the matrix, the routes, and first-admin setup.

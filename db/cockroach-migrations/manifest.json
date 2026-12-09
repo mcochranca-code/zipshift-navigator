@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T23:33:18.345Z",
+  "generatedAt": "2026-12-09T17:05:35.337Z",
   "inputDir": "server/migrations",
   "outputDir": "db/cockroach-migrations",
   "files": [
@@ -138,6 +138,14 @@
       "output": "20261208_add_referral_status_lookup_limits.cockroach.sql",
       "sha256": "479b8ffacc50f1f83a6c9ea9e640560062b40e87d4dbb6218a92873a57ffc4da",
       "warnings": []
+    },
+    {
+      "source": "20261209_add_agencies_roles_mfa_invites.sql",
+      "output": "20261209_add_agencies_roles_mfa_invites.cockroach.sql",
+      "sha256": "e39a5e83c3c2b5d687419c9ae477aa636026aa8c3cbae2a3fcbf8a2a85a999fb",
+      "warnings": [
+        "20261209_add_agencies_roles_mfa_invites.sql: CHAR(36) identifiers are preserved for compatibility; native UUID conversion is deferred"
+      ]
     }
   ]
 }
