@@ -19,9 +19,12 @@ type SessionRow = {
   display_name: string;
   role: string;
   specialist_role: string | null;
+  created_at?: number | null;
+  last_seen_at?: number | null;
+  mfa_verified_at?: number | null;
 };
 
-type UserRow = SessionRow & { password_hash: string };
+type UserRow = SessionRow & { password_hash: string; failed_login_count?: number | null; locked_until?: number | null };
 
 type ClientProfileRow = {
   phone: string | null;
@@ -75,7 +78,7 @@ export class AuthRepository {
 
   async getSession(sessionId: string, currentTime: number): Promise<SessionRow | undefined> {
     const rows = await this.database.query<SessionRow>(
-      `SELECT s.id, s.expires_at, u.id AS user_id, u.email, u.display_name, u.role, u.specialist_role
+      `SELECT s.id, s.expires_at, s.created_at, s.last_seen_at, s.mfa_verified_at, u.id AS user_id, u.email, u.display_name, u.role, u.specialist_role
        FROM app_sessions s JOIN app_users u ON u.id = s.user_id
        WHERE s.id = ? AND s.expires_at > ? AND u.is_active = TRUE`,
       [sessionId, currentTime],

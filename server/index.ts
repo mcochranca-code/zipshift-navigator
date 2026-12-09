@@ -1,7 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { createServer } from "http";
 import type { RowDataPacket } from "mysql2/promise";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import directoryResources from "./data/directory-resources.json";
@@ -29,6 +29,11 @@ import { applyDemoSeed, isDemoSeedEnabled } from "./demoSeed";
 import { DatabaseWindowLimiter, createReferralStatusHandler, type LookupDb } from "./referralStatus";
 import { isSensitiveLocation, withoutSensitiveLocations } from "../shared/sensitiveLocations";
 import { containsLikelyIdentifier } from "../shared/privacyText";
+import { BREAK_GLASS_TTL_MS, INVITE_TTL_MS, LOGIN_LOCKOUT_MS, LOGIN_LOCKOUT_THRESHOLD, PERMISSION_MATRIX, STAFF_ROLE_LABELS, STAFF_SESSION_ABSOLUTE_MS, STAFF_SESSION_IDLE_MS, can, canUseClinicalForm, capabilityScope, isClinicalTeam, isStaffRole, legacyAccountFor, legacyStaffRole, validateRoleTeam, type Capability, type StaffRole, type StaffTeam } from "../shared/permissions";
+import { CASELOAD_ROLES, DEFAULT_AGENCY_ID, canRespondToHandoff, caseScopeClause, type StaffContext } from "./caseScope";
+import { MFA_EXEMPT_ROUTES, findRoutePolicy } from "./routePolicy";
+import { MFA_KEY_UNAVAILABLE_MESSAGE, decryptSecret, encryptSecret, generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, hashToken, isMfaConfigured, newOpaqueToken, otpauthUri, verifyTotp } from "./mfa";
+import { DEFAULT_BRAND_COLOR, MIN_TEXT_CONTRAST, contrastRatio, formatRatio } from "../shared/contrast";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -79,7 +84,8 @@ type InstrumentStatus = "draft" | "active" | "retired";
 type InstrumentMode = "form" | "interview" | "self_report" | "import";
 type ResponseType = "text" | "number" | "date" | "boolean" | "single_select" | "multi_select" | "likert" | "note";
 const DEFAULT_GLOBAL_EDITOR_SETTINGS: GlobalEditorSettings = {
-  brandColor: "#159d92",
+  // #0d8077 is 4.80:1 on white; the old #159d92 (3.35:1) stays as decorative brand-bright only.
+  brandColor: DEFAULT_BRAND_COLOR,
   accentColor: "#0d8077",
   surfaceColor: "#f7f9fc",
   textScale: 1,
@@ -99,6 +105,10 @@ interface SessionContext {
   id: string;
   expiresAt: number;
   user: AppUser;
+  /** Staff role, agency and team from staff_memberships (or the legacy default mapping); null for clients. */
+  staff: StaffContext | null;
+  /** Staff sessions must pass TOTP (or a recovery code) before any staff route opens. */
+  mfaVerified: boolean;
 }
 
 interface DirectoryRecord {
@@ -179,19 +189,50 @@ async function loadSession(req: Request): Promise<SessionContext | null> {
   const sessionId = cookies[SESSION_COOKIE] || (req.headers["x-session-id"] as string | undefined);
   if (!sessionId) return null;
 
-  const row = await authRepository.getSession(sessionId, now());
+  const currentTime = now();
+  const row = await authRepository.getSession(sessionId, currentTime);
   if (!row) return null;
+  const user: AppUser = {
+    id: row.user_id,
+    email: row.email,
+    displayName: row.display_name,
+    role: row.role as Role,
+    specialistRole: (row.specialist_role as SpecialistRole | null) || null,
+  };
+  const isStaff = user.role !== "client";
+  if (isStaff) {
+    // Staff sessions: 12 h absolute and 30 min idle, whatever expires_at an older session carries.
+    const createdAt = row.created_at === undefined || row.created_at === null ? null : Number(row.created_at);
+    const lastSeen = row.last_seen_at === undefined || row.last_seen_at === null ? createdAt : Number(row.last_seen_at);
+    const expired = (createdAt !== null && currentTime - createdAt > STAFF_SESSION_ABSOLUTE_MS) || (lastSeen !== null && currentTime - lastSeen > STAFF_SESSION_IDLE_MS);
+    if (expired) {
+      await db.execute("DELETE FROM app_sessions WHERE id = ?", [row.id]);
+      return null;
+    }
+    if (lastSeen === null || currentTime - lastSeen > 60_000) await db.execute("UPDATE app_sessions SET last_seen_at = ? WHERE id = ?", [currentTime, row.id]);
+  }
   return {
     id: row.id,
     expiresAt: Number(row.expires_at),
-    user: {
-      id: row.user_id,
-      email: row.email,
-      displayName: row.display_name,
-      role: row.role as Role,
-      specialistRole: (row.specialist_role as SpecialistRole | null) || null,
-    },
+    user,
+    staff: isStaff ? await loadStaffContext(user) : null,
+    mfaVerified: !isStaff || Boolean(row.mfa_verified_at),
   };
+}
+
+/** The staff member's active membership, or the safe legacy mapping when none exists yet. */
+async function loadStaffContext(user: AppUser): Promise<StaffContext | null> {
+  const [rows] = await db.query<RowDataPacket[]>("SELECT id, agency_id, role, team FROM staff_memberships WHERE user_id = ? AND is_active = TRUE ORDER BY created_at ASC LIMIT 1", [user.id]);
+  const membership = rows[0];
+  if (membership && isStaffRole(membership.role)) {
+    return { userId: user.id, role: membership.role, agencyId: String(membership.agency_id), team: (membership.team as StaffTeam | null) || null, membershipId: String(membership.id) };
+  }
+  const role = legacyStaffRole(user);
+  return role ? { userId: user.id, role, agencyId: DEFAULT_AGENCY_ID, team: (user.specialistRole as StaffTeam | null) || null, membershipId: null } : null;
+}
+
+function staffCapabilities(staff: StaffContext | null): Capability[] {
+  return staff ? (Object.keys(PERMISSION_MATRIX[staff.role]) as Capability[]) : [];
 }
 
 /** Secure cookies everywhere except local development over plain http. */
@@ -199,24 +240,26 @@ function useSecureCookies() {
   return process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL) || process.env.COOKIE_SECURE === "1";
 }
 
-function sendSessionCookie(res: Response, sessionId: string) {
+function sendSessionCookie(res: Response, sessionId: string, maxAge = SESSION_DURATION_MS) {
   res.cookie(SESSION_COOKIE, sessionId, {
     httpOnly: true,
     sameSite: "lax",
     secure: useSecureCookies(),
-    maxAge: SESSION_DURATION_MS,
+    maxAge,
     path: "/",
   });
 }
 
-async function startSession(res: Response, userId: string) {
+/** Clients keep 7-day sessions; staff get 12 h absolute (30 min idle is enforced on load). */
+async function startSession(res: Response, userId: string, options: { staff?: boolean; mfaVerified?: boolean } = {}) {
   const sessionId = randomBytes(32).toString("hex");
   const createdAt = now();
+  const duration = options.staff ? STAFF_SESSION_ABSOLUTE_MS : SESSION_DURATION_MS;
   await db.execute(
-    "INSERT INTO app_sessions (id, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
-    [sessionId, userId, createdAt + SESSION_DURATION_MS, createdAt]
+    "INSERT INTO app_sessions (id, user_id, expires_at, created_at, last_seen_at, mfa_verified_at, is_staff) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [sessionId, userId, createdAt + duration, createdAt, createdAt, options.staff && options.mfaVerified ? createdAt : null, Boolean(options.staff)]
   );
-  sendSessionCookie(res, sessionId);
+  sendSessionCookie(res, sessionId, duration);
 }
 
 async function requireSession(req: Request, res: Response): Promise<SessionContext | null> {
@@ -266,13 +309,58 @@ async function recordExportAudit(session: SessionContext, exportType: string, de
 }
 
 async function canAccessCase(session: SessionContext, caseId: string, action: "read" | "write") {
-  if (session.user.role !== "client" && !canAccessIdentifiedData(session.user)) return false;
-  const [rows] = await db.query<RowDataPacket[]>("SELECT id, client_id FROM referral_cases WHERE id = ? LIMIT 1", [caseId]);
-  const record = rows[0];
-  if (!record) return false;
-  if (session.user.role === "client") return record.client_id === session.user.id;
-  return action === "read" || session.user.role === "admin" || session.user.role === "researcher";
+  if (session.user.role === "client") {
+    const [rows] = await db.query<RowDataPacket[]>("SELECT id, client_id FROM referral_cases WHERE id = ? LIMIT 1", [caseId]);
+    return Boolean(rows[0]) && rows[0].client_id === session.user.id;
+  }
+  if (!canAccessIdentifiedData(session.user)) return false;
+  return Boolean(await findScopedCase(session, caseId, action === "read" ? "case.view" : "case.update"));
 }
+
+/** The case row when it is inside the caller's scope for `capability`, else null (never reveals existence). */
+async function findScopedCase(session: SessionContext, caseId: string, capability: Capability): Promise<RowDataPacket | null> {
+  if (typeof caseId !== "string" || !caseId) return null;
+  const scope = caseScopeClause(session.staff, capability, "c", now());
+  const [rows] = await db.query<RowDataPacket[]>(`SELECT c.id, c.agency_id, c.assigned_to, c.status, c.created_at, c.housing_status, c.sdoh_consent FROM referral_cases c WHERE c.id = ? AND ${scope.sql} LIMIT 1`, [caseId, ...scope.params]);
+  return rows[0] || null;
+}
+
+/** Sends 404 and returns null when the case is outside the caller's scope. */
+async function requireScopedCase(session: SessionContext, res: Response, caseId: string, capability: Capability, notFound = "Case not found.") {
+  const row = await findScopedCase(session, caseId, capability);
+  if (!row) res.status(404).json({ error: notFound });
+  return row;
+}
+
+/** Resolves a child record (file, milestone, task, document, encounter) to its case, then scopes it. */
+async function requireScopedChild(session: SessionContext, res: Response, table: string, id: string, capability: Capability, notFound: string) {
+  const [rows] = await db.query<RowDataPacket[]>(`SELECT case_id FROM ${table} WHERE id = ? LIMIT 1`, [id]);
+  if (!rows[0]) {
+    res.status(404).json({ error: notFound });
+    return null;
+  }
+  return requireScopedCase(session, res, String(rows[0].case_id), capability, notFound);
+}
+
+/** Case scope as a SQL fragment for list queries. */
+function scopeFor(session: SessionContext, capability: Capability, alias = "c") {
+  return caseScopeClause(session.staff, capability, alias, now());
+}
+
+/** Clinical forms (ASAM, PHQ-9, TB, Part 2, medical releases) belong to clinical specialists on that team. */
+function clinicalFormAllowed(session: SessionContext, itemTeam: unknown) {
+  if (!isClinicalTeam(itemTeam)) return true;
+  return canUseClinicalForm({ role: session.staff?.role, team: session.staff?.team }, String(itemTeam));
+}
+
+/** Non-clinical packets with a team: that team, or a supervisor. */
+function teamFormAllowed(session: SessionContext, itemTeam: unknown) {
+  if (!itemTeam) return true;
+  if (isClinicalTeam(itemTeam)) return clinicalFormAllowed(session, itemTeam);
+  return session.staff?.role === "supervisor" || session.staff?.team === itemTeam || session.staff?.team === "care_coordinator";
+}
+
+const CLINICAL_FORM_FORBIDDEN = "Clinical forms are limited to clinical specialists on the owning team.";
 
 async function hasStudyAccess(session: SessionContext, studyId: string) {
   const [rows] = await db.query<RowDataPacket[]>(
@@ -366,14 +454,28 @@ function nullableDate(value: unknown): string | null | undefined { return value 
 export function normalizeGlobalEditorSettings(input: Partial<GlobalEditorSettings>): GlobalEditorSettings {
   const hex = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   const scale = (value: unknown, fallback: number, min: number, max: number) => typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+  const brand = hex(input.brandColor, DEFAULT_GLOBAL_EDITOR_SETTINGS.brandColor);
   return {
-    brandColor: hex(input.brandColor, DEFAULT_GLOBAL_EDITOR_SETTINGS.brandColor),
+    // A stored brand colour that fails 4.5:1 on white is never served; the default is.
+    brandColor: (contrastRatio(brand) ?? 0) >= MIN_TEXT_CONTRAST ? brand : DEFAULT_GLOBAL_EDITOR_SETTINGS.brandColor,
     accentColor: hex(input.accentColor, DEFAULT_GLOBAL_EDITOR_SETTINGS.accentColor),
     surfaceColor: hex(input.surfaceColor, DEFAULT_GLOBAL_EDITOR_SETTINGS.surfaceColor),
     textScale: scale(input.textScale, DEFAULT_GLOBAL_EDITOR_SETTINGS.textScale, 0.9, 1.2),
     radiusScale: scale(input.radiusScale, DEFAULT_GLOBAL_EDITOR_SETTINGS.radiusScale, 0.75, 1.25),
     sidebarDefaultCollapsed: typeof input.sidebarDefaultCollapsed === "boolean" ? input.sidebarDefaultCollapsed : DEFAULT_GLOBAL_EDITOR_SETTINGS.sidebarDefaultCollapsed,
   };
+}
+
+/**
+ * Rejects a custom brand colour under 4.5:1 against #ffffff (white text sits on it
+ * and it is used as text on white). Returns the error to send with a 400, or null.
+ */
+export function brandColorContrastError(value: unknown): string | null {
+  if (value === undefined) return null;
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) return "Brand color must be a #rrggbb hex color.";
+  const ratio = contrastRatio(value) ?? 0;
+  if (ratio >= MIN_TEXT_CONTRAST) return null;
+  return `Brand color ${value} has a contrast ratio of ${formatRatio(ratio)} against white; at least ${MIN_TEXT_CONTRAST}:1 is required.`;
 }
 
 async function readGlobalEditorSettings(): Promise<GlobalEditorSettings> {
@@ -537,6 +639,35 @@ async function seedIntakePacketLibrary() {
   }
 }
 
+const LOCKED_MESSAGE = "Too many failed sign-in attempts. Try again in 15 minutes.";
+const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+
+/** Counts a failed password or MFA code; the fifth in a row locks the account for 15 minutes. */
+async function recordFailedSignIn(userId: string) {
+  const timestamp = now();
+  await db.execute(
+    // MySQL applies SET assignments left to right, so locked_until must read the old count first.
+    "UPDATE app_users SET locked_until = CASE WHEN failed_login_count + 1 >= ? THEN ? ELSE locked_until END, failed_login_count = CASE WHEN failed_login_count + 1 >= ? THEN 0 ELSE failed_login_count + 1 END WHERE id = ?",
+    [LOGIN_LOCKOUT_THRESHOLD, timestamp + LOGIN_LOCKOUT_MS, LOGIN_LOCKOUT_THRESHOLD, userId]
+  );
+}
+
+async function clearFailedSignIns(userId: string) {
+  await db.execute("UPDATE app_users SET failed_login_count = 0, locked_until = NULL WHERE id = ? AND (failed_login_count <> 0 OR locked_until IS NOT NULL)", [userId]);
+}
+
+/** ADMIN_BOOTSTRAP_TOKEN gates first-admin setup; it lives only in the deployment environment. */
+function bootstrapTokenConfigured() {
+  return (process.env.ADMIN_BOOTSTRAP_TOKEN || "").length >= 32;
+}
+
+function bootstrapTokenMatches(presented: unknown) {
+  if (!bootstrapTokenConfigured() || typeof presented !== "string" || !presented) return false;
+  const expected = createHash("sha256").update(process.env.ADMIN_BOOTSTRAP_TOKEN as string).digest();
+  const actual = createHash("sha256").update(presented).digest();
+  return timingSafeEqual(expected, actual);
+}
+
 async function hasAdmin() {
   const [rows] = await db.query<RowDataPacket[]>("SELECT COUNT(*) AS count FROM app_users WHERE role = 'admin' AND is_active = TRUE");
   return Number(rows[0]?.count || 0) > 0;
@@ -572,9 +703,10 @@ async function createCase({
   const caseNumber = `CASE-${new Date(createdAt).getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`;
   await db.execute(
     `INSERT INTO referral_cases
-     (id, case_number, client_id, provider_id, study_id, protocol_version_id, service_category, status, priority, intake_json, housing_status, housing_status_updated_at, sdoh_consent, contact_preference, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, caseNumber, clientId || null, providerId || null, studyId || null, protocolVersionId || null, serviceCategory, priority, JSON.stringify(intake), housingStatus, housingStatus ? createdAt : null, sdohConsent, contactPreference, createdAt, createdAt]
+     (id, case_number, client_id, provider_id, study_id, protocol_version_id, service_category, status, priority, intake_json, housing_status, housing_status_updated_at, sdoh_consent, contact_preference, agency_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    // New referrals land in the default agency until intake routing by agency exists; a supervisor assigns them.
+    [id, caseNumber, clientId || null, providerId || null, studyId || null, protocolVersionId || null, serviceCategory, priority, JSON.stringify(intake), housingStatus, housingStatus ? createdAt : null, sdohConsent, contactPreference, DEFAULT_AGENCY_ID, createdAt, createdAt]
   );
   await db.execute(
     "INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -630,6 +762,13 @@ function safeDatabaseMode(): string {
     console.error("ZipShift dual-database adapter failed to start", error instanceof Error ? error.message : error);
     return "error";
   }
+}
+
+/** Base URL for links an admin sends (invites, reset links). PUBLIC_APP_URL wins over the request host. */
+function publicOrigin(req: Request) {
+  const configured = (process.env.PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
+  if (/^https?:\/\/[^\s/]+/.test(configured)) return configured;
+  return `${req.protocol}://${req.get("host") || "localhost"}`;
 }
 
 function apiPath(req: Request) {
@@ -768,6 +907,34 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       .catch(next);
   });
 
+  // requireCapability: one route policy table (server/routePolicy.ts) checked against the
+  // shared permission matrix before any handler runs. Staff must also have passed MFA.
+  app.use("/api", (req, res, next) => {
+    const entry = findRoutePolicy(req.method, apiPath(req));
+    if (!entry || entry.policy.access === "public") return next();
+    getSession(req)
+      .then((session) => {
+        if (!session) {
+          res.status(401).json({ error: "Sign in is required." });
+          return;
+        }
+        if (session.staff && !session.mfaVerified && !MFA_EXEMPT_ROUTES.has(`${entry.method} ${entry.path}`)) {
+          res.status(403).json({ error: "Set up two-step sign-in to continue.", code: "mfa_required" });
+          return;
+        }
+        if (entry.policy.access === "client" && session.user.role !== "client") {
+          res.status(403).json({ error: "You do not have permission to access this workspace." });
+          return;
+        }
+        if (entry.policy.access === "capability" && !entry.policy.anyOf.some((capability) => can(session.staff?.role, capability))) {
+          res.status(403).json({ error: "Your role does not include this action.", code: "capability_required" });
+          return;
+        }
+        next();
+      })
+      .catch(next);
+  });
+
   app.get("/api/admin/database-parity", async (req, res) => {
     const session = await requireRole(req, res, ["admin"]);
     if (!session) return;
@@ -781,12 +948,18 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   });
 
   app.get("/api/setup/status", async (_req, res) => {
-    res.json({ needsAdminSetup: !(await hasAdmin()) });
+    res.json({ needsAdminSetup: !(await hasAdmin()), setupTokenConfigured: bootstrapTokenConfigured() });
   });
 
+  // First-admin bootstrap. Needs ADMIN_BOOTSTRAP_TOKEN (set by the owner in the deployment's
+  // environment, never in code or logs) and works only while no administrator exists. The
+  // administrator chooses their own password and must enroll MFA before any staff route opens.
   app.post("/api/setup/admin", async (req, res) => {
-    const { email, password, displayName } = req.body as { email?: string; password?: string; displayName?: string };
+    const { email, password, displayName, setupToken } = req.body as { email?: string; password?: string; displayName?: string; setupToken?: string };
     if (await hasAdmin()) return res.status(409).json({ error: "An administrator has already been configured." });
+    if (!bootstrapTokenConfigured()) return res.status(403).json({ error: "First-admin setup is locked. Set ADMIN_BOOTSTRAP_TOKEN (32+ characters) in the deployment environment.", code: "setup_token_required" });
+    const presented = (req.headers["x-setup-token"] as string | undefined) || setupToken;
+    if (!bootstrapTokenMatches(presented)) return res.status(403).json({ error: "The setup token is not valid.", code: "setup_token_invalid" });
     if (!displayName?.trim() || displayName.trim().length < 2 || displayName.trim().length > 100 || !validateEmail(email) || !validatePassword(password)) {
       return res.status(400).json({ error: "Provide a valid name, email, and a password of at least 12 characters containing letters and numbers." });
     }
@@ -795,12 +968,16 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const timestamp = now();
     const user: AppUser = { id: randomUUID(), email: safeEmail, displayName: displayName.trim(), role: "admin" };
     try {
-      await db.execute(
-        "INSERT INTO app_users (id, email, display_name, password_hash, role, created_at, updated_at) VALUES (?, ?, ?, ?, 'admin', ?, ?)",
-        [user.id, user.email, user.displayName, hashPassword(safePassword), timestamp, timestamp]
-      );
-      await startSession(res, user.id);
-      res.status(201).json({ user });
+      await withMySqlTransaction(db, async (connection) => {
+        await connection.execute(
+          "INSERT INTO app_users (id, email, display_name, password_hash, role, created_at, updated_at) VALUES (?, ?, ?, ?, 'admin', ?, ?)",
+          [user.id, user.email, user.displayName, hashPassword(safePassword), timestamp, timestamp]
+        );
+        await connection.execute("INSERT INTO staff_memberships (id, user_id, agency_id, role, team, is_active, created_by, created_at, updated_at) VALUES (?, ?, ?, 'org_admin', NULL, TRUE, ?, ?, ?)", [randomUUID(), user.id, DEFAULT_AGENCY_ID, user.id, timestamp, timestamp]);
+      });
+      await recordAdminAudit(user.id, "FIRST_ADMIN_BOOTSTRAPPED", "user", user.id, { agencyId: DEFAULT_AGENCY_ID });
+      await startSession(res, user.id, { staff: true, mfaVerified: false });
+      res.status(201).json({ user, mfaEnrollmentRequired: true });
     } catch (error: any) {
       res.status(error?.code === "ER_DUP_ENTRY" ? 409 : 500).json({ error: error?.code === "ER_DUP_ENTRY" ? "An account with that email already exists." : "Unable to create the administrator account." });
     }
@@ -839,12 +1016,152 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!identifier || !password) return res.status(400).json({ error: "Email and password are required." });
 
     const row = await authRepository.getActiveUserByEmail(identifier);
+    if (row && Number(row.locked_until || 0) > now()) return res.status(423).json({ error: LOCKED_MESSAGE, code: "locked" });
     if (!row || !verifyPassword(password, row.password_hash)) {
+      if (row) await recordFailedSignIn(row.id);
       return res.status(401).json({ error: "Invalid email or password." });
     }
+    await clearFailedSignIns(row.id);
     const user = userFromRow(row as unknown as RowDataPacket);
-    await startSession(res, user.id);
-    res.json({ user });
+    if (user.role === "client") {
+      await startSession(res, user.id);
+      return res.json({ user });
+    }
+    // Staff: a correct password alone never opens staff routes.
+    const [factorRows] = await db.query<RowDataPacket[]>("SELECT enabled_at FROM staff_mfa_factors WHERE user_id = ? LIMIT 1", [user.id]);
+    if (factorRows[0]?.enabled_at) {
+      const challenge = newOpaqueToken();
+      const timestamp = now();
+      await db.execute("INSERT INTO mfa_challenges (id, user_id, token_hash, attempts, expires_at, used_at, created_at) VALUES (?, ?, ?, 0, ?, NULL, ?)", [randomUUID(), user.id, hashToken(challenge), timestamp + MFA_CHALLENGE_TTL_MS, timestamp]);
+      return res.json({ mfaRequired: true, challenge });
+    }
+    // Staff who have not enrolled yet (accounts from before MFA) get a session that can only enroll.
+    await startSession(res, user.id, { staff: true, mfaVerified: false });
+    res.json({ user, mfaEnrollmentRequired: true });
+  });
+
+  // Second step: TOTP code (or a single-use recovery code) for the challenge from /api/auth/login.
+  app.post("/api/auth/mfa/verify", async (req, res) => {
+    const body = req.body as { challenge?: unknown; code?: unknown; recoveryCode?: unknown };
+    if (typeof body.challenge !== "string" || (typeof body.code !== "string" && typeof body.recoveryCode !== "string")) return res.status(400).json({ error: "Enter the 6-digit code from your authenticator app or a recovery code." });
+    if (!isMfaConfigured()) return res.status(503).json({ error: MFA_KEY_UNAVAILABLE_MESSAGE, code: "mfa_key_missing" });
+    const timestamp = now();
+    const [challengeRows] = await db.query<RowDataPacket[]>("SELECT c.id, c.user_id, c.attempts, u.locked_until FROM mfa_challenges c JOIN app_users u ON u.id = c.user_id WHERE c.token_hash = ? AND c.used_at IS NULL AND c.expires_at > ? AND u.is_active = TRUE LIMIT 1", [hashToken(body.challenge), timestamp]);
+    const challenge = challengeRows[0];
+    if (!challenge) return res.status(401).json({ error: "This sign-in attempt expired. Sign in again.", code: "challenge_expired" });
+    if (Number(challenge.locked_until || 0) > timestamp) return res.status(423).json({ error: LOCKED_MESSAGE, code: "locked" });
+    if (Number(challenge.attempts) >= LOGIN_LOCKOUT_THRESHOLD) return res.status(401).json({ error: "Too many incorrect codes. Sign in again.", code: "challenge_expired" });
+    const userId = String(challenge.user_id);
+    let verified = false;
+    if (typeof body.code === "string") {
+      const [factorRows] = await db.query<RowDataPacket[]>("SELECT secret_ciphertext, last_used_step FROM staff_mfa_factors WHERE user_id = ? AND enabled_at IS NOT NULL LIMIT 1", [userId]);
+      if (factorRows[0]) {
+        const step = verifyTotp(decryptSecret(String(factorRows[0].secret_ciphertext)), body.code, timestamp, factorRows[0].last_used_step === null || factorRows[0].last_used_step === undefined ? null : Number(factorRows[0].last_used_step));
+        if (step !== null) {
+          const [updated] = await db.execute("UPDATE staff_mfa_factors SET last_used_step = ?, updated_at = ? WHERE user_id = ? AND (last_used_step IS NULL OR last_used_step < ?)", [step, timestamp, userId, step]);
+          verified = Boolean((updated as any).affectedRows);
+        }
+      }
+    } else {
+      const [updated] = await db.execute("UPDATE staff_mfa_recovery_codes SET used_at = ? WHERE user_id = ? AND code_hash = ? AND used_at IS NULL", [timestamp, userId, hashRecoveryCode(String(body.recoveryCode))]);
+      verified = Boolean((updated as any).affectedRows);
+      if (verified) await recordAdminAudit(userId, "MFA_RECOVERY_CODE_USED", "user", userId);
+    }
+    if (!verified) {
+      await db.execute("UPDATE mfa_challenges SET attempts = attempts + 1 WHERE id = ?", [challenge.id]);
+      await recordFailedSignIn(userId);
+      return res.status(401).json({ error: "That code did not work. Try the current code from your authenticator app." });
+    }
+    const [consumed] = await db.execute("UPDATE mfa_challenges SET used_at = ? WHERE id = ? AND used_at IS NULL", [timestamp, challenge.id]);
+    if (!(consumed as any).affectedRows) return res.status(401).json({ error: "This sign-in attempt expired. Sign in again.", code: "challenge_expired" });
+    await clearFailedSignIns(userId);
+    const [userRows] = await db.query<RowDataPacket[]>("SELECT id, email, display_name, role, specialist_role FROM app_users WHERE id = ? AND is_active = TRUE LIMIT 1", [userId]);
+    if (!userRows[0]) return res.status(401).json({ error: "This account is not active." });
+    await startSession(res, userId, { staff: true, mfaVerified: true });
+    res.json({ user: userFromRow(userRows[0]) });
+  });
+
+  // Enrollment (TOTP + 10 recovery codes) for the signed-in staff member. Re-enrollment needs an admin MFA reset.
+  app.post("/api/auth/mfa/enroll", async (req, res) => {
+    const session = await requireSession(req, res);
+    if (!session) return;
+    if (!session.staff) return res.status(400).json({ error: "Two-step sign-in is for staff accounts." });
+    if (!isMfaConfigured()) return res.status(503).json({ error: MFA_KEY_UNAVAILABLE_MESSAGE, code: "mfa_key_missing" });
+    const [factorRows] = await db.query<RowDataPacket[]>("SELECT enabled_at FROM staff_mfa_factors WHERE user_id = ? LIMIT 1", [session.user.id]);
+    if (factorRows[0]?.enabled_at) return res.status(409).json({ error: "Two-step sign-in is already set up. Ask an administrator to reset it if you lost your device." });
+    const secret = generateTotpSecret();
+    const timestamp = now();
+    await db.execute(
+      `INSERT INTO staff_mfa_factors (user_id, factor_type, secret_ciphertext, enabled_at, last_used_step, created_at, updated_at) VALUES (?, 'totp', ?, NULL, NULL, ?, ?)
+       ON DUPLICATE KEY UPDATE secret_ciphertext = VALUES(secret_ciphertext), enabled_at = NULL, last_used_step = NULL, updated_at = VALUES(updated_at)`,
+      [session.user.id, encryptSecret(secret), timestamp, timestamp]
+    );
+    res.json({ secret, otpauthUri: otpauthUri(secret, session.user.email) });
+  });
+
+  app.post("/api/auth/mfa/activate", async (req, res) => {
+    const session = await requireSession(req, res);
+    if (!session) return;
+    if (!session.staff) return res.status(400).json({ error: "Two-step sign-in is for staff accounts." });
+    if (!isMfaConfigured()) return res.status(503).json({ error: MFA_KEY_UNAVAILABLE_MESSAGE, code: "mfa_key_missing" });
+    const [factorRows] = await db.query<RowDataPacket[]>("SELECT secret_ciphertext, enabled_at FROM staff_mfa_factors WHERE user_id = ? LIMIT 1", [session.user.id]);
+    if (!factorRows[0] || factorRows[0].enabled_at) return res.status(409).json({ error: "Start two-step sign-in setup first." });
+    const timestamp = now();
+    const step = verifyTotp(decryptSecret(String(factorRows[0].secret_ciphertext)), (req.body as { code?: unknown })?.code, timestamp);
+    if (step === null) return res.status(400).json({ error: "That code did not match. Enter the current 6-digit code from your authenticator app." });
+    const recoveryCodes = generateRecoveryCodes();
+    await withMySqlTransaction(db, async (connection) => {
+      await connection.execute("UPDATE staff_mfa_factors SET enabled_at = ?, last_used_step = ?, updated_at = ? WHERE user_id = ?", [timestamp, step, timestamp, session.user.id]);
+      await connection.execute("DELETE FROM staff_mfa_recovery_codes WHERE user_id = ?", [session.user.id]);
+      for (const code of recoveryCodes) await connection.execute("INSERT INTO staff_mfa_recovery_codes (id, user_id, code_hash, used_at, created_at) VALUES (?, ?, ?, NULL, ?)", [randomUUID(), session.user.id, hashRecoveryCode(code), timestamp]);
+      await connection.execute("UPDATE app_sessions SET mfa_verified_at = ? WHERE id = ?", [timestamp, session.id]);
+    });
+    await recordAdminAudit(session.user.id, "MFA_ENROLLED", "user", session.user.id, { factor: "totp", recoveryCodes: recoveryCodes.length });
+    res.json({ success: true, recoveryCodes });
+  });
+
+  // Invite preview: who the invite is for and where, never the token itself.
+  app.get("/api/invites/:token", async (req, res) => {
+    const [rows] = await db.query<RowDataPacket[]>("SELECT i.email, i.display_name, i.role, i.team, i.expires_at, i.accepted_at, i.revoked_at, a.name AS agency_name FROM invites i JOIN agencies a ON a.id = i.agency_id WHERE i.token_hash = ? LIMIT 1", [hashToken(req.params.token)]);
+    const invite = rows[0];
+    if (!invite) return res.status(404).json({ error: "This invite link is not valid." });
+    if (invite.accepted_at || invite.revoked_at || Number(invite.expires_at) <= now()) return res.status(410).json({ error: "This invite has already been used or has expired. Ask your administrator for a new one.", code: "invite_unavailable" });
+    res.json({ invite: { email: invite.email, displayName: invite.display_name || "", role: invite.role, roleLabel: isStaffRole(invite.role) ? STAFF_ROLE_LABELS[invite.role] : invite.role, team: invite.team || null, agencyName: invite.agency_name, expiresAt: Number(invite.expires_at) } });
+  });
+
+  // Accepting an invite creates the account with the preset role and agency (single use, 72 h),
+  // then the new staff member must enroll MFA before any staff route opens.
+  app.post("/api/invites/accept", async (req, res) => {
+    const { token, displayName, password } = req.body as { token?: unknown; displayName?: unknown; password?: unknown };
+    if (typeof token !== "string" || !token) return res.status(400).json({ error: "This invite link is not valid." });
+    if (typeof displayName !== "string" || displayName.trim().length < 2 || displayName.trim().length > 100 || !validatePassword(password)) return res.status(400).json({ error: "Provide your name and a password of at least 12 characters containing letters and numbers." });
+    const timestamp = now();
+    const [rows] = await db.query<RowDataPacket[]>("SELECT id, email, role, agency_id, team, expires_at, accepted_at, revoked_at FROM invites WHERE token_hash = ? LIMIT 1", [hashToken(token)]);
+    const invite = rows[0];
+    if (!invite) return res.status(404).json({ error: "This invite link is not valid." });
+    if (invite.accepted_at || invite.revoked_at || Number(invite.expires_at) <= timestamp || !isStaffRole(invite.role)) return res.status(410).json({ error: "This invite has already been used or has expired. Ask your administrator for a new one.", code: "invite_unavailable" });
+    const [existing] = await db.query<RowDataPacket[]>("SELECT id FROM app_users WHERE email = ? LIMIT 1", [invite.email]);
+    if (existing[0]) return res.status(409).json({ error: "An account already exists for this email. Ask your administrator to add your agency membership instead." });
+    const role = invite.role as StaffRole;
+    const team = (invite.team as StaffTeam | null) || null;
+    const account = legacyAccountFor(role, team);
+    const userId = randomUUID();
+    try {
+      await withMySqlTransaction(db, async (connection) => {
+        // Claim the invite first: a second acceptance (or a race) finds nothing to claim.
+        const [claimed] = await connection.execute("UPDATE invites SET accepted_at = ?, accepted_user_id = ? WHERE id = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?", [timestamp, userId, invite.id, timestamp]);
+        if (!(claimed as any).affectedRows) throw Object.assign(new Error("invite_unavailable"), { code: "INVITE_UNAVAILABLE" });
+        await connection.execute("INSERT INTO app_users (id, email, display_name, password_hash, role, specialist_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [userId, invite.email, displayName.trim(), hashPassword(password as string), account.role, account.specialistRole, timestamp, timestamp]);
+        await connection.execute("INSERT INTO staff_memberships (id, user_id, agency_id, role, team, is_active, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, TRUE, NULL, ?, ?)", [randomUUID(), userId, invite.agency_id, role, team, timestamp, timestamp]);
+      });
+    } catch (error: any) {
+      if (error?.code === "INVITE_UNAVAILABLE") return res.status(410).json({ error: "This invite has already been used or has expired. Ask your administrator for a new one.", code: "invite_unavailable" });
+      if (error?.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "An account already exists for this email. Ask your administrator to add your agency membership instead." });
+      throw error;
+    }
+    await recordAdminAudit(userId, "INVITE_ACCEPTED", "invite", String(invite.id), { role, agencyId: invite.agency_id });
+    await startSession(res, userId, { staff: true, mfaVerified: false });
+    res.status(201).json({ user: { id: userId, email: invite.email, displayName: displayName.trim(), role: account.role, specialistRole: account.specialistRole }, mfaEnrollmentRequired: true });
   });
 
   app.post("/api/auth/forgot-password", async (req, res) => {
@@ -884,7 +1201,8 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.get("/api/auth/me", async (req, res) => {
     const session = await getSession(req);
     if (!session) return res.status(401).json({ error: "Not signed in." });
-    res.json({ user: session.user, expiresAt: session.expiresAt });
+    const staff = session.staff ? { role: session.staff.role, roleLabel: STAFF_ROLE_LABELS[session.staff.role], agencyId: session.staff.agencyId, team: session.staff.team, capabilities: staffCapabilities(session.staff) } : null;
+    res.json({ user: session.user, expiresAt: session.expiresAt, staff, mfa: session.staff ? { required: true, verified: session.mfaVerified } : null });
   });
 
   app.get("/api/auth/verify", async (req, res) => {
@@ -1176,14 +1494,16 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       { id: "consent-agreement-v1", title: "Consent agreement review", message: "Your consent choices remain in your control. Open your profile to review or update them.", createdAt: now() - 1000 },
     ] : [];
     let careNotifications: Array<{ id: string; title: string; message: string; createdAt: number }> = [];
-    if (session.user.specialistRole) {
+    if (session.user.specialistRole && session.mfaVerified && can(session.staff?.role, "case.view")) {
       const team = session.user.specialistRole;
-      const [handoffRows] = await db.query<RowDataPacket[]>(`SELECT h.id, h.created_at, c.case_number, c.service_category, h.from_team FROM care_team_handoffs h JOIN referral_cases c ON c.id = h.case_id WHERE h.to_team = ? AND h.status = 'pending' AND c.status IN ('new', 'in_progress', 'pending') ORDER BY h.created_at ASC LIMIT 30`, [team]);
-      const [documentRows] = await db.query<RowDataPacket[]>(`SELECT d.id, d.updated_at, d.title, c.case_number, c.service_category FROM care_coordination_documents d JOIN referral_cases c ON c.id = d.case_id WHERE d.status IN ('draft', 'ready') AND (d.required_role IS NULL OR d.required_role = ?) AND NOT EXISTS (SELECT 1 FROM care_document_signatures s WHERE s.document_id = d.id) AND c.status IN ('new', 'in_progress', 'pending') ORDER BY d.updated_at ASC LIMIT 30`, [team]);
-      const [fileRows] = await db.query<RowDataPacket[]>(`SELECT f.id, f.uploaded_at, f.original_filename, c.case_number, c.service_category FROM case_document_files f JOIN referral_cases c ON c.id = f.case_id LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE f.status IN ('uploaded', 'review') AND (p.required_role IS NULL OR p.required_role = ?) AND c.status IN ('new', 'in_progress', 'pending') ORDER BY f.uploaded_at ASC LIMIT 30`, [team]);
-      const [signatureRows] = await db.query<RowDataPacket[]>(`SELECT a.id, a.created_at, c.case_number, f.original_filename FROM case_document_audit_events a JOIN case_document_files f ON f.id = a.file_id JOIN referral_cases c ON c.id = a.case_id LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE a.action = 'PDF_SIGNED_WITH_CANVAS' AND (p.required_role IS NULL OR p.required_role = ?) ORDER BY a.created_at DESC LIMIT 30`, [team]);
-      const [milestoneRows] = await db.query<RowDataPacket[]>(`SELECT m.id, m.updated_at, m.title, m.status, c.case_number, c.service_category FROM case_milestones m JOIN referral_cases c ON c.id = m.case_id WHERE m.assigned_team = ? AND m.status IN ('open', 'in_progress', 'blocked') ORDER BY m.updated_at ASC LIMIT 30`, [team]);
-      const [taskRows] = await db.query<RowDataPacket[]>(`SELECT t.id, t.updated_at, t.due_at, t.title, t.status, c.case_number FROM case_tasks t JOIN referral_cases c ON c.id = t.case_id WHERE t.assigned_team = ? AND t.status IN ('open', 'in_progress', 'blocked') AND c.status IN ('new', 'in_progress', 'pending') ORDER BY t.due_at IS NULL, t.due_at, t.updated_at ASC LIMIT 30`, [team]);
+      // Only cases inside the caller's own scope (caseload, team, or agency handoffs).
+      const scope = scopeFor(session, "case.view");
+      const [handoffRows] = await db.query<RowDataPacket[]>(`SELECT h.id, h.created_at, c.case_number, c.service_category, h.from_team FROM care_team_handoffs h JOIN referral_cases c ON c.id = h.case_id WHERE h.to_team = ? AND h.status = 'pending' AND c.status IN ('new', 'in_progress', 'pending') AND ${scope.sql} ORDER BY h.created_at ASC LIMIT 30`, [team, ...scope.params]);
+      const [documentRows] = await db.query<RowDataPacket[]>(`SELECT d.id, d.updated_at, d.title, c.case_number, c.service_category FROM care_coordination_documents d JOIN referral_cases c ON c.id = d.case_id WHERE d.status IN ('draft', 'ready') AND (d.required_role IS NULL OR d.required_role = ?) AND NOT EXISTS (SELECT 1 FROM care_document_signatures s WHERE s.document_id = d.id) AND c.status IN ('new', 'in_progress', 'pending') AND ${scope.sql} ORDER BY d.updated_at ASC LIMIT 30`, [team, ...scope.params]);
+      const [fileRows] = await db.query<RowDataPacket[]>(`SELECT f.id, f.uploaded_at, f.original_filename, c.case_number, c.service_category FROM case_document_files f JOIN referral_cases c ON c.id = f.case_id LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE f.status IN ('uploaded', 'review') AND (p.required_role IS NULL OR p.required_role = ?) AND c.status IN ('new', 'in_progress', 'pending') AND ${scope.sql} ORDER BY f.uploaded_at ASC LIMIT 30`, [team, ...scope.params]);
+      const [signatureRows] = await db.query<RowDataPacket[]>(`SELECT a.id, a.created_at, c.case_number, f.original_filename FROM case_document_audit_events a JOIN case_document_files f ON f.id = a.file_id JOIN referral_cases c ON c.id = a.case_id LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE a.action = 'PDF_SIGNED_WITH_CANVAS' AND (p.required_role IS NULL OR p.required_role = ?) AND ${scope.sql} ORDER BY a.created_at DESC LIMIT 30`, [team, ...scope.params]);
+      const [milestoneRows] = await db.query<RowDataPacket[]>(`SELECT m.id, m.updated_at, m.title, m.status, c.case_number, c.service_category FROM case_milestones m JOIN referral_cases c ON c.id = m.case_id WHERE m.assigned_team = ? AND m.status IN ('open', 'in_progress', 'blocked') AND ${scope.sql} ORDER BY m.updated_at ASC LIMIT 30`, [team, ...scope.params]);
+      const [taskRows] = await db.query<RowDataPacket[]>(`SELECT t.id, t.updated_at, t.due_at, t.title, t.status, c.case_number FROM case_tasks t JOIN referral_cases c ON c.id = t.case_id WHERE t.assigned_team = ? AND t.status IN ('open', 'in_progress', 'blocked') AND c.status IN ('new', 'in_progress', 'pending') AND ${scope.sql} ORDER BY t.due_at IS NULL, t.due_at, t.updated_at ASC LIMIT 30`, [team, ...scope.params]);
       careNotifications = [
         ...handoffRows.map((row) => ({ id: `care-handoff-${row.id}`, title: "Privacy-controlled warm handoff", message: `${row.case_number} · Review minimum-necessary information before accepting · from ${String(row.from_team).replaceAll("_", " ")}`, createdAt: Number(row.created_at) })),
         ...documentRows.map((row) => ({ id: `care-document-${row.id}`, title: "Unsigned care document", message: `${row.case_number} · ${row.title}`, createdAt: Number(row.updated_at) })),
@@ -1194,9 +1514,10 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       ];
     }
     let followUpNotifications: Array<{ id: string; title: string; message: string; createdAt: number }> = [];
-    if (canRecordAccessOutcome(session.user)) {
-      // Referrals that have gone quiet past their priority's follow-up window.
-      const [openRows] = await db.query<RowDataPacket[]>("SELECT id, case_number, service_category, priority, status, created_at, updated_at FROM referral_cases WHERE status IN ('new', 'in_progress', 'pending') AND access_outcome IS NULL ORDER BY updated_at ASC LIMIT 200");
+    if (canRecordAccessOutcome(session.user) && session.mfaVerified && can(session.staff?.role, "outcome.record")) {
+      // Referrals in the caller's scope that have gone quiet past their priority's follow-up window.
+      const followScope = scopeFor(session, "outcome.record");
+      const [openRows] = await db.query<RowDataPacket[]>(`SELECT c.id, c.case_number, c.service_category, c.priority, c.status, c.created_at, c.updated_at FROM referral_cases c WHERE c.status IN ('new', 'in_progress', 'pending') AND c.access_outcome IS NULL AND ${followScope.sql} ORDER BY c.updated_at ASC LIMIT 200`, followScope.params);
       const checkedAt = now();
       followUpNotifications = openRows
         .map((row) => ({ row, state: referralFollowUpState({ status: String(row.status), priority: String(row.priority), createdAt: Number(row.created_at), updatedAt: Number(row.updated_at) }, checkedAt) }))
@@ -1205,7 +1526,12 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
         .map(({ row, state }) => ({ id: `follow-up-${row.id}-${state.idleDays}`, title: "Referral needs follow-up", message: `${row.case_number} · ${row.service_category} · no update in ${state.idleDays} day${state.idleDays === 1 ? "" : "s"} · record whether the person was connected`, createdAt: Number(row.updated_at) }));
     }
     let researchNotifications: Array<{ id: string; title: string; message: string; createdAt: number }> = [];
-    if (session.user.role === "researcher" || session.user.role === "admin") {
+    let staffNotices: Array<{ id: string; title: string; message: string; createdAt: number }> = [];
+    if (session.staff && session.mfaVerified) {
+      const [noticeRows] = await db.query<RowDataPacket[]>("SELECT id, kind, message, created_at FROM staff_notifications WHERE user_id = ? AND read_at IS NULL ORDER BY created_at DESC LIMIT 30", [session.user.id]);
+      staffNotices = noticeRows.map((row) => ({ id: `staff-notice-${row.id}`, title: row.kind === "break_glass" ? "Break-glass access opened" : "Staff notice", message: String(row.message), createdAt: Number(row.created_at) }));
+    }
+    if (session.mfaVerified && (can(session.staff?.role, "research.study"))) {
       const membershipClause = session.user.role === "admin" ? "" : "JOIN study_memberships sm ON sm.study_id = p.study_id AND sm.user_id = ? AND sm.is_active = TRUE";
       const membershipParams = session.user.role === "admin" ? [] : [session.user.id];
       const [retentionRows] = await db.query<RowDataPacket[]>(`SELECT p.id, p.pseudonym, p.retention_until FROM research_participant_controls p ${membershipClause} WHERE p.enrollment_status = 'enrolled' AND p.retention_until IS NOT NULL AND p.retention_until <= ? ORDER BY p.retention_until ASC LIMIT 30`, [...membershipParams, now() + 30 * 24 * 60 * 60 * 1000]);
@@ -1217,7 +1543,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
         ...safetyRows.map((row) => ({ id: `research-phq9-safety-${row.id}`, title: "PHQ-9 safety item needs review", message: `${row.pseudonym} · complete the safety-item review workflow before using the record`, createdAt: Number(row.created_at) })),
       ];
     }
-    res.json({ notifications: [...notices, ...careNotifications, ...followUpNotifications, ...researchNotifications, ...rows.map((row) => ({ id: row.id, title: eventLabels[row.event_type] || "Referral update", message: `${row.service_category} · ${row.case_number}`, createdAt: Number(row.created_at) }))] });
+    res.json({ notifications: [...notices, ...staffNotices, ...careNotifications, ...followUpNotifications, ...researchNotifications, ...rows.map((row) => ({ id: row.id, title: eventLabels[row.event_type] || "Referral update", message: `${row.service_category} · ${row.case_number}`, createdAt: Number(row.created_at) }))] });
   });
 
   app.get("/api/emergency-resources", (_req, res) => {
@@ -1249,6 +1575,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (body.caseId && !session) return res.status(401).json({ error: "Sign in is required to attach feedback to a referral." });
     const caseId = body.caseId || null;
     if (caseId && session && session.user.role !== "client" && !canAccessIdentifiedData(session.user)) return res.status(403).json({ error: RESEARCHER_FORBIDDEN_MESSAGE });
+    if (caseId && session && session.user.role !== "client" && (!session.mfaVerified || !(await findScopedCase(session, caseId, "case.update")))) return res.status(404).json({ error: "Referral not found." });
     if (caseId && session?.user.role === "client") {
       const [caseRows] = await db.query<RowDataPacket[]>("SELECT id FROM referral_cases WHERE id = ? AND client_id = ? LIMIT 1", [caseId, session.user.id]);
       if (!caseRows[0]) return res.status(404).json({ error: "Referral not found." });
@@ -1305,8 +1632,11 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireIdentifiedStaff(req, res);
     if (!session) return;
     const status = String(req.query.status || "");
-    const clauses = ["1 = 1"];
-    const params: unknown[] = [];
+    // Own caseload for workers, the agency's team for supervisors, own-agency handoffs for
+    // partner intake, and only break-glass cases for org admins.
+    const scope = scopeFor(session, "case.view");
+    const clauses = [scope.sql];
+    const params: unknown[] = [...scope.params];
     if (CASE_STATUSES.includes(status as CaseStatus)) {
       clauses.push("c.status = ?");
       params.push(status);
@@ -1325,26 +1655,86 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.patch("/api/staff/cases/:caseId", async (req, res) => {
     const session = await requireIdentifiedStaff(req, res);
     if (!session) return;
-    const { status, priority, resolutionNotes } = req.body as { status?: CaseStatus; priority?: CasePriority; resolutionNotes?: string };
+    const { status, priority, resolutionNotes, assignedTo } = req.body as { status?: CaseStatus; priority?: CasePriority; resolutionNotes?: string; assignedTo?: string | null };
+    const editsCase = status !== undefined || priority !== undefined || resolutionNotes !== undefined;
+    if (editsCase && !can(session.staff?.role, "case.update")) return res.status(403).json({ error: "Your role does not include this action.", code: "capability_required" });
+    if (assignedTo !== undefined && !can(session.staff?.role, "caseload.manage")) return res.status(403).json({ error: "Only supervisors and org admins can reassign cases.", code: "capability_required" });
+    // Reassignment by an org admin needs no identified access; anything else needs the case in scope.
+    let caseRow: RowDataPacket | null;
+    if (editsCase) caseRow = await findScopedCase(session, req.params.caseId, "case.update");
+    else if (capabilityScope(session.staff?.role, "caseload.manage") === "team") caseRow = (await db.query<RowDataPacket[]>("SELECT id, agency_id, assigned_to FROM referral_cases WHERE id = ? AND agency_id = ? LIMIT 1", [req.params.caseId, session.staff?.agencyId]))[0][0] || null;
+    else caseRow = (await db.query<RowDataPacket[]>("SELECT id, agency_id, assigned_to FROM referral_cases WHERE id = ? LIMIT 1", [req.params.caseId]))[0][0] || null;
+    if (!caseRow) return res.status(404).json({ error: "Case not found." });
+    if (editsCase && assignedTo !== undefined && capabilityScope(session.staff?.role, "caseload.manage") === "team" && caseRow.agency_id !== session.staff?.agencyId) return res.status(404).json({ error: "Case not found." });
     const updates: string[] = ["updated_at = ?"];
     const params: Array<string | number | null> = [now()];
     if (status && !isCaseStatus(status)) return res.status(400).json({ error: "Use a valid case status." });
     if (priority && !isCasePriority(priority)) return res.status(400).json({ error: "Use a valid case priority." });
+    if (assignedTo !== undefined && assignedTo !== null) {
+      const [assignees] = await db.query<RowDataPacket[]>("SELECT role FROM staff_memberships WHERE user_id = ? AND agency_id = ? AND is_active = TRUE LIMIT 1", [assignedTo, caseRow.agency_id || DEFAULT_AGENCY_ID]);
+      if (!assignees[0] || !CASELOAD_ROLES.includes(assignees[0].role as StaffRole)) return res.status(400).json({ error: "Assign the case to an active caseworker in the case's agency." });
+    }
     if (status) { updates.push("status = ?"); params.push(status); }
     if (priority) { updates.push("priority = ?"); params.push(priority); }
     if (typeof resolutionNotes === "string") { updates.push("resolution_notes = ?"); params.push(resolutionNotes); }
+    if (assignedTo !== undefined) { updates.push("assigned_to = ?"); params.push(assignedTo); }
     if (status === "completed" || status === "denied" || status === "closed") { updates.push("closed_at = ?"); params.push(now()); }
     params.push(req.params.caseId);
     await db.execute(`UPDATE referral_cases SET ${updates.join(", ")} WHERE id = ?`, params);
-    await db.execute(
-      "INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [randomUUID(), req.params.caseId, session.user.id, "CASE_STATUS_UPDATED", JSON.stringify({ status, priority }), resolutionNotes || "Case updated by staff.", now()]
-    );
+    if (assignedTo !== undefined) {
+      await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), req.params.caseId, session.user.id, "CASE_REASSIGNED", JSON.stringify({ assignedTo, previousAssignee: caseRow.assigned_to || null }), "Case reassigned.", now()]);
+      await recordAdminAudit(session.user.id, "CASE_REASSIGNED", "case", req.params.caseId, { assignedTo, previousAssignee: caseRow.assigned_to || null, actorRole: session.staff?.role });
+    }
+    if (editsCase) {
+      await db.execute(
+        "INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [randomUUID(), req.params.caseId, session.user.id, "CASE_STATUS_UPDATED", JSON.stringify({ status, priority }), resolutionNotes || "Case updated by staff.", now()]
+      );
+    }
     if (status) {
       const terminal = status === "completed" || status === "denied" || status === "closed";
       await syncCaseMilestone({ caseId: req.params.caseId, actorUserId: session.user.id, actorRole: session.user.role, milestoneType: terminal ? "outcome" : "intake", assignedTeam: "intake_specialist", title: terminal ? `Referral ${status}` : `Referral ${status.replaceAll("_", " ")}`, summary: resolutionNotes || "Progress synchronized from the referral status.", status: status === "completed" ? "completed" : terminal ? "cancelled" : status === "pending" ? "blocked" : status === "in_progress" ? "in_progress" : "open", source: { source: "referral_case", caseStatus: status } });
     }
     res.json({ success: true });
+  });
+
+  // Break-glass: an org admin opens one case for 1 hour with a typed reason. Audited, and every
+  // supervisor in the case's agency is notified. The reason may not contain client identifiers.
+  app.post("/api/staff/break-glass", async (req, res) => {
+    const session = await requireSession(req, res);
+    if (!session) return;
+    if (capabilityScope(session.staff?.role, "case.view") !== "break_glass") return res.status(403).json({ error: "Break-glass access is for org admins.", code: "break_glass_only" });
+    const body = req.body as { caseId?: unknown; reason?: unknown };
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    if (typeof body.caseId !== "string" || reason.length < 10 || reason.length > 500) return res.status(400).json({ error: "Give the case and a reason of at least 10 characters." });
+    if (containsLikelyIdentifier(reason)) return res.status(400).json({ error: "Take phone numbers, emails, birth dates, or ID numbers out of the reason.", code: "identifier_in_note" });
+    const [caseRows] = await db.query<RowDataPacket[]>("SELECT id, agency_id FROM referral_cases WHERE id = ? LIMIT 1", [body.caseId]);
+    if (!caseRows[0]) return res.status(404).json({ error: "Case not found." });
+    const timestamp = now();
+    const grantId = randomUUID();
+    const expiresAt = timestamp + BREAK_GLASS_TTL_MS;
+    await db.execute("INSERT INTO break_glass_grants (id, user_id, case_id, reason, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, NULL)", [grantId, session.user.id, body.caseId, reason, timestamp, expiresAt]);
+    await recordAdminAudit(session.user.id, "BREAK_GLASS_OPENED", "case", body.caseId, { grantId, reason, expiresAt, agencyId: caseRows[0].agency_id || DEFAULT_AGENCY_ID });
+    const [supervisors] = await db.query<RowDataPacket[]>("SELECT user_id FROM staff_memberships WHERE agency_id = ? AND role = 'supervisor' AND is_active = TRUE", [caseRows[0].agency_id || DEFAULT_AGENCY_ID]);
+    for (const supervisor of supervisors) {
+      await db.execute("INSERT INTO staff_notifications (id, user_id, kind, case_id, message, created_at, read_at) VALUES (?, ?, 'break_glass', ?, ?, ?, NULL)", [randomUUID(), supervisor.user_id, body.caseId, `An org admin opened break-glass access to a case in your agency for 1 hour (${session.user.displayName}).`, timestamp]);
+    }
+    res.status(201).json({ grantId, expiresAt, notifiedSupervisors: supervisors.length });
+  });
+
+  // Partner intake (and other responders): handoffs addressed to the caller's own agency only.
+  app.get("/api/staff/handoffs/incoming", async (req, res) => {
+    const session = await requireSession(req, res);
+    if (!session?.staff) return;
+    const teamOnly = capabilityScope(session.staff.role, "handoff.respond") === "own_team";
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT h.id, h.case_id, h.from_team, h.to_team, h.status, h.created_at, h.from_agency_id, h.to_agency_id, c.case_number, c.service_category, c.priority, fa.name AS from_agency_name
+       FROM care_team_handoffs h JOIN referral_cases c ON c.id = h.case_id LEFT JOIN agencies fa ON fa.id = h.from_agency_id
+       WHERE h.to_agency_id = ? AND h.status = 'pending'${teamOnly ? " AND h.to_team = ?" : ""}
+       ORDER BY FIELD(c.priority, 'urgent', 'high', 'standard', 'low'), h.created_at ASC LIMIT 100`,
+      teamOnly ? [session.staff.agencyId, session.staff.team || ""] : [session.staff.agencyId]
+    );
+    res.json({ agencyId: session.staff.agencyId, handoffs: rows.map((row) => ({ id: row.id, caseId: row.case_id, caseNumber: row.case_number, serviceCategory: row.service_category, priority: row.priority, fromTeam: row.from_team, toTeam: row.to_team, fromAgencyName: row.from_agency_name || null, status: row.status, createdAt: Number(row.created_at) })) });
   });
 
   app.post("/api/staff/navigator-events", async (req, res) => {
@@ -1353,8 +1743,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const body = req.body as { caseId?: unknown; eventType?: unknown; details?: unknown; note?: unknown };
     const allowed = ["NAVIGATOR_MESSAGE_SENT", "NAVIGATOR_QUIET_HOURS_UPDATED", "NAVIGATOR_FHIR_PREVIEWED"];
     if (typeof body.caseId !== "string" || !allowed.includes(String(body.eventType))) return res.status(400).json({ error: "Provide a case and supported Navigator event." });
-    const [caseRows] = await db.query<RowDataPacket[]>("SELECT id FROM referral_cases WHERE id = ? LIMIT 1", [body.caseId]);
-    if (!caseRows[0]) return res.status(404).json({ error: "Case not found." });
+    if (!(await requireScopedCase(session, res, body.caseId, "contact.quick_log"))) return;
     const details = body.details && typeof body.details === "object" && !Array.isArray(body.details) ? body.details : {};
     await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), body.caseId, session.user.id, String(body.eventType), JSON.stringify(details), typeof body.note === "string" ? body.note.trim().slice(0, 500) || null : null, now()]);
     res.status(201).json({ success: true });
@@ -1365,8 +1754,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!session) return;
     if (!canRecordAccessOutcome(session.user)) return res.status(403).json({ error: "Only administrators and care-team staff can edit housing status." });
     const body = req.body as { housingStatus?: unknown; sdohConsent?: unknown };
-    const [rows] = await db.query<RowDataPacket[]>("SELECT id FROM referral_cases WHERE id = ? LIMIT 1", [req.params.caseId]);
-    if (!rows[0]) return res.status(404).json({ error: "Case not found." });
+    if (!(await requireScopedCase(session, res, req.params.caseId, "case.update"))) return;
     const consent = body.sdohConsent === true;
     const housingStatus = normalizeHousingStatus(body.housingStatus, consent);
     if (consent && body.housingStatus !== null && body.housingStatus !== undefined && body.housingStatus !== "" && !housingStatus) return res.status(400).json({ error: "Choose a supported housing status or prefer not to say." });
@@ -1381,6 +1769,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireIdentifiedStaff(req, res);
     if (!session) return;
     if (!canRecordAccessOutcome(session.user)) return res.status(403).json({ error: "Only administrators and care-team staff can view individual referral outcomes." });
+    if (!(await requireScopedCase(session, res, req.params.caseId, "case.view"))) return;
     const [rows] = await db.query<RowDataPacket[]>("SELECT id, outcome, barriers_json, connected_at, source, recorded_by_role, created_at FROM referral_access_outcomes WHERE case_id = ? ORDER BY created_at DESC, id DESC LIMIT 50", [req.params.caseId]);
     res.json({ outcomes: rows.map((row) => ({ id: row.id, outcome: row.outcome, barriers: parseJson<string[]>(row.barriers_json, []), connectedAt: row.connected_at ? Number(row.connected_at) : null, source: row.source, recordedByRole: row.recorded_by_role || null, createdAt: Number(row.created_at) })) });
   });
@@ -1389,11 +1778,12 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireIdentifiedStaff(req, res);
     if (!session) return;
     if (!canRecordAccessOutcome(session.user)) return res.status(403).json({ error: "Only administrators and care-team staff can record referral outcomes." });
-    const [rows] = await db.query<RowDataPacket[]>("SELECT id, created_at, housing_status, sdoh_consent FROM referral_cases WHERE id = ? LIMIT 1", [req.params.caseId]);
-    if (!rows[0]) return res.status(404).json({ error: "Case not found." });
+    const scopedCase = await requireScopedCase(session, res, req.params.caseId, "outcome.record");
+    if (!scopedCase) return;
+    const rows = [scopedCase];
     const validation = validateAccessOutcome(req.body, { caseCreatedAt: Number(rows[0].created_at), now: now() });
     if (!validation.ok) return res.status(400).json({ error: validation.error });
-    const recorded = await recordAccessOutcome({ caseId: req.params.caseId, value: validation.value, source: "staff", actorUserId: session.user.id, actorRole: session.user.specialistRole || session.user.role, housingStatus: rows[0].sdoh_consent ? rows[0].housing_status || null : null });
+    const recorded = await recordAccessOutcome({ caseId: req.params.caseId, value: validation.value, source: "staff", actorUserId: session.user.id, actorRole: session.staff?.role || session.user.specialistRole || session.user.role, housingStatus: rows[0].sdoh_consent ? rows[0].housing_status || null : null });
     res.status(201).json({ success: true, ...recorded, ...validation.value });
   });
 
@@ -1440,6 +1830,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.get("/api/staff/yellowbook/cases/:caseId", async (req, res) => {
     const session = await requireIdentifiedStaff(req, res);
     if (!session) return;
+    if (!(await requireScopedCase(session, res, req.params.caseId, "case.view"))) return;
     const [rows] = await db.query<RowDataPacket[]>(
       `SELECT y.*, c.case_number
        FROM yellowbook_encounters y
@@ -1455,8 +1846,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!session) return;
     const body = req.body as Record<string, any>;
     if (!body.caseId || !body.patientName) return res.status(400).json({ error: "A case and patient name are required." });
-    const [caseRows] = await db.query<RowDataPacket[]>("SELECT id, case_number FROM referral_cases WHERE id = ? LIMIT 1", [body.caseId]);
-    if (!caseRows[0]) return res.status(404).json({ error: "The linked case could not be found." });
+    if (!(await requireScopedCase(session, res, String(body.caseId), "case.update", "The linked case could not be found."))) return;
     const id = randomUUID();
     const timestamp = now();
     await db.execute(
@@ -1475,6 +1865,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!session) return;
     const [encounterRows] = await db.query<RowDataPacket[]>("SELECT case_id, privacy_mode FROM yellowbook_encounters WHERE id = ? LIMIT 1", [req.params.encounterId]);
     if (!encounterRows[0]) return res.status(404).json({ error: "The YellowBook encounter could not be found." });
+    if (!(await requireScopedCase(session, res, String(encounterRows[0].case_id), "case.view", "The YellowBook encounter could not be found."))) return;
     const [rows] = await db.query<RowDataPacket[]>(
       `SELECT e.event_type, e.note, e.created_at, actor.role AS actor_role
        FROM case_events e
@@ -1489,6 +1880,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.get("/api/staff/yellowbook/:encounterId/export.pdf", async (req, res) => {
     const session = await requireIdentifiedStaff(req, res);
     if (!session) return;
+    if (!(await requireScopedChild(session, res, "yellowbook_encounters", req.params.encounterId, "case.view", "The YellowBook encounter could not be found."))) return;
     const [rows] = await db.query<RowDataPacket[]>("SELECT y.*, c.case_number FROM yellowbook_encounters y LEFT JOIN referral_cases c ON c.id = y.case_id WHERE y.id = ? LIMIT 1", [req.params.encounterId]);
     if (!rows[0]) return res.status(404).json({ error: "The YellowBook encounter could not be found." });
     const encounter = normalizeYellowBook(rows[0]);
@@ -1514,6 +1906,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireIdentifiedStaff(req, res);
     if (!session) return;
     const body = req.body as Record<string, any>;
+    if (!(await requireScopedChild(session, res, "yellowbook_encounters", req.params.encounterId, "case.update", "The YellowBook encounter could not be found."))) return;
     const statuses = ["active", "paused", "discontinued", "completed"];
     if (body.encounterStatus && !statuses.includes(body.encounterStatus)) return res.status(400).json({ error: "Use a valid encounter status." });
     const timestamp = now();
@@ -1554,13 +1947,17 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.get("/api/staff/reports/export", async (req, res) => {
     const session = await requireIdentifiedStaff(req, res);
     if (!session) return;
+    // Identified CSV: only the cases the caller may reach (supervisor: own agency; org admin: break-glass).
+    const exportScope = scopeFor(session, "case.export");
     const [rows] = await db.query<RowDataPacket[]>(
       `SELECT c.case_number, c.service_category, c.status, c.priority, c.created_at, c.updated_at,
               client.display_name AS client_name, assignee.display_name AS assigned_name
        FROM referral_cases c
        LEFT JOIN app_users client ON client.id = c.client_id
        LEFT JOIN app_users assignee ON assignee.id = c.assigned_to
-       ORDER BY c.created_at DESC`
+       WHERE ${exportScope.sql}
+       ORDER BY c.created_at DESC`,
+      exportScope.params
     );
     const csv = createCaseCsv(rows.map((row) => ({ caseNumber: row.case_number, clientName: row.client_name, serviceCategory: row.service_category, status: row.status, priority: row.priority, assignedName: row.assigned_name, createdAt: new Date(Number(row.created_at)).toISOString(), updatedAt: new Date(Number(row.updated_at)).toISOString() })));
     await db.execute("INSERT INTO generated_reports (id, requested_by, report_type, filters_json, created_at) VALUES (?, ?, ?, ?, ?)", [randomUUID(), session.user.id, "case-export", JSON.stringify({}), now()]);
@@ -1572,22 +1969,25 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.get("/api/intake-library", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const [rows] = await db.query<RowDataPacket[]>("SELECT * FROM intake_packet_forms WHERE active = TRUE ORDER BY category, title");
-    res.json({ forms: rows.map((row) => ({ id: row.id, slug: row.slug, title: row.title, category: row.category, description: row.description, requiredRole: row.required_role, sourceFileName: row.source_file_name, storageUrl: row.storage_url, pageCount: Number(row.page_count), officialNotice: row.official_notice })) });
+    res.json({ forms: rows.map((row) => ({ id: row.id, slug: row.slug, title: row.title, category: row.category, description: row.description, requiredRole: row.required_role, clinical: isClinicalTeam(row.required_role), allowed: teamFormAllowed(session, row.required_role), sourceFileName: row.source_file_name, storageUrl: row.storage_url, pageCount: Number(row.page_count), officialNotice: row.official_notice })) });
   });
   app.post("/api/intake-library/assemble", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const body = req.body as { caseId?: unknown; title?: unknown; formIds?: unknown };
     if (typeof body.caseId !== "string" || typeof body.title !== "string" || body.title.trim().length < 3 || !Array.isArray(body.formIds) || body.formIds.length < 1 || body.formIds.length > 20 || body.formIds.some((id) => typeof id !== "string")) return res.status(400).json({ error: "Choose a case, packet title, and one to twenty intake forms." });
-    const [cases] = await db.query<RowDataPacket[]>("SELECT id FROM referral_cases WHERE id = ? AND status IN ('new', 'in_progress', 'pending') LIMIT 1", [body.caseId]);
-    if (!cases[0]) return res.status(404).json({ error: "Active client case not found." });
-    const formIds = body.formIds as string[]; const [forms] = await db.query<RowDataPacket[]>(`SELECT id FROM intake_packet_forms WHERE active = TRUE AND id IN (${formIds.map(() => "?").join(",")})`, formIds);
+    const scopedCase = await requireScopedCase(session, res, body.caseId, "case.update", "Active client case not found.");
+    if (!scopedCase) return;
+    if (!["new", "in_progress", "pending"].includes(String(scopedCase.status))) return res.status(404).json({ error: "Active client case not found." });
+    const formIds = body.formIds as string[]; const [forms] = await db.query<RowDataPacket[]>(`SELECT id, required_role FROM intake_packet_forms WHERE active = TRUE AND id IN (${formIds.map(() => "?").join(",")})`, formIds);
     if (forms.length !== formIds.length) return res.status(400).json({ error: "One or more selected forms are unavailable." });
+    if (forms.some((form) => !clinicalFormAllowed(session, form.required_role))) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" });
     const packetId = randomUUID(); const timestamp = now(); await db.execute("INSERT INTO intake_packets (id, case_id, title, status, created_by, created_at, updated_at) VALUES (?, ?, ?, 'assembled', ?, ?, ?)", [packetId, body.caseId, body.title.trim(), session.user.id, timestamp, timestamp]);
     for (let index = 0; index < formIds.length; index += 1) await db.execute("INSERT INTO intake_packet_items (id, packet_id, packet_form_id, sort_order) VALUES (?, ?, ?, ?)", [randomUUID(), packetId, formIds[index], index]);
     await db.execute("INSERT INTO case_document_audit_events (id, case_id, packet_id, actor_user_id, action, details_json, created_at) VALUES (?, ?, ?, ?, 'PACKET_ASSEMBLED', ?, ?)", [randomUUID(), body.caseId, packetId, session.user.id, JSON.stringify({ title: body.title.trim(), formIds }), timestamp]); res.status(201).json({ packetId });
   });
   app.get("/api/care-portal/cases/:caseId/documents", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
+    if (!(await requireScopedCase(session, res, req.params.caseId, "case.view"))) return;
     const [files] = await db.query<RowDataPacket[]>(`SELECT f.*, p.title AS packet_form_title, (SELECT s.signed_at FROM case_document_file_signatures s WHERE s.file_id = f.id ORDER BY s.signed_at DESC LIMIT 1) AS signed_at FROM case_document_files f LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE f.case_id = ? ORDER BY f.uploaded_at DESC`, [req.params.caseId]);
     const [audit] = await db.query<RowDataPacket[]>(`SELECT a.*, u.display_name AS actor_name FROM case_document_audit_events a JOIN app_users u ON u.id = a.actor_user_id WHERE a.case_id = ? ORDER BY a.created_at DESC LIMIT 100`, [req.params.caseId]);
     res.json({ files: files.map((row) => ({ id: row.id, originalFilename: row.original_filename, packetFormTitle: row.packet_form_title || null, mimeType: row.mime_type, byteSize: Number(row.byte_size), sha256: row.sha256, status: row.status, signedAt: row.signed_at ? Number(row.signed_at) : null, uploadedAt: Number(row.uploaded_at) })), audit: audit.map((row) => ({ id: row.id, fileId: row.file_id || null, packetId: row.packet_id || null, action: row.action, details: parseJson(row.details_json, {}), actorName: row.actor_name, createdAt: Number(row.created_at) })) });
@@ -1596,19 +1996,22 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireCareTeam(req, res); if (!session) return;
     const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0); const name = typeof req.headers["x-file-name"] === "string" ? req.headers["x-file-name"].slice(0, 255) : "uploaded-intake.pdf"; const packetFormId = typeof req.headers["x-packet-form-id"] === "string" ? req.headers["x-packet-form-id"] : null;
     if (buffer.length < 5 || buffer.subarray(0, 4).toString() !== "%PDF") return res.status(400).json({ error: "Only valid PDF files can be uploaded." });
-    const [cases] = await db.query<RowDataPacket[]>("SELECT id FROM referral_cases WHERE id = ? AND status IN ('new', 'in_progress', 'pending') LIMIT 1", [req.params.caseId]); if (!cases[0]) return res.status(404).json({ error: "Active client case not found." });
-    if (packetFormId) { const [forms] = await db.query<RowDataPacket[]>("SELECT id FROM intake_packet_forms WHERE id = ? AND active = TRUE LIMIT 1", [packetFormId]); if (!forms[0]) return res.status(400).json({ error: "Selected packet form is unavailable." }); }
+    const scopedCase = await requireScopedCase(session, res, req.params.caseId, "case.update", "Active client case not found."); if (!scopedCase) return;
+    if (!["new", "in_progress", "pending"].includes(String(scopedCase.status))) return res.status(404).json({ error: "Active client case not found." });
+    if (packetFormId) { const [forms] = await db.query<RowDataPacket[]>("SELECT id, required_role FROM intake_packet_forms WHERE id = ? AND active = TRUE LIMIT 1", [packetFormId]); if (!forms[0]) return res.status(400).json({ error: "Selected packet form is unavailable." }); if (!clinicalFormAllowed(session, forms[0].required_role)) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" }); }
     const sha256 = createHash("sha256").update(buffer).digest("hex"); const stored = await storagePut(`case-documents/${req.params.caseId}/${name.replace(/[^a-zA-Z0-9._-]/g, "_")}`, buffer, "application/pdf"); const fileId = randomUUID(); const timestamp = now();
     await db.execute("INSERT INTO case_document_files (id, case_id, packet_form_id, original_filename, storage_key, storage_url, mime_type, byte_size, sha256, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, 'application/pdf', ?, ?, ?, ?)", [fileId, req.params.caseId, packetFormId, name, stored.key, stored.url, buffer.length, sha256, session.user.id, timestamp]); await db.execute("INSERT INTO case_document_audit_events (id, case_id, file_id, actor_user_id, action, details_json, created_at) VALUES (?, ?, ?, ?, 'PDF_UPLOADED', ?, ?)", [randomUUID(), req.params.caseId, fileId, session.user.id, JSON.stringify({ originalFilename: name, byteSize: buffer.length, sha256, packetFormId }), timestamp]); res.status(201).json({ id: fileId, sha256 });
   });
-  app.get("/api/care-portal/files/:fileId/download", async (req, res) => { const session = await requireCareTeam(req, res); if (!session) return; const [rows] = await db.query<RowDataPacket[]>("SELECT storage_key FROM case_document_files WHERE id = ? LIMIT 1", [req.params.fileId]); if (!rows[0]) return res.status(404).json({ error: "Document not found." }); await recordExportAudit(session, "case-document-pdf-download", { identified: true, rowCount: 1, targetId: req.params.fileId }); res.redirect(await storageGetSignedUrl(rows[0].storage_key)); });
+  app.get("/api/care-portal/files/:fileId/download", async (req, res) => { const session = await requireCareTeam(req, res); if (!session) return; const [rows] = await db.query<RowDataPacket[]>("SELECT f.storage_key, f.case_id, p.required_role FROM case_document_files f LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE f.id = ? LIMIT 1", [req.params.fileId]); if (!rows[0]) return res.status(404).json({ error: "Document not found." }); if (!(await requireScopedCase(session, res, String(rows[0].case_id), "case.view", "Document not found."))) return; if (!clinicalFormAllowed(session, rows[0].required_role)) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" }); await recordExportAudit(session, "case-document-pdf-download", { identified: true, rowCount: 1, targetId: req.params.fileId }); res.redirect(await storageGetSignedUrl(rows[0].storage_key)); });
   app.patch("/api/care-portal/files/:fileId/status", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const nextStatus = req.body?.status;
     if (!['review', 'void'].includes(nextStatus)) return res.status(400).json({ error: "Choose review or void." });
     const [rows] = await db.query<RowDataPacket[]>("SELECT f.case_id, f.status, p.required_role FROM case_document_files f LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE f.id = ? LIMIT 1", [req.params.fileId]);
     if (!rows[0]) return res.status(404).json({ error: "Document not found." });
-    if (rows[0].required_role && session?.user.role !== 'admin' && session?.user.specialistRole !== rows[0].required_role) return res.status(403).json({ error: "This document is restricted to its assigned specialist role." });
+    if (!(await requireScopedCase(session, res, String(rows[0].case_id), "case.update", "Document not found."))) return;
+    if (!clinicalFormAllowed(session, rows[0].required_role)) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" });
+    if (!teamFormAllowed(session, rows[0].required_role)) return res.status(403).json({ error: "This document is restricted to its assigned specialist role." });
     if (rows[0].status === 'signed' || rows[0].status === 'void') return res.status(409).json({ error: "Signed or void documents cannot change status." });
     if (nextStatus === 'review' && rows[0].status !== 'uploaded') return res.status(409).json({ error: "Only uploaded documents can enter privacy review." });
     const timestamp = now(); await db.execute("UPDATE case_document_files SET status = ? WHERE id = ?", [nextStatus, req.params.fileId]); await db.execute("INSERT INTO case_document_audit_events (id, case_id, file_id, actor_user_id, action, details_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), rows[0].case_id, req.params.fileId, session.user.id, nextStatus === 'review' ? 'PDF_PRIVACY_REVIEW_STARTED' : 'PDF_VOIDED', JSON.stringify({ previousStatus: rows[0].status, nextStatus }), timestamp]); res.json({ success: true, status: nextStatus });
@@ -1624,7 +2027,9 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (signatureBuffer.length < 100 || signatureBuffer.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") return res.status(400).json({ error: "The signature drawing is invalid." });
     const [files] = await db.query<RowDataPacket[]>("SELECT f.case_id, f.status, p.required_role FROM case_document_files f LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE f.id = ? LIMIT 1", [req.params.fileId]);
     if (!files[0]) return res.status(404).json({ error: "Document not found." });
-    if (files[0].required_role && session.user.role !== 'admin' && session.user.specialistRole !== files[0].required_role) return res.status(403).json({ error: "This document is restricted to its assigned specialist role." });
+    if (!(await requireScopedCase(session, res, String(files[0].case_id), "case.update", "Document not found."))) return;
+    if (!clinicalFormAllowed(session, files[0].required_role)) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" });
+    if (!teamFormAllowed(session, files[0].required_role)) return res.status(403).json({ error: "This document is restricted to its assigned specialist role." });
     if (files[0].status === "signed") return res.status(409).json({ error: "This PDF already has a signature record." });
     if (files[0].status !== "review") return res.status(409).json({ error: "Complete privacy review before signing this PDF." });
     const signatureSha256 = createHash("sha256").update(signatureBuffer).digest("hex");
@@ -1639,9 +2044,10 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireCareTeam(req, res); if (!session) return;
     const team = resolveCareTeam(session, req.query.team);
     const caseId = typeof req.query.caseId === "string" ? req.query.caseId : null;
+    const scope = scopeFor(session, "case.view");
     const [rows] = await db.query<RowDataPacket[]>(`SELECT m.*, c.case_number, c.service_category, creator.display_name AS created_by_name, updater.display_name AS updated_by_name
       FROM case_milestones m JOIN referral_cases c ON c.id = m.case_id LEFT JOIN app_users creator ON creator.id = m.created_by LEFT JOIN app_users updater ON updater.id = m.updated_by
-      WHERE (? = 'care_coordinator' OR m.assigned_team = ?) AND (? IS NULL OR m.case_id = ?) ORDER BY m.updated_at DESC LIMIT 300`, [team, team, caseId, caseId]);
+      WHERE (? = 'care_coordinator' OR m.assigned_team = ?) AND (? IS NULL OR m.case_id = ?) AND ${scope.sql} ORDER BY m.updated_at DESC LIMIT 300`, [team, team, caseId, caseId, ...scope.params]);
     res.json({ team, milestones: rows.map((row) => ({ id: row.id, caseId: row.case_id, caseNumber: row.case_number, serviceCategory: row.service_category, milestoneType: row.milestone_type, status: row.status, assignedTeam: row.assigned_team, title: row.title, summary: row.summary || "", metadata: parseJson<Record<string, unknown>>(row.metadata_json, {}), createdBy: row.created_by, createdByName: row.created_by_name || null, updatedBy: row.updated_by, updatedByName: row.updated_by_name || null, createdAt: Number(row.created_at), updatedAt: Number(row.updated_at), completedBy: row.completed_by || null, completedAt: row.completed_at ? Number(row.completed_at) : null })) });
   });
   app.post("/api/care-portal/cases/:caseId/milestones", async (req, res) => {
@@ -1650,7 +2056,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!isSpecialistRole(body.assignedTeam) || !LONGITUDINAL_MILESTONE_TYPES.includes(body.milestoneType as LongitudinalMilestoneType) || typeof body.title !== "string" || body.title.trim().length < 3 || body.title.trim().length > 180 || (body.summary !== undefined && typeof body.summary !== "string") || (body.metadata !== undefined && (typeof body.metadata !== "object" || body.metadata === null || Array.isArray(body.metadata)))) return res.status(400).json({ error: "Provide a valid milestone type, assigned team, title, summary, and metadata." });
     const assignedTeam = body.assignedTeam as SpecialistRole;
     if (!hasMilestonePermission(session, assignedTeam, "write")) return res.status(403).json({ error: "You may only create milestones for your assigned care team." });
-    const [cases] = await db.query<RowDataPacket[]>("SELECT id FROM referral_cases WHERE id = ? LIMIT 1", [req.params.caseId]); if (!cases[0]) return res.status(404).json({ error: "Care coordination case not found." });
+    if (!(await requireScopedCase(session, res, req.params.caseId, "case.update", "Care coordination case not found."))) return;
     const id = randomUUID(); const timestamp = now(); const milestoneType = body.milestoneType as LongitudinalMilestoneType; const summary = typeof body.summary === "string" ? body.summary.trim().slice(0, 4000) : null; const metadata = JSON.stringify(body.metadata || {});
     await db.execute("INSERT INTO case_milestones (id, case_id, milestone_type, status, assigned_team, title, summary, metadata_json, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?)", [id, req.params.caseId, milestoneType, assignedTeam, body.title.trim(), summary, metadata, session.user.id, timestamp, session.user.id, timestamp]);
     const details = { milestoneId: id, milestoneType, assignedTeam, title: body.title.trim() };
@@ -1662,6 +2068,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireCareTeam(req, res); if (!session) return;
     const body = req.body as { status?: unknown; title?: unknown; summary?: unknown; metadata?: unknown };
     const [rows] = await db.query<RowDataPacket[]>("SELECT id, case_id, assigned_team, status, title, summary, metadata_json FROM case_milestones WHERE id = ? LIMIT 1", [req.params.milestoneId]); if (!rows[0]) return res.status(404).json({ error: "Milestone not found." });
+    if (!(await requireScopedCase(session, res, String(rows[0].case_id), "case.update", "Milestone not found."))) return;
     const assignedTeam = rows[0].assigned_team as SpecialistRole; const nextStatus = body.status === undefined ? String(rows[0].status) : String(body.status);
     if (!MILESTONE_STATUSES.includes(nextStatus as MilestoneStatus)) return res.status(400).json({ error: "Unsupported milestone status." });
     const action = nextStatus === "completed" ? "complete" : nextStatus === "cancelled" ? "cancel" : "write";
@@ -1681,13 +2088,15 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireCareTeam(req, res); if (!session) return;
     const [rows] = await db.query<RowDataPacket[]>("SELECT a.*, m.assigned_team, u.display_name AS actor_name FROM case_milestone_audit_events a JOIN case_milestones m ON m.id = a.milestone_id LEFT JOIN app_users u ON u.id = a.actor_user_id WHERE a.milestone_id = ? ORDER BY a.created_at DESC LIMIT 100", [req.params.milestoneId]);
     if (!rows[0]) return res.status(404).json({ error: "Milestone audit history not found." });
+    if (!(await requireScopedCase(session, res, String(rows[0].case_id), "case.view", "Milestone audit history not found."))) return;
     if (!hasMilestonePermission(session, rows[0].assigned_team as SpecialistRole, "read")) return res.status(403).json({ error: "You do not have permission to view this milestone audit history." });
     res.json({ audit: rows.map((row) => ({ id: row.id, milestoneId: row.milestone_id, caseId: row.case_id, actorName: row.actor_name || "Deactivated user", actorRole: row.actor_role, action: row.action, previousStatus: row.previous_status || null, nextStatus: row.next_status || null, details: parseJson<Record<string, unknown>>(row.details_json, {}), createdAt: Number(row.created_at) })) });
   });
   app.get("/api/care-portal/tasks", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const team = resolveCareTeam(session, req.query.team); const caseId = typeof req.query.caseId === "string" ? req.query.caseId : null;
-    const [rows] = await db.query<RowDataPacket[]>("SELECT t.*, c.case_number, m.title AS milestone_title FROM case_tasks t JOIN referral_cases c ON c.id = t.case_id LEFT JOIN case_milestones m ON m.id = t.milestone_id WHERE t.assigned_team = ? AND (? IS NULL OR t.case_id = ?) ORDER BY FIELD(t.status, 'open', 'in_progress', 'blocked', 'completed', 'cancelled'), t.due_at IS NULL, t.due_at, t.updated_at DESC LIMIT 300", [team, caseId, caseId]);
+    const scope = scopeFor(session, "case.view");
+    const [rows] = await db.query<RowDataPacket[]>(`SELECT t.*, c.case_number, m.title AS milestone_title FROM case_tasks t JOIN referral_cases c ON c.id = t.case_id LEFT JOIN case_milestones m ON m.id = t.milestone_id WHERE t.assigned_team = ? AND (? IS NULL OR t.case_id = ?) AND ${scope.sql} ORDER BY FIELD(t.status, 'open', 'in_progress', 'blocked', 'completed', 'cancelled'), t.due_at IS NULL, t.due_at, t.updated_at DESC LIMIT 300`, [team, caseId, caseId, ...scope.params]);
     res.json({ team, tasks: rows.map((row) => ({ id: row.id, caseId: row.case_id, caseNumber: row.case_number, milestoneId: row.milestone_id || null, milestoneTitle: row.milestone_title || null, assignedTeam: row.assigned_team, title: row.title, description: row.description || "", status: row.status, dueAt: row.due_at ? Number(row.due_at) : null, createdAt: Number(row.created_at), updatedAt: Number(row.updated_at), completedAt: row.completed_at ? Number(row.completed_at) : null })) });
   });
   app.post("/api/care-portal/cases/:caseId/tasks", async (req, res) => {
@@ -1695,7 +2104,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const body = req.body as { assignedTeam?: unknown; title?: unknown; description?: unknown; dueAt?: unknown; milestoneId?: unknown };
     if (!isSpecialistRole(body.assignedTeam) || typeof body.title !== "string" || body.title.trim().length < 3 || body.title.trim().length > 180 || (body.description !== undefined && typeof body.description !== "string") || (body.dueAt !== undefined && body.dueAt !== null && (!Number.isFinite(Number(body.dueAt)) || Number(body.dueAt) < 0))) return res.status(400).json({ error: "Provide a valid assigned team, task title, description, and due date." });
     const assignedTeam = body.assignedTeam as SpecialistRole; if (!hasMilestonePermission(session, assignedTeam, "write")) return res.status(403).json({ error: "You may only create tasks for your assigned care team." });
-    const [cases] = await db.query<RowDataPacket[]>("SELECT id FROM referral_cases WHERE id = ? LIMIT 1", [req.params.caseId]); if (!cases[0]) return res.status(404).json({ error: "Care coordination case not found." });
+    if (!(await requireScopedCase(session, res, req.params.caseId, "case.update", "Care coordination case not found."))) return;
     if (body.milestoneId) { const [milestones] = await db.query<RowDataPacket[]>("SELECT id FROM case_milestones WHERE id = ? AND case_id = ? LIMIT 1", [body.milestoneId, req.params.caseId]); if (!milestones[0]) return res.status(400).json({ error: "Linked milestone was not found for this case." }); }
     const id = randomUUID(); const timestamp = now(); await db.execute("INSERT INTO case_tasks (id, case_id, milestone_id, assigned_team, title, description, status, due_at, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)", [id, req.params.caseId, typeof body.milestoneId === "string" ? body.milestoneId : null, assignedTeam, body.title.trim(), typeof body.description === "string" ? body.description.trim().slice(0, 4000) || null : null, body.dueAt ? Number(body.dueAt) : null, session.user.id, timestamp, session.user.id, timestamp]);
     await syncCaseMilestone({ caseId: req.params.caseId, actorUserId: session.user.id, actorRole: session.user.specialistRole || session.user.role, milestoneType: "task", assignedTeam, title: body.title.trim(), summary: typeof body.description === "string" ? body.description.trim() : "Task created from the care coordination workspace.", status: "open", source: { taskId: id, milestoneId: body.milestoneId || null } });
@@ -1703,12 +2112,13 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   });
   app.patch("/api/care-portal/tasks/:taskId", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return; const status = req.body?.status; if (!MILESTONE_STATUSES.includes(status as MilestoneStatus)) return res.status(400).json({ error: "Unsupported task status." });
-    const [rows] = await db.query<RowDataPacket[]>("SELECT id, case_id, assigned_team, title, status FROM case_tasks WHERE id = ? LIMIT 1", [req.params.taskId]); if (!rows[0]) return res.status(404).json({ error: "Task not found." }); const assignedTeam = rows[0].assigned_team as SpecialistRole; const action = status === "completed" ? "complete" : status === "cancelled" ? "cancel" : "write"; if (!hasMilestonePermission(session, assignedTeam, action)) return res.status(403).json({ error: "You do not have permission to update this task." }); if (["completed", "cancelled"].includes(String(rows[0].status))) return res.status(409).json({ error: "Completed or cancelled tasks are immutable." });
+    const [rows] = await db.query<RowDataPacket[]>("SELECT id, case_id, assigned_team, title, status FROM case_tasks WHERE id = ? LIMIT 1", [req.params.taskId]); if (!rows[0]) return res.status(404).json({ error: "Task not found." }); if (!(await requireScopedCase(session, res, String(rows[0].case_id), "case.update", "Task not found."))) return; const assignedTeam = rows[0].assigned_team as SpecialistRole; const action = status === "completed" ? "complete" : status === "cancelled" ? "cancel" : "write"; if (!hasMilestonePermission(session, assignedTeam, action)) return res.status(403).json({ error: "You do not have permission to update this task." }); if (["completed", "cancelled"].includes(String(rows[0].status))) return res.status(409).json({ error: "Completed or cancelled tasks are immutable." });
     const timestamp = now(); await db.execute("UPDATE case_tasks SET status = ?, updated_by = ?, updated_at = ?, completed_by = ?, completed_at = ? WHERE id = ?", [status, session.user.id, timestamp, status === "completed" ? session.user.id : null, status === "completed" ? timestamp : null, req.params.taskId]); await syncCaseMilestone({ caseId: rows[0].case_id, actorUserId: session.user.id, actorRole: session.user.specialistRole || session.user.role, milestoneType: "task", assignedTeam, title: rows[0].title, summary: `Task ${status}.`, status: status as MilestoneStatus, source: { taskId: req.params.taskId, taskStatus: status } }); await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, 'CASE_TASK_STATUS_UPDATED', ?, ?, ?)", [randomUUID(), rows[0].case_id, session.user.id, JSON.stringify({ taskId: req.params.taskId, status }), `Task marked ${status}.`, timestamp]); res.json({ success: true, status });
   });
   app.get("/api/care-portal/queue", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const team = resolveCareTeam(session, req.query.team);
+    const queueScope = scopeFor(session, "case.view");
     const [rows] = await db.query<RowDataPacket[]>(`SELECT c.id, c.case_number, c.service_category, c.status, c.priority, c.intake_json, c.created_at, c.updated_at,
       client.display_name AS client_name, client.email AS client_email, assignee.display_name AS assigned_name,
       (SELECT COUNT(*) FROM care_coordination_documents d WHERE d.case_id = c.id) AS document_count,
@@ -1720,37 +2130,40 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
         ? = 'care_coordinator'
         OR (? = 'intake_specialist' AND NOT EXISTS (SELECT 1 FROM care_team_handoffs h0 WHERE h0.case_id = c.id))
         OR EXISTS (SELECT 1 FROM care_team_handoffs h1 WHERE h1.case_id = c.id AND h1.to_team = ? AND h1.status IN ('pending', 'accepted') AND h1.created_at = (SELECT MAX(h2.created_at) FROM care_team_handoffs h2 WHERE h2.case_id = c.id))
-      ) ORDER BY FIELD(c.priority, 'urgent', 'high', 'standard', 'low'), c.updated_at DESC LIMIT 200`, [team, team, team]);
+      ) AND ${queueScope.sql} ORDER BY FIELD(c.priority, 'urgent', 'high', 'standard', 'low'), c.updated_at DESC LIMIT 200`, [team, team, team, ...queueScope.params]);
     res.json({ team, cases: rows.map((row) => ({ id: row.id, caseNumber: row.case_number, clientName: row.client_name || "Protected client", clientEmail: row.client_email || null, serviceCategory: row.service_category, status: row.status, priority: row.priority, assignedName: row.assigned_name || null, intake: parseJson<Record<string, unknown>>(row.intake_json, {}), documentCount: Number(row.document_count || 0), signedDocumentCount: Number(row.signed_document_count || 0), latestToTeam: row.latest_to_team || null, latestHandoffStatus: row.latest_handoff_status || null, createdAt: Number(row.created_at), updatedAt: Number(row.updated_at) })) });
   });
   app.get("/api/care-portal/dashboard", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const team = resolveCareTeam(session, req.query.team);
+    const caseScope = scopeFor(session, "case.view");
     const scope = `(
       ? = 'care_coordinator'
       OR (? = 'intake_specialist' AND NOT EXISTS (SELECT 1 FROM care_team_handoffs h0 WHERE h0.case_id = c.id))
       OR EXISTS (SELECT 1 FROM care_team_handoffs h1 WHERE h1.case_id = c.id AND h1.to_team = ? AND h1.status IN ('pending', 'accepted') AND h1.created_at = (SELECT MAX(h2.created_at) FROM care_team_handoffs h2 WHERE h2.case_id = c.id))
     )`;
-    const [activeRows] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS active_count FROM referral_cases c WHERE c.status IN ('new', 'in_progress', 'pending') AND ${scope}`, [team, team, team]);
-    const [handoffRows] = await db.query<RowDataPacket[]>(`SELECT h.id, h.case_id, h.from_team, h.to_team, h.note, h.created_at, c.case_number, c.service_category, c.priority, client.display_name AS client_name FROM care_team_handoffs h JOIN referral_cases c ON c.id = h.case_id LEFT JOIN app_users client ON client.id = c.client_id WHERE h.to_team = ? AND h.status = 'pending' AND c.status IN ('new', 'in_progress', 'pending') ORDER BY FIELD(c.priority, 'urgent', 'high', 'standard', 'low'), h.created_at ASC LIMIT 30`, [team]);
-    const [unsignedRows] = await db.query<RowDataPacket[]>(`SELECT d.id, d.case_id, d.title, d.document_type, d.required_role, d.created_at, d.updated_at, c.case_number, c.service_category, c.priority, client.display_name AS client_name FROM care_coordination_documents d JOIN referral_cases c ON c.id = d.case_id LEFT JOIN app_users client ON client.id = c.client_id WHERE d.status IN ('draft', 'ready') AND (d.required_role IS NULL OR d.required_role = ?) AND NOT EXISTS (SELECT 1 FROM care_document_signatures s WHERE s.document_id = d.id) AND c.status IN ('new', 'in_progress', 'pending') ORDER BY FIELD(c.priority, 'urgent', 'high', 'standard', 'low'), d.updated_at ASC LIMIT 30`, [team]);
+    const [activeRows] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS active_count FROM referral_cases c WHERE c.status IN ('new', 'in_progress', 'pending') AND ${scope} AND ${caseScope.sql}`, [team, team, team, ...caseScope.params]);
+    const [handoffRows] = await db.query<RowDataPacket[]>(`SELECT h.id, h.case_id, h.from_team, h.to_team, h.note, h.created_at, c.case_number, c.service_category, c.priority, client.display_name AS client_name FROM care_team_handoffs h JOIN referral_cases c ON c.id = h.case_id LEFT JOIN app_users client ON client.id = c.client_id WHERE h.to_team = ? AND h.status = 'pending' AND c.status IN ('new', 'in_progress', 'pending') AND ${caseScope.sql} ORDER BY FIELD(c.priority, 'urgent', 'high', 'standard', 'low'), h.created_at ASC LIMIT 30`, [team, ...caseScope.params]);
+    const [unsignedRows] = await db.query<RowDataPacket[]>(`SELECT d.id, d.case_id, d.title, d.document_type, d.required_role, d.created_at, d.updated_at, c.case_number, c.service_category, c.priority, client.display_name AS client_name FROM care_coordination_documents d JOIN referral_cases c ON c.id = d.case_id LEFT JOIN app_users client ON client.id = c.client_id WHERE d.status IN ('draft', 'ready') AND (d.required_role IS NULL OR d.required_role = ?) AND NOT EXISTS (SELECT 1 FROM care_document_signatures s WHERE s.document_id = d.id) AND c.status IN ('new', 'in_progress', 'pending') AND ${caseScope.sql} ORDER BY FIELD(c.priority, 'urgent', 'high', 'standard', 'low'), d.updated_at ASC LIMIT 30`, [team, ...caseScope.params]);
     res.json({ team, summary: { activeCases: Number(activeRows[0]?.active_count || 0), pendingHandoffs: handoffRows.length, unsignedDocuments: unsignedRows.length }, pendingHandoffs: handoffRows.map((row) => ({ id: row.id, caseId: row.case_id, caseNumber: row.case_number, clientName: row.client_name || "Protected client", serviceCategory: row.service_category, priority: row.priority, fromTeam: row.from_team, toTeam: row.to_team, note: row.note || "", createdAt: Number(row.created_at) })), unsignedDocuments: unsignedRows.map((row) => ({ id: row.id, caseId: row.case_id, caseNumber: row.case_number, clientName: row.client_name || "Protected client", serviceCategory: row.service_category, priority: row.priority, title: row.title, documentType: row.document_type, requiredRole: row.required_role || null, updatedAt: Number(row.updated_at) })) });
   });
   app.get("/api/care-portal/cases/:caseId", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
+    if (!(await requireScopedCase(session, res, req.params.caseId, "case.view", "Care coordination case not found."))) return;
     const [caseRows] = await db.query<RowDataPacket[]>(`SELECT c.*, client.display_name AS client_name, client.email AS client_email, assignee.display_name AS assigned_name FROM referral_cases c LEFT JOIN app_users client ON client.id = c.client_id LEFT JOIN app_users assignee ON assignee.id = c.assigned_to WHERE c.id = ? LIMIT 1`, [req.params.caseId]);
     if (!caseRows[0]) return res.status(404).json({ error: "Care coordination case not found." });
     const [documentRows] = await db.query<RowDataPacket[]>("SELECT * FROM care_coordination_documents WHERE case_id = ? ORDER BY created_at DESC", [req.params.caseId]);
     const [signatureRows] = await db.query<RowDataPacket[]>(`SELECT s.*, u.display_name AS account_name FROM care_document_signatures s LEFT JOIN app_users u ON u.id = s.signer_user_id JOIN care_coordination_documents d ON d.id = s.document_id WHERE d.case_id = ? ORDER BY s.signed_at DESC`, [req.params.caseId]);
     const [handoffRows] = await db.query<RowDataPacket[]>(`SELECT h.*, creator.display_name AS created_by_name, accepter.display_name AS accepted_by_name FROM care_team_handoffs h LEFT JOIN app_users creator ON creator.id = h.created_by LEFT JOIN app_users accepter ON accepter.id = h.accepted_by WHERE h.case_id = ? ORDER BY h.created_at DESC`, [req.params.caseId]);
-    res.json({ case: normalizeCase(caseRows[0]), documents: documentRows.map((row) => ({ id: row.id, caseId: row.case_id, documentType: row.document_type, title: row.title, status: row.status, requiredRole: row.required_role || null, requiredSignerRoles: parseJson<string[] | null>(row.required_signer_roles_json, null), body: parseJson<Record<string, unknown>>(row.body_json, {}), createdAt: Number(row.created_at), updatedAt: Number(row.updated_at) })), signatures: signatureRows.map((row) => ({ id: row.id, documentId: row.document_id, signerName: row.signer_name, signerRole: row.signer_role, signatureMethod: row.signature_method, signatureSha256: row.signature_sha256 || null, consentText: row.consent_text, signedAt: Number(row.signed_at), accountName: row.account_name || null })), handoffs: handoffRows.map((row) => ({ id: row.id, caseId: row.case_id, fromTeam: row.from_team, toTeam: row.to_team, status: row.status, note: row.note || "", createdBy: row.created_by, createdByName: row.created_by_name || null, acceptedByName: row.accepted_by_name || null, createdAt: Number(row.created_at), acceptedAt: row.accepted_at ? Number(row.accepted_at) : null })) });
+    res.json({ case: normalizeCase(caseRows[0]), documents: documentRows.map((row) => ({ id: row.id, caseId: row.case_id, documentType: row.document_type, title: row.title, status: row.status, requiredRole: row.required_role || null, requiredSignerRoles: parseJson<string[] | null>(row.required_signer_roles_json, null), body: clinicalFormAllowed(session, row.required_role) ? parseJson<Record<string, unknown>>(row.body_json, {}) : {}, restricted: !clinicalFormAllowed(session, row.required_role), createdAt: Number(row.created_at), updatedAt: Number(row.updated_at) })), signatures: signatureRows.map((row) => ({ id: row.id, documentId: row.document_id, signerName: row.signer_name, signerRole: row.signer_role, signatureMethod: row.signature_method, signatureSha256: row.signature_sha256 || null, consentText: row.consent_text, signedAt: Number(row.signed_at), accountName: row.account_name || null })), handoffs: handoffRows.map((row) => ({ id: row.id, caseId: row.case_id, fromTeam: row.from_team, toTeam: row.to_team, status: row.status, note: row.note || "", createdBy: row.created_by, createdByName: row.created_by_name || null, acceptedByName: row.accepted_by_name || null, createdAt: Number(row.created_at), acceptedAt: row.accepted_at ? Number(row.accepted_at) : null })) });
   });
   app.post("/api/care-portal/cases/:caseId/documents", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const body = req.body as { documentType?: unknown; title?: unknown; requiredRole?: unknown; requiredSignerRoles?: unknown; body?: unknown };
     const allowedTypes = ["care_consent", "medicaid_authorization", "release_of_information", "treatment_planning", "peer_support_consent", "referral_handoff"];
     if (typeof body.documentType !== "string" || !allowedTypes.includes(body.documentType) || typeof body.title !== "string" || body.title.trim().length < 3 || body.title.trim().length > 180 || typeof body.body !== "object" || body.body === null || Array.isArray(body.body)) return res.status(400).json({ error: "Provide a document type, title, and structured form data." });
-    const [caseRows] = await db.query<RowDataPacket[]>("SELECT id FROM referral_cases WHERE id = ? LIMIT 1", [req.params.caseId]); if (!caseRows[0]) return res.status(404).json({ error: "Care coordination case not found." });
+    if (!(await requireScopedCase(session, res, req.params.caseId, "case.update", "Care coordination case not found."))) return;
+    if (!clinicalFormAllowed(session, body.requiredRole)) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" });
     const id = randomUUID(); const timestamp = now();
     const requiredSignerRoles = Array.isArray(body.requiredSignerRoles) && body.requiredSignerRoles.every((role) => role === "client" || role === "staff") ? Array.from(new Set(body.requiredSignerRoles as string[])) : null;
     try { await db.execute("INSERT INTO care_coordination_documents (id, case_id, document_type, title, status, required_role, required_signer_roles_json, body_json, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)", [id, req.params.caseId, body.documentType, body.title.trim(), typeof body.requiredRole === "string" && isSpecialistRole(body.requiredRole) ? body.requiredRole : null, requiredSignerRoles ? JSON.stringify(requiredSignerRoles) : null, JSON.stringify(body.body), session.user.id, timestamp, timestamp]); await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, 'CARE_DOCUMENT_CREATED', ?, ?, ?)", [randomUUID(), req.params.caseId, session.user.id, JSON.stringify({ documentId: id, documentType: body.documentType, requiredSignerRoles }), `Care coordination document created by ${session.user.displayName}.`, timestamp]); res.status(201).json({ id, requiredSignerRoles }); } catch (error: any) { res.status(error?.code === "ER_DUP_ENTRY" ? 409 : 500).json({ error: error?.code === "ER_DUP_ENTRY" ? "This document type already exists for the case." : "Unable to create the care document." }); }
@@ -1758,7 +2171,9 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.patch("/api/care-portal/documents/:documentId", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const body = req.body as { title?: unknown; body?: unknown; status?: unknown };
-    const [documentRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, status FROM care_coordination_documents WHERE id = ? LIMIT 1", [req.params.documentId]); if (!documentRows[0]) return res.status(404).json({ error: "Care document not found." });
+    const [documentRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, status, required_role FROM care_coordination_documents WHERE id = ? LIMIT 1", [req.params.documentId]); if (!documentRows[0]) return res.status(404).json({ error: "Care document not found." });
+    if (!(await requireScopedCase(session, res, String(documentRows[0].case_id), "case.update", "Care document not found."))) return;
+    if (!clinicalFormAllowed(session, documentRows[0].required_role)) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" });
     if (documentRows[0].status === "signed") return res.status(409).json({ error: "Signed documents are immutable. Create an amended document instead." });
     const updates: string[] = []; const values: Array<string | number | null> = [];
     if (body.title !== undefined) { if (typeof body.title !== "string" || body.title.trim().length < 3 || body.title.trim().length > 180) return res.status(400).json({ error: "Document title must be between 3 and 180 characters." }); updates.push("title = ?"); values.push(body.title.trim()); }
@@ -1771,7 +2186,10 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireCareTeam(req, res); if (!session) return;
     const body = req.body as { signerName?: unknown; signerRole?: unknown; consentText?: unknown; signatureMethod?: unknown; signatureDataUrl?: unknown };
     if (typeof body.signerName !== "string" || body.signerName.trim().length < 2 || body.signerName.trim().length > 120 || typeof body.signerRole !== "string" || body.signerRole.trim().length < 2 || body.signerRole.trim().length > 40 || typeof body.consentText !== "string" || body.consentText.trim().length < 20 || (body.signatureMethod !== undefined && body.signatureMethod !== "typed_acknowledgement" && body.signatureMethod !== "canvas")) return res.status(400).json({ error: "Enter the signer name, signer role, and acknowledgement text." });
-    const [documentRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, status, required_signer_roles_json FROM care_coordination_documents WHERE id = ? LIMIT 1", [req.params.documentId]); if (!documentRows[0]) return res.status(404).json({ error: "Care document not found." }); if (documentRows[0].status === "void") return res.status(409).json({ error: "Void documents cannot be signed." });
+    const [documentRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, status, required_role, required_signer_roles_json FROM care_coordination_documents WHERE id = ? LIMIT 1", [req.params.documentId]); if (!documentRows[0]) return res.status(404).json({ error: "Care document not found." });
+    if (!(await requireScopedCase(session, res, String(documentRows[0].case_id), "case.update", "Care document not found."))) return;
+    if (!clinicalFormAllowed(session, documentRows[0].required_role)) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" });
+    if (documentRows[0].status === "void") return res.status(409).json({ error: "Void documents cannot be signed." });
     const requiredSignerRoles = parseJson<string[] | null>(documentRows[0].required_signer_roles_json, null) || [body.signerRole.trim()];
     if (requiredSignerRoles.length && !requiredSignerRoles.includes(body.signerRole.trim())) return res.status(400).json({ error: `This form requires one of these signer roles: ${requiredSignerRoles.join(", ")}.` });
     const [existing] = await db.query<RowDataPacket[]>("SELECT id FROM care_document_signatures WHERE document_id = ? AND signer_role = ? LIMIT 1", [req.params.documentId, body.signerRole.trim()]); if (existing[0]) return res.status(409).json({ error: `A ${body.signerRole} signature is already recorded.` });
@@ -1781,58 +2199,250 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   });
   app.post("/api/care-portal/cases/:caseId/handoffs", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
-    const body = req.body as { fromTeam?: unknown; toTeam?: unknown; note?: unknown };
-    if (!isSpecialistRole(body.fromTeam) || !isSpecialistRole(body.toTeam) || body.fromTeam === body.toTeam || (body.note !== undefined && typeof body.note !== "string")) return res.status(400).json({ error: "Choose different valid sending and receiving teams." });
-    const [caseRows] = await db.query<RowDataPacket[]>("SELECT id FROM referral_cases WHERE id = ? LIMIT 1", [req.params.caseId]); if (!caseRows[0]) return res.status(404).json({ error: "Care coordination case not found." });
-    const id = randomUUID(); const timestamp = now(); await db.execute("INSERT INTO care_team_handoffs (id, case_id, from_team, to_team, status, note, created_by, created_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)", [id, req.params.caseId, body.fromTeam, body.toTeam, typeof body.note === "string" ? body.note.trim().slice(0, 4000) || null : null, session.user.id, timestamp]); await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, 'CARE_TEAM_HANDOFF_CREATED', ?, ?, ?)", [randomUUID(), req.params.caseId, session.user.id, JSON.stringify({ handoffId: id, fromTeam: body.fromTeam, toTeam: body.toTeam }), `Care team handoff sent to ${body.toTeam}.`, timestamp]); await syncCaseMilestone({ caseId: req.params.caseId, actorUserId: session.user.id, actorRole: session.user.specialistRole || session.user.role, milestoneType: "handoff", assignedTeam: body.toTeam as SpecialistRole, title: `Warm handoff to ${body.toTeam}`, summary: typeof body.note === "string" ? body.note.trim() : "Pending receiving-team review.", status: "open", source: { handoffId: id, fromTeam: body.fromTeam, toTeam: body.toTeam } }); res.status(201).json({ id });
+    const body = req.body as { fromTeam?: unknown; toTeam?: unknown; note?: unknown; toAgencyId?: unknown };
+    if (!isSpecialistRole(body.fromTeam) || !isSpecialistRole(body.toTeam) || body.fromTeam === body.toTeam || (body.note !== undefined && typeof body.note !== "string") || (body.toAgencyId !== undefined && body.toAgencyId !== null && typeof body.toAgencyId !== "string")) return res.status(400).json({ error: "Choose different valid sending and receiving teams." });
+    const scopedCase = await requireScopedCase(session, res, req.params.caseId, "handoff.create", "Care coordination case not found."); if (!scopedCase) return;
+    const fromAgencyId = String(scopedCase.agency_id || DEFAULT_AGENCY_ID);
+    let toAgencyId = fromAgencyId;
+    if (typeof body.toAgencyId === "string" && body.toAgencyId) {
+      const [agencyRows] = await db.query<RowDataPacket[]>("SELECT id FROM agencies WHERE id = ? AND is_active = TRUE LIMIT 1", [body.toAgencyId]);
+      if (!agencyRows[0]) return res.status(400).json({ error: "Choose an active receiving agency." });
+      toAgencyId = body.toAgencyId;
+    }
+    const id = randomUUID(); const timestamp = now(); await db.execute("INSERT INTO care_team_handoffs (id, case_id, from_team, to_team, status, note, created_by, created_at, from_agency_id, to_agency_id) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)", [id, req.params.caseId, body.fromTeam, body.toTeam, typeof body.note === "string" ? body.note.trim().slice(0, 4000) || null : null, session.user.id, timestamp, fromAgencyId, toAgencyId]); await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, 'CARE_TEAM_HANDOFF_CREATED', ?, ?, ?)", [randomUUID(), req.params.caseId, session.user.id, JSON.stringify({ handoffId: id, fromTeam: body.fromTeam, toTeam: body.toTeam, fromAgencyId, toAgencyId }), `Care team handoff sent to ${body.toTeam}.`, timestamp]); await syncCaseMilestone({ caseId: req.params.caseId, actorUserId: session.user.id, actorRole: session.staff?.role || session.user.specialistRole || session.user.role, milestoneType: "handoff", assignedTeam: body.toTeam as SpecialistRole, title: `Warm handoff to ${body.toTeam}`, summary: typeof body.note === "string" ? body.note.trim() : "Pending receiving-team review.", status: "open", source: { handoffId: id, fromTeam: body.fromTeam, toTeam: body.toTeam } }); res.status(201).json({ id });
   });
   app.patch("/api/care-portal/handoffs/:handoffId", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const status = req.body?.status; if (!['accepted', 'declined'].includes(status)) return res.status(400).json({ error: "Choose accepted or declined." });
-    const timestamp = now(); const [handoffRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, from_team, to_team FROM care_team_handoffs WHERE id = ? AND status = 'pending' LIMIT 1", [req.params.handoffId]); if (!handoffRows[0]) return res.status(404).json({ error: "Pending handoff not found." }); const [result] = await db.execute("UPDATE care_team_handoffs SET status = ?, accepted_by = ?, accepted_at = ? WHERE id = ? AND status = 'pending'", [status, session.user.id, timestamp, req.params.handoffId]); if (!(result as any).affectedRows) return res.status(404).json({ error: "Pending handoff not found." }); await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), handoffRows[0].case_id, session.user.id, "CARE_TEAM_HANDOFF_STATUS_UPDATED", JSON.stringify({ handoffId: req.params.handoffId, status }), `Warm handoff ${status}.`, timestamp]); await syncCaseMilestone({ caseId: handoffRows[0].case_id, actorUserId: session.user.id, actorRole: session.user.specialistRole || session.user.role, milestoneType: "handoff", assignedTeam: handoffRows[0].to_team as SpecialistRole, title: `Warm handoff to ${handoffRows[0].to_team}`, summary: `Receiving team ${status} the handoff.`, status: status === "accepted" ? "in_progress" : "blocked", source: { handoffId: req.params.handoffId, status } }); res.json({ success: true });
+    const timestamp = now(); const [handoffRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, from_team, to_team, to_agency_id FROM care_team_handoffs WHERE id = ? AND status = 'pending' LIMIT 1", [req.params.handoffId]); if (!handoffRows[0]) return res.status(404).json({ error: "Pending handoff not found." });
+    // Partner intake, navigators and supervisors respond for their own agency; clinical specialists for their own team.
+    if (!canRespondToHandoff(session.staff, { toAgencyId: handoffRows[0].to_agency_id || null, toTeam: handoffRows[0].to_team || null })) return res.status(404).json({ error: "Pending handoff not found." });
+    const [result] = await db.execute("UPDATE care_team_handoffs SET status = ?, accepted_by = ?, accepted_at = ? WHERE id = ? AND status = 'pending'", [status, session.user.id, timestamp, req.params.handoffId]); if (!(result as any).affectedRows) return res.status(404).json({ error: "Pending handoff not found." }); await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), handoffRows[0].case_id, session.user.id, "CARE_TEAM_HANDOFF_STATUS_UPDATED", JSON.stringify({ handoffId: req.params.handoffId, status }), `Warm handoff ${status}.`, timestamp]); await syncCaseMilestone({ caseId: handoffRows[0].case_id, actorUserId: session.user.id, actorRole: session.staff?.role || session.user.specialistRole || session.user.role, milestoneType: "handoff", assignedTeam: handoffRows[0].to_team as SpecialistRole, title: `Warm handoff to ${handoffRows[0].to_team}`, summary: `Receiving team ${status} the handoff.`, status: status === "accepted" ? "in_progress" : "blocked", source: { handoffId: req.params.handoffId, status } }); res.json({ success: true });
   });
 
   app.get("/api/admin/users", async (req, res) => {
     const session = await requireRole(req, res, ["admin"]);
     if (!session) return;
-    const [rows] = await db.query<RowDataPacket[]>("SELECT id, email, display_name, role, specialist_role, is_active, created_at, updated_at FROM app_users ORDER BY created_at DESC");
-    res.json({ users: rows.map((row) => ({ id: row.id, email: row.email, displayName: row.display_name, role: row.role, specialistRole: row.specialist_role || null, isActive: Boolean(row.is_active), createdAt: Number(row.created_at), updatedAt: Number(row.updated_at) })) });
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT u.id, u.email, u.display_name, u.role, u.specialist_role, u.is_active, u.created_at, u.updated_at, u.locked_until,
+              m.id AS membership_id, m.role AS staff_role, m.team, m.agency_id, a.name AS agency_name, f.enabled_at AS mfa_enabled_at
+       FROM app_users u
+       LEFT JOIN staff_memberships m ON m.id = (SELECT m2.id FROM staff_memberships m2 WHERE m2.user_id = u.id AND m2.is_active = TRUE ORDER BY m2.created_at ASC LIMIT 1)
+       LEFT JOIN agencies a ON a.id = m.agency_id
+       LEFT JOIN staff_mfa_factors f ON f.user_id = u.id
+       ORDER BY u.created_at DESC`
+    );
+    res.json({ users: rows.map((row) => {
+      const legacy = legacyStaffRole({ role: row.role, specialistRole: row.specialist_role || null });
+      const staffRole = isStaffRole(row.staff_role) ? row.staff_role : legacy;
+      return { id: row.id, email: row.email, displayName: row.display_name, role: row.role, specialistRole: row.specialist_role || null, isActive: Boolean(row.is_active), createdAt: Number(row.created_at), updatedAt: Number(row.updated_at), staffRole, staffRoleLabel: staffRole ? STAFF_ROLE_LABELS[staffRole] : null, membershipId: row.membership_id || null, team: row.team || null, agencyId: row.agency_id || (staffRole ? DEFAULT_AGENCY_ID : null), agencyName: row.agency_name || null, mfaEnabled: Boolean(row.mfa_enabled_at), lockedUntil: row.locked_until ? Number(row.locked_until) : null };
+    }) });
   });
 
+  // Display name and active state only. Roles, teams and agencies change through memberships.
   app.patch("/api/admin/users/:userId", async (req, res) => {
     const session = await requireRole(req, res, ["admin"]);
     if (!session) return;
     const { displayName, role, specialistRole, isActive } = req.body as { displayName?: string; role?: Role; specialistRole?: SpecialistRole | null; isActive?: boolean };
+    if (role !== undefined || specialistRole !== undefined) return res.status(400).json({ error: "Change staff roles and teams through the user's agency membership.", code: "use_membership" });
     if (req.params.userId === session.user.id && isActive === false) return res.status(400).json({ error: "You cannot deactivate your own administrator session." });
     if (displayName !== undefined && (displayName.trim().length < 2 || displayName.trim().length > 100)) return res.status(400).json({ error: "Display name must be between 2 and 100 characters." });
-    if (role !== undefined && !["client", "admin", "researcher"].includes(role)) return res.status(400).json({ error: "Unsupported account role." });
-    if (specialistRole !== undefined && specialistRole !== null && !isSpecialistRole(specialistRole)) return res.status(400).json({ error: "Unsupported specialist assignment." });
     const updates: string[] = [];
     const values: Array<string | number | boolean | null> = [];
     if (displayName !== undefined) { updates.push("display_name = ?"); values.push(displayName.trim()); }
-    if (role !== undefined) { updates.push("role = ?"); values.push(role); }
-    if (specialistRole !== undefined) { updates.push("specialist_role = ?"); values.push(specialistRole); }
     if (isActive !== undefined) { updates.push("is_active = ?"); values.push(Boolean(isActive)); }
     if (!updates.length) return res.status(400).json({ error: "No account changes were supplied." });
     updates.push("updated_at = ?"); values.push(now()); values.push(req.params.userId);
     const [result] = await db.execute(`UPDATE app_users SET ${updates.join(", ")} WHERE id = ?`, values);
     if (!(result as any).affectedRows) return res.status(404).json({ error: "Account not found." });
+    // Offboarding revokes every session at once. (Caseload reassignment prompts come with the supervisor tools.)
     if (isActive === false) await db.execute("DELETE FROM app_sessions WHERE user_id = ?", [req.params.userId]);
-    await recordAdminAudit(session.user.id, "ACCOUNT_UPDATED", "user", req.params.userId, { fields: updates.filter((field) => field !== "updated_at").map((field) => field.split(" ")[0]) });
+    await recordAdminAudit(session.user.id, isActive === false ? "ACCOUNT_DEACTIVATED" : "ACCOUNT_UPDATED", "user", req.params.userId, { fields: updates.filter((field) => field !== "updated_at").map((field) => field.split(" ")[0]) });
     res.json({ success: true });
   });
 
-  app.post("/api/admin/users/:userId/reset-password", async (req, res) => {
+  // Admins never type another person's password: they issue a single-use, 30-minute reset link
+  // for the person to open themselves. Existing sessions are revoked; MFA stays required.
+  app.post("/api/admin/users/:userId/reset-link", async (req, res) => {
     const session = await requireRole(req, res, ["admin"]);
     if (!session) return;
-    const { password } = req.body as { password?: string };
-    if (!validatePassword(password)) return res.status(400).json({ error: "Use a password of at least 12 characters containing letters and numbers." });
+    const [rows] = await db.query<RowDataPacket[]>("SELECT id FROM app_users WHERE id = ? AND is_active = TRUE LIMIT 1", [req.params.userId]);
+    if (!rows[0]) return res.status(404).json({ error: "Active account not found." });
+    const rawToken = randomBytes(32).toString("hex");
     const timestamp = now();
-    const [result] = await db.execute("UPDATE app_users SET password_hash = ?, updated_at = ? WHERE id = ? AND is_active = TRUE", [hashPassword(password as string), timestamp, req.params.userId]);
-    if (!(result as any).affectedRows) return res.status(404).json({ error: "Active account not found." });
+    const expiresAt = timestamp + 30 * 60 * 1000;
+    await db.execute("DELETE FROM password_reset_tokens WHERE user_id = ? OR expires_at < ?", [req.params.userId, timestamp]);
+    await db.execute("INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)", [randomUUID(), req.params.userId, createHash("sha256").update(rawToken).digest("hex"), expiresAt, timestamp]);
     await db.execute("DELETE FROM app_sessions WHERE user_id = ?", [req.params.userId]);
-    await recordAdminAudit(session.user.id, "PASSWORD_RESET", "user", req.params.userId);
-    res.json({ success: true, message: "Password updated and existing sessions revoked." });
+    await recordAdminAudit(session.user.id, "PASSWORD_RESET_LINK_ISSUED", "user", req.params.userId, { expiresAt });
+    res.status(201).json({ resetUrl: `${publicOrigin(req)}/?reset=${rawToken}`, expiresAt, message: "Send this link to the person directly. It works once, for 30 minutes." });
+  });
+
+  // Lost authenticator: clears the factor and recovery codes and signs the person out everywhere.
+  app.post("/api/admin/users/:userId/mfa-reset", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]);
+    if (!session) return;
+    if (req.params.userId === session.user.id) return res.status(400).json({ error: "Another administrator must reset your two-step sign-in." });
+    await db.execute("DELETE FROM staff_mfa_recovery_codes WHERE user_id = ?", [req.params.userId]);
+    const [result] = await db.execute("DELETE FROM staff_mfa_factors WHERE user_id = ?", [req.params.userId]);
+    await db.execute("DELETE FROM app_sessions WHERE user_id = ?", [req.params.userId]);
+    await recordAdminAudit(session.user.id, "MFA_RESET", "user", req.params.userId, { hadFactor: Boolean((result as any).affectedRows) });
+    res.json({ success: true });
+  });
+
+  const AGENCY_TYPES = ["program", "partner"] as const;
+  const DSA_STATUSES = ["none", "pending", "signed", "expired"] as const;
+  const ACK_MODES = ["on_platform", "signed_link"] as const;
+  const normalizeAgency = (row: RowDataPacket) => ({ id: row.id, name: row.name, agencyType: row.agency_type, county: row.county || null, dsaStatus: row.dsa_status, dsaSignedOn: row.dsa_signed_on ? String(row.dsa_signed_on instanceof Date ? row.dsa_signed_on.toISOString().slice(0, 10) : row.dsa_signed_on).slice(0, 10) : null, ackMode: row.ack_mode, isActive: Boolean(row.is_active), memberCount: row.member_count === undefined ? undefined : Number(row.member_count), createdAt: Number(row.created_at), updatedAt: Number(row.updated_at) });
+  const agencyInput = (body: Record<string, unknown>, partial: boolean) => {
+    const fields: Record<string, string | boolean | null> = {};
+    if (!partial || body.name !== undefined) { if (typeof body.name !== "string" || body.name.trim().length < 2 || body.name.trim().length > 160) return { error: "Agency name must be 2 to 160 characters." }; fields.name = body.name.trim(); }
+    if (!partial || body.agencyType !== undefined) { const value = body.agencyType ?? "program"; if (!AGENCY_TYPES.includes(value as typeof AGENCY_TYPES[number])) return { error: "Agency type must be program or partner." }; fields.agency_type = String(value); }
+    if (body.county !== undefined) { if (body.county !== null && (typeof body.county !== "string" || body.county.length > 80)) return { error: "County must be text." }; fields.county = typeof body.county === "string" ? body.county.trim() || null : null; }
+    if (body.dsaStatus !== undefined) { if (!DSA_STATUSES.includes(body.dsaStatus as typeof DSA_STATUSES[number])) return { error: "Unsupported data-sharing agreement status." }; fields.dsa_status = String(body.dsaStatus); }
+    if (body.dsaSignedOn !== undefined) { const date = nullableDate(body.dsaSignedOn); if (body.dsaSignedOn !== null && date === null) return { error: "Use YYYY-MM-DD for the agreement date." }; fields.dsa_signed_on = date ?? null; }
+    if (body.ackMode !== undefined) { if (!ACK_MODES.includes(body.ackMode as typeof ACK_MODES[number])) return { error: "Acknowledgement mode must be on_platform or signed_link." }; fields.ack_mode = String(body.ackMode); }
+    if (partial && body.isActive !== undefined) { if (typeof body.isActive !== "boolean") return { error: "isActive must be true or false." }; fields.is_active = body.isActive; }
+    return { fields };
+  };
+
+  app.get("/api/admin/agencies", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]); if (!session) return;
+    const [rows] = await db.query<RowDataPacket[]>("SELECT a.*, (SELECT COUNT(*) FROM staff_memberships m WHERE m.agency_id = a.id AND m.is_active = TRUE) AS member_count FROM agencies a ORDER BY a.agency_type, a.name");
+    res.json({ agencies: rows.map(normalizeAgency) });
+  });
+
+  app.post("/api/admin/agencies", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]); if (!session) return;
+    const parsed = agencyInput(req.body || {}, false);
+    if ("error" in parsed) return res.status(400).json({ error: parsed.error });
+    const id = randomUUID(); const timestamp = now(); const fields = parsed.fields;
+    try {
+      await db.execute("INSERT INTO agencies (id, name, agency_type, county, dsa_status, dsa_signed_on, ack_mode, is_active, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, TRUE, ?, ?, ?)", [id, fields.name, fields.agency_type, fields.county ?? null, fields.dsa_status ?? "none", fields.dsa_signed_on ?? null, fields.ack_mode ?? "on_platform", session.user.id, timestamp, timestamp]);
+    } catch (error: any) {
+      if (error?.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "An agency with that name already exists." });
+      throw error;
+    }
+    await recordAdminAudit(session.user.id, "AGENCY_CREATED", "agency", id, { agencyType: fields.agency_type });
+    res.status(201).json({ id });
+  });
+
+  app.patch("/api/admin/agencies/:agencyId", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]); if (!session) return;
+    const parsed = agencyInput(req.body || {}, true);
+    if ("error" in parsed) return res.status(400).json({ error: parsed.error });
+    const entries = Object.entries(parsed.fields);
+    if (!entries.length) return res.status(400).json({ error: "No agency changes were supplied." });
+    if (req.params.agencyId === DEFAULT_AGENCY_ID && parsed.fields.is_active === false) return res.status(400).json({ error: "The default agency cannot be deactivated." });
+    const [result] = await db.execute(`UPDATE agencies SET ${entries.map(([key]) => `${key} = ?`).join(", ")}, updated_at = ? WHERE id = ?`, [...entries.map(([, value]) => value), now(), req.params.agencyId]);
+    if (!(result as any).affectedRows) return res.status(404).json({ error: "Agency not found." });
+    await recordAdminAudit(session.user.id, "AGENCY_UPDATED", "agency", req.params.agencyId, { fields: entries.map(([key]) => key) });
+    res.json({ success: true });
+  });
+
+  app.get("/api/admin/memberships", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]); if (!session) return;
+    const agencyId = typeof req.query.agencyId === "string" ? req.query.agencyId : null;
+    const [rows] = await db.query<RowDataPacket[]>("SELECT m.id, m.user_id, m.agency_id, m.role, m.team, m.is_active, m.created_at, u.display_name, u.email, a.name AS agency_name FROM staff_memberships m JOIN app_users u ON u.id = m.user_id JOIN agencies a ON a.id = m.agency_id WHERE (? IS NULL OR m.agency_id = ?) ORDER BY a.name, u.display_name", [agencyId, agencyId]);
+    res.json({ memberships: rows.map((row) => ({ id: row.id, userId: row.user_id, agencyId: row.agency_id, agencyName: row.agency_name, role: row.role, roleLabel: isStaffRole(row.role) ? STAFF_ROLE_LABELS[row.role] : row.role, team: row.team || null, isActive: Boolean(row.is_active), displayName: row.display_name, email: row.email, createdAt: Number(row.created_at) })) });
+  });
+
+  /** Keeps app_users.role / specialist_role (read by older tier checks) in step with the primary membership. */
+  const syncLegacyAccount = async (userId: string) => {
+    const [rows] = await db.query<RowDataPacket[]>("SELECT role, team FROM staff_memberships WHERE user_id = ? AND is_active = TRUE ORDER BY created_at ASC LIMIT 1", [userId]);
+    if (!rows[0] || !isStaffRole(rows[0].role)) return;
+    const account = legacyAccountFor(rows[0].role, (rows[0].team as StaffTeam | null) || null);
+    await db.execute("UPDATE app_users SET role = ?, specialist_role = ?, updated_at = ? WHERE id = ? AND role <> 'client'", [account.role, account.specialistRole, now(), userId]);
+  };
+
+  const membershipChecks = async (role: StaffRole, agencyId: string) => {
+    const [agencyRows] = await db.query<RowDataPacket[]>("SELECT id, agency_type FROM agencies WHERE id = ? AND is_active = TRUE LIMIT 1", [agencyId]);
+    if (!agencyRows[0]) return "Choose an active agency.";
+    if (role === "partner_intake" && agencyRows[0].agency_type !== "partner") return "Partner intake users belong to a partner agency.";
+    return null;
+  };
+
+  // Adds an existing staff account to another agency (one membership per agency).
+  app.post("/api/admin/memberships", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]); if (!session) return;
+    const body = req.body as { userId?: unknown; agencyId?: unknown; role?: unknown; team?: unknown };
+    if (typeof body.userId !== "string" || typeof body.agencyId !== "string" || !isStaffRole(body.role)) return res.status(400).json({ error: "Choose a staff account, an agency, and a role." });
+    const team = validateRoleTeam(body.role, body.team);
+    if (!team.ok) return res.status(400).json({ error: team.error });
+    const problem = await membershipChecks(body.role, body.agencyId);
+    if (problem) return res.status(400).json({ error: problem });
+    const [userRows] = await db.query<RowDataPacket[]>("SELECT id, role FROM app_users WHERE id = ? AND is_active = TRUE LIMIT 1", [body.userId]);
+    if (!userRows[0] || userRows[0].role === "client") return res.status(400).json({ error: "Only active staff accounts can join an agency. Invite new staff instead." });
+    const id = randomUUID(); const timestamp = now();
+    try {
+      await db.execute("INSERT INTO staff_memberships (id, user_id, agency_id, role, team, is_active, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, TRUE, ?, ?, ?)", [id, body.userId, body.agencyId, body.role, team.team, session.user.id, timestamp, timestamp]);
+    } catch (error: any) {
+      if (error?.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "This person already belongs to that agency." });
+      throw error;
+    }
+    await syncLegacyAccount(body.userId);
+    await recordAdminAudit(session.user.id, "MEMBERSHIP_CREATED", "membership", id, { userId: body.userId, agencyId: body.agencyId, role: body.role, team: team.team });
+    res.status(201).json({ id });
+  });
+
+  app.patch("/api/admin/memberships/:membershipId", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]); if (!session) return;
+    const body = req.body as { role?: unknown; team?: unknown; isActive?: unknown };
+    const [rows] = await db.query<RowDataPacket[]>("SELECT id, user_id, agency_id, role, team, is_active FROM staff_memberships WHERE id = ? LIMIT 1", [req.params.membershipId]);
+    if (!rows[0]) return res.status(404).json({ error: "Membership not found." });
+    if (rows[0].user_id === session.user.id) return res.status(400).json({ error: "Another administrator must change your own role." });
+    const role = body.role === undefined ? rows[0].role : body.role;
+    if (!isStaffRole(role)) return res.status(400).json({ error: "Unsupported staff role." });
+    const team = validateRoleTeam(role, body.team === undefined && body.role === undefined ? rows[0].team : body.team);
+    if (!team.ok) return res.status(400).json({ error: team.error });
+    if (body.isActive !== undefined && typeof body.isActive !== "boolean") return res.status(400).json({ error: "isActive must be true or false." });
+    const problem = await membershipChecks(role, String(rows[0].agency_id));
+    if (problem) return res.status(400).json({ error: problem });
+    const isActive = body.isActive === undefined ? Boolean(rows[0].is_active) : body.isActive;
+    await db.execute("UPDATE staff_memberships SET role = ?, team = ?, is_active = ?, updated_at = ? WHERE id = ?", [role, team.team, isActive, now(), req.params.membershipId]);
+    await syncLegacyAccount(String(rows[0].user_id));
+    // A role change takes effect immediately: the person signs in again under the new role.
+    if (role !== rows[0].role || !isActive) await db.execute("DELETE FROM app_sessions WHERE user_id = ?", [rows[0].user_id]);
+    await recordAdminAudit(session.user.id, "MEMBERSHIP_UPDATED", "membership", req.params.membershipId, { userId: rows[0].user_id, previousRole: rows[0].role, role, team: team.team, isActive });
+    res.json({ success: true });
+  });
+
+  app.get("/api/admin/invites", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]); if (!session) return;
+    const [rows] = await db.query<RowDataPacket[]>("SELECT i.id, i.email, i.display_name, i.role, i.team, i.agency_id, i.created_at, i.expires_at, i.accepted_at, i.revoked_at, a.name AS agency_name, u.display_name AS created_by_name FROM invites i JOIN agencies a ON a.id = i.agency_id LEFT JOIN app_users u ON u.id = i.created_by ORDER BY i.created_at DESC LIMIT 200");
+    const timestamp = now();
+    res.json({ invites: rows.map((row) => ({ id: row.id, email: row.email, displayName: row.display_name || "", role: row.role, roleLabel: isStaffRole(row.role) ? STAFF_ROLE_LABELS[row.role] : row.role, team: row.team || null, agencyId: row.agency_id, agencyName: row.agency_name, createdByName: row.created_by_name || null, createdAt: Number(row.created_at), expiresAt: Number(row.expires_at), status: row.revoked_at ? "revoked" : row.accepted_at ? "accepted" : Number(row.expires_at) <= timestamp ? "expired" : "pending" })) });
+  });
+
+  // Invite-only staff accounts: role and agency are preset; the token is shown once and stored hashed.
+  app.post("/api/admin/invites", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]); if (!session) return;
+    const body = req.body as { email?: unknown; displayName?: unknown; role?: unknown; agencyId?: unknown; team?: unknown };
+    if (!validateEmail(body.email) || !isStaffRole(body.role) || typeof body.agencyId !== "string") return res.status(400).json({ error: "Provide an email, a staff role, and an agency." });
+    if (body.displayName !== undefined && body.displayName !== null && (typeof body.displayName !== "string" || body.displayName.trim().length > 100)) return res.status(400).json({ error: "Display name must be 100 characters or fewer." });
+    const team = validateRoleTeam(body.role, body.team);
+    if (!team.ok) return res.status(400).json({ error: team.error });
+    const problem = await membershipChecks(body.role, body.agencyId);
+    if (problem) return res.status(400).json({ error: problem });
+    const email = (body.email as string).trim().toLowerCase();
+    const [existing] = await db.query<RowDataPacket[]>("SELECT id FROM app_users WHERE email = ? LIMIT 1", [email]);
+    if (existing[0]) return res.status(409).json({ error: "An account already exists for this email. Add an agency membership instead." });
+    const token = newOpaqueToken();
+    const id = randomUUID(); const timestamp = now(); const expiresAt = timestamp + INVITE_TTL_MS;
+    // One open invite per email: earlier pending invites are revoked.
+    await db.execute("UPDATE invites SET revoked_at = ? WHERE email = ? AND accepted_at IS NULL AND revoked_at IS NULL", [timestamp, email]);
+    await db.execute("INSERT INTO invites (id, email, display_name, role, agency_id, team, token_hash, created_by, created_at, expires_at, accepted_at, accepted_user_id, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)", [id, email, typeof body.displayName === "string" ? body.displayName.trim() || null : null, body.role, body.agencyId, team.team, hashToken(token), session.user.id, timestamp, expiresAt]);
+    await recordAdminAudit(session.user.id, "INVITE_CREATED", "invite", id, { role: body.role, agencyId: body.agencyId, team: team.team, expiresAt });
+    // No mail provider is configured yet, so the link is returned once for the admin to send.
+    res.status(201).json({ id, inviteUrl: `${publicOrigin(req)}/?invite=${token}`, expiresAt });
+  });
+
+  app.post("/api/admin/invites/:inviteId/revoke", async (req, res) => {
+    const session = await requireRole(req, res, ["admin"]); if (!session) return;
+    const [result] = await db.execute("UPDATE invites SET revoked_at = ? WHERE id = ? AND accepted_at IS NULL AND revoked_at IS NULL", [now(), req.params.inviteId]);
+    if (!(result as any).affectedRows) return res.status(404).json({ error: "Open invite not found." });
+    await recordAdminAudit(session.user.id, "INVITE_REVOKED", "invite", req.params.inviteId);
+    res.json({ success: true });
   });
 
   app.get("/api/admin/studies", async (req, res) => {
@@ -2128,7 +2738,8 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       FROM research_participant_controls p JOIN referral_cases c ON c.id = p.case_id
       WHERE p.study_id = ? ORDER BY p.updated_at DESC`, [req.params.studyId]);
         // Research-only accounts get a keyed pseudonym in place of the referral's case number.
-    const identified = canAccessIdentifiedData(session.user);
+    // Study views are pseudonymous for every role; case numbers stay in casework.
+    const identified = false;
     res.json({ participants: rows.map((row) => ({ id: row.id, pseudonym: row.pseudonym, participantKey: pseudonymousId(String(row.case_id)), enrollmentStatus: row.enrollment_status, caseNumber: identified ? row.case_number : null, consentedAt: Number(row.consented_at), withdrawnAt: row.withdrawn_at ? Number(row.withdrawn_at) : null, retentionUntil: row.retention_until ? Number(row.retention_until) : null, assessmentCount: Number(row.assessment_count || 0), lastAssessmentAt: row.last_assessment_at ? Number(row.last_assessment_at) : null, createdAt: Number(row.created_at), updatedAt: Number(row.updated_at) })) });
   });
 
@@ -2138,6 +2749,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!(await hasStudyAccess(session, req.params.studyId))) return res.status(403).json({ error: "You are not assigned to this study." });
     const body = req.body as { caseId?: unknown; retentionUntil?: unknown };
     if (typeof body.caseId !== "string") return res.status(400).json({ error: "Choose a case to enroll." });
+    if (!(await findScopedCase(session, body.caseId, "research.enroll"))) return res.status(404).json({ error: "A study-linked client case is required." });
     const [caseRows] = await db.query<RowDataPacket[]>("SELECT id, client_id FROM referral_cases WHERE id = ? AND study_id = ? LIMIT 1", [body.caseId, req.params.studyId]);
     if (!caseRows[0] || !caseRows[0].client_id) return res.status(404).json({ error: "A study-linked client case is required." });
     const [consentRows] = await db.query<RowDataPacket[]>("SELECT pc.id FROM participant_consents pc JOIN consent_documents d ON d.id = pc.consent_document_id WHERE pc.study_id = ? AND pc.participant_user_id = ? AND pc.decision = 'granted' AND pc.withdrawn_at IS NULL AND d.status = 'active' ORDER BY pc.decided_at DESC LIMIT 1", [req.params.studyId, caseRows[0].client_id]);
@@ -2187,6 +2799,9 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const body = req.body as { instrumentKey?: unknown; responses?: unknown; score?: unknown };
     const instrumentKey = body.instrumentKey === "phq9" || body.instrumentKey === "prapare" ? body.instrumentKey : "";
     if (!instrumentKey || !body.responses || typeof body.responses !== "object" || Array.isArray(body.responses)) return res.status(400).json({ error: "Choose PHQ-9 or PRAPARE and provide structured responses." });
+    // PHQ-9 is a clinical instrument: clinical specialists only, enforced here and never only in the UI.
+    if (instrumentKey === "phq9" && !canUseClinicalForm({ role: session.staff?.role, team: session.staff?.team })) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" });
+    if (instrumentKey === "prapare" && !can(session.staff?.role, "research.study")) return res.status(403).json({ error: "Your role does not include this action.", code: "capability_required" });
     const [controlRows] = await db.query<RowDataPacket[]>("SELECT id, study_id, case_id, enrollment_status FROM research_participant_controls WHERE id = ? LIMIT 1", [req.params.controlId]);
     if (!controlRows[0] || !(await hasStudyAccess(session, controlRows[0].study_id))) return res.status(404).json({ error: "Participant control not found." });
     if (controlRows[0].enrollment_status !== "enrolled") return res.status(409).json({ error: "Withdrawn participants cannot receive new assessments." });
@@ -2255,6 +2870,8 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!session) return;
     const requested = req.body?.settings as Partial<GlobalEditorSettings> | undefined;
     if (!requested || typeof requested !== "object") return res.status(400).json({ error: "Provide global settings to save." });
+    const contrastError = brandColorContrastError(requested.brandColor);
+    if (contrastError) return res.status(400).json({ error: contrastError, code: "brand_contrast", ratio: Number((contrastRatio(String(requested.brandColor)) ?? 0).toFixed(2)), minimum: MIN_TEXT_CONTRAST });
     const previous = await readGlobalEditorSettings();
     const next = normalizeGlobalEditorSettings({ ...previous, ...requested });
     const timestamp = now();
@@ -2344,27 +2961,6 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!(result as any).affectedRows) return res.status(404).json({ error: "Page not found." });
     await recordAdminAudit(session.user.id, "PAGE_UPDATED", "page", req.params.pageId, { isPublished: Boolean(isPublished) });
     res.json({ success: true });
-  });
-
-  app.post("/api/staff/users", async (req, res) => {
-    const session = await requireRole(req, res, ["admin"]);
-    if (!session) return;
-    const { email, password, displayName, role, specialistRole } = req.body as { email?: string; password?: string; displayName?: string; role?: Role; specialistRole?: SpecialistRole | null };
-    if (!email || !displayName || !password || password.length < 12 || !["admin", "researcher"].includes(role || "")) {
-      return res.status(400).json({ error: "Provide a name, email, 12-character password, and a staff role." });
-    }
-    if (specialistRole !== undefined && specialistRole !== null && !isSpecialistRole(specialistRole)) return res.status(400).json({ error: "Unsupported specialist assignment." });
-    const staffRole = role as "admin" | "researcher";
-    const timestamp = now();
-    try {
-      await db.execute(
-        "INSERT INTO app_users (id, email, display_name, password_hash, role, specialist_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [randomUUID(), email.trim().toLowerCase(), displayName.trim(), hashPassword(password), staffRole, specialistRole || null, timestamp, timestamp]
-      );
-      res.status(201).json({ success: true });
-    } catch (error: any) {
-      res.status(error?.code === "ER_DUP_ENTRY" ? 409 : 500).json({ error: error?.code === "ER_DUP_ENTRY" ? "An account with that email already exists." : "Unable to create the staff account." });
-    }
   });
 
   app.post("/api/events", async (req, res) => {
