@@ -65,6 +65,7 @@ export function classifyAuditedRequest(method: string, rawPath: string, status: 
     if (/\/mfa(\/|$)/i.test(path)) return ok(status) ? hit("MFA_CHANGED", "account") : refused(status) ? hit("MFA_FAILED", "account") : null;
     if (/\/invites?(\/|$)/i.test(path)) return ok(status) ? hit("INVITE_CHANGED", "invite", /\/invites?\/([^/]+)/i.exec(path)?.[1] ?? null) : null;
     if ((match = /^\/api\/(?:admin|staff)\/users(?:\/([^/]+))?/.exec(path))) return ok(status) ? hit("ACCOUNT_CHANGED", "account", match[1] ?? null) : null;
+    if ((match = /^\/api\/admin\/(memberships|agencies)(?:\/([^/]+))?/.exec(path))) return ok(status) ? hit("ACCOUNT_CHANGED", match[1] === "agencies" ? "agency" : "membership", match[2] ?? null) : null;
     if (verb === "POST" && path === "/api/exports/requests") return ok(status) ? hit("EXPORT_REQUESTED", "export_request") : null;
     if ((match = /^\/api\/admin\/export-requests\/([^/]+)\/(approve|deny)$/.exec(path))) return ok(status) ? hit(match[2] === "approve" ? "EXPORT_APPROVED" : "EXPORT_DENIED", "export_request", match[1]) : null;
     return null;

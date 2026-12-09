@@ -66,7 +66,7 @@ vi.mock("./db/repositories", () => {
   };
   return {
     authRepository: {
-      getSession: async (id: string) => sessions[id] ? { id, expires_at: Date.now() + 60000, user_id: `user-${id}`, email: `${id}@example.test`, display_name: `Staff ${id}`, ...sessions[id] } : null,
+      getSession: async (id: string) => sessions[id] ? { id, expires_at: Date.now() + 60000, created_at: Date.now(), last_seen_at: Date.now(), mfa_verified_at: Date.now(), user_id: `user-${id}`, email: `${id}@example.test`, display_name: `Staff ${id}`, ...sessions[id] } : null,
       getActiveUserByEmail: async () => null,
     },
     clientProfileRepository: { getByUserId: async () => null },
@@ -179,8 +179,7 @@ describe("researcher lockdown over HTTP", () => {
     expect(body.participants[0]).toMatchObject({ caseNumber: null, pseudonym: "STUDY-1A2B3C4D" });
     expect(body.participants[0].participantKey).toMatch(/^R-[0-9a-f]{20}$/);
 
-    const careView = await (await call("care-token", "/api/research/studies/study-1/participant-controls")).json() as { participants: Array<{ caseNumber: string | null; participantKey: string }> };
-    expect(careView.participants[0].caseNumber).toBe(`${CASE_NUMBER}-1`);
-    expect(careView.participants[0].participantKey).toBe(body.participants[0].participantKey);
+    // Navigators (care team) have no study-record capability, so the identified variant is gone.
+    expect((await call("care-token", "/api/research/studies/study-1/participant-controls")).status).toBe(403);
   });
 });

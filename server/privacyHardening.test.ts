@@ -24,6 +24,7 @@ function fakeRows(sql: string, params: unknown[] = []): unknown[] {
   if (text.includes("FROM zip_search_aggregates")) return [{ zip_code: "95354", count: 3 }, { zip_code: "95350", count: 40 }];
   if (text.includes("FROM referral_cases WHERE created_at >= ?")) return Array.from({ length: 3 }, (_, index) => ({ case_id: `case-${index}`, created_at: Date.now() - 10 * 86400000, housing_status: "unsheltered", sdoh_consent: 1 }));
   if (text.includes("FROM referral_access_outcomes o JOIN referral_cases c")) return Array.from({ length: 3 }, (_, index) => ({ case_id: `case-${index}`, outcome: "connected", barriers_json: "[]", housing_status_snapshot: "unsheltered", connected_at: Date.now() - 5 * 86400000, created_at: Date.now() - 5 * 86400000 }));
+  if (text.startsWith("SELECT id, agency_id, role, team FROM staff_memberships WHERE user_id = ?") && params[0] === "user-supervisor-token") return [{ id: "m-supervisor", agency_id: "agency-1", role: "supervisor", team: "care_coordinator" }];
   if (text.includes("FROM export_approvals WHERE id = ?")) { const row = state.approvals[String(params[0])]; return row ? [row] : []; }
   if (text.includes("FROM export_approvals WHERE requested_by = ?")) return Object.values(state.approvals);
   if (text.includes("FROM studies s JOIN study_memberships m") || text.startsWith("SELECT id FROM studies WHERE id = ?")) return [{ id: "study-1" }];
@@ -49,12 +50,14 @@ vi.mock("./db/repositories", () => {
     "care-token": { role: "researcher", specialist_role: "care_coordinator" },
     "admin-token": { role: "admin", specialist_role: null },
     "admin2-token": { role: "admin", specialist_role: null },
+    // PR 2: identified case exports belong to supervisors (own agency) and org admins.
+    "supervisor-token": { role: "researcher", specialist_role: "care_coordinator" },
     "client-token": { role: "client", specialist_role: null },
   };
   return {
     authRepository: {
       getSession: async (id: string) => {
-        if (sessions[id]) return { id, expires_at: Date.now() + 60000, user_id: `user-${id}`, email: `${id}@example.test`, display_name: `Staff ${id}`, ...sessions[id] };
+        if (sessions[id]) return { id, expires_at: Date.now() + 60000, created_at: Date.now(), last_seen_at: Date.now(), mfa_verified_at: Date.now(), user_id: `user-${id}`, email: `${id}@example.test`, display_name: `Staff ${id}`, ...sessions[id] };
         // A session the login route just created (64 hex characters).
         if (/^[0-9a-f]{64}$/.test(id)) return { id, expires_at: Date.now() + 60000, user_id: "user-login", email: "login@example.test", display_name: "Login Staff", role: "admin", specialist_role: null };
         return null;
@@ -67,7 +70,7 @@ vi.mock("./db/repositories", () => {
 });
 
 const approval = (id: string, overrides: Record<string, unknown> = {}) => {
-  state.approvals[id] = { id, export_type: "case-report-csv", scope_type: "agency", scope_id: "agency-1", status: "approved", requested_by: "user-care-token", requested_at: Date.now() - 1000, decided_by: "user-admin-token", decided_at: Date.now() - 500, used_at: null, reason: "Quarterly reconciliation", ...overrides };
+  state.approvals[id] = { id, export_type: "case-report-csv", scope_type: "agency", scope_id: "agency-1", status: "approved", requested_by: "user-supervisor-token", requested_at: Date.now() - 1000, decided_by: "user-admin-token", decided_at: Date.now() - 500, used_at: null, reason: "Quarterly reconciliation", ...overrides };
 };
 
 describe("privacy hardening over HTTP (staff workflow PR 1)", () => {
@@ -140,20 +143,23 @@ describe("privacy hardening over HTTP (staff workflow PR 1)", () => {
 
   describe("second-approver exports", () => {
     it("refuses the identified case CSV without an approval (403) and reads no cases", async () => {
-      const response = await call("care-token", "/api/staff/reports/export?agencyId=agency-1");
+      const response = await call("supervisor-token", "/api/staff/reports/export?agencyId=agency-1");
       expect(response.status).toBe(403);
       expect((await response.json()).code).toBe("export_approval_required");
+      // Navigators have no case export at all; supervisors only for their own agency.
+      expect((await call("care-token", "/api/staff/reports/export?agencyId=agency-1")).status).toBe(403);
+      expect((await (await call("supervisor-token", "/api/staff/reports/export?agencyId=agency-2")).json()).code).toBe("agency_scope");
     });
 
     it("refuses pending, self-approved, used, expired, other-person and other-scope approvals", async () => {
       approval("a-pending", { status: "pending", decided_by: null, decided_at: null });
-      approval("a-self", { decided_by: "user-care-token" });
+      approval("a-self", { decided_by: "user-supervisor-token" });
       approval("a-used", { used_at: Date.now() - 100 });
       approval("a-expired", { decided_at: Date.now() - 25 * 60 * 60 * 1000 });
       approval("a-other", { requested_by: "user-admin2-token" });
       approval("a-scope", { scope_id: "agency-2" });
       for (const id of ["a-pending", "a-self", "a-used", "a-expired", "a-other", "a-scope"]) {
-        const response = await call("care-token", `/api/staff/reports/export?approval=${id}&agencyId=agency-1`);
+        const response = await call("supervisor-token", `/api/staff/reports/export?approval=${id}&agencyId=agency-1`);
         expect(response.status, id).toBe(403);
       }
       expect(state.executed.filter(({ sql }) => sql.startsWith("UPDATE export_approvals"))).toEqual([]);
@@ -161,7 +167,7 @@ describe("privacy hardening over HTTP (staff workflow PR 1)", () => {
 
     it("exports one agency's cases once with a valid approval, marks it used, and audits it", async () => {
       approval("a-good");
-      const response = await call("care-token", "/api/staff/reports/export?approval=a-good&agencyId=agency-1");
+      const response = await call("supervisor-token", "/api/staff/reports/export?approval=a-good&agencyId=agency-1");
       expect(response.status).toBe(200);
       expect(await response.text()).toContain(CLIENT_NAME);
       const consumed = state.executed.find(({ sql }) => sql.startsWith("UPDATE export_approvals SET used_at"));
@@ -182,8 +188,10 @@ describe("privacy hardening over HTTP (staff workflow PR 1)", () => {
     it("lets staff request exports within their access, with a clean reason", async () => {
       const body = (value: Record<string, unknown>) => ({ method: "POST", body: JSON.stringify(value) });
       expect((await call("researcher-token", "/api/exports/requests", body({ exportType: "case-report-csv", agencyId: "agency-1", reason: "Quarterly reconciliation" }))).status).toBe(403);
-      expect((await call("care-token", "/api/exports/requests", body({ exportType: "case-report-csv", agencyId: "agency-1", reason: "Call 209-555-0199 about it" }))).status).toBe(400);
-      expect((await call("care-token", "/api/exports/requests", body({ exportType: "case-report-csv", reason: "Quarterly reconciliation" }))).status).toBe(400);
+      expect((await call("supervisor-token", "/api/exports/requests", body({ exportType: "case-report-csv", agencyId: "agency-1", reason: "Call 209-555-0199 about it" }))).status).toBe(400);
+      expect((await call("supervisor-token", "/api/exports/requests", body({ exportType: "case-report-csv", reason: "Quarterly reconciliation" }))).status).toBe(400);
+      expect((await call("care-token", "/api/exports/requests", body({ exportType: "case-report-csv", agencyId: "agency-1", reason: "Quarterly reconciliation" }))).status).toBe(403);
+      expect((await call("supervisor-token", "/api/exports/requests", body({ exportType: "case-report-csv", agencyId: "agency-2", reason: "Quarterly reconciliation" }))).status).toBe(403);
       const created = await call("researcher-token", "/api/exports/requests", body({ exportType: "research-study-csv", studyId: "study-1", reason: "Interim analysis for the steering group" }));
       expect(created.status).toBe(201);
       expect(state.executed.some(({ sql }) => sql.startsWith("INSERT INTO export_approvals"))).toBe(true);
@@ -231,7 +239,7 @@ describe("privacy hardening over HTTP (staff workflow PR 1)", () => {
       expect((await call("care-token", "/api/staff/cases")).status).toBe(200);
       const rows = audits("CASE_LIST_VIEWED");
       expect(rows).toHaveLength(1);
-      expect(rows[0].params.slice(1, 4)).toEqual(["user-care-token", "researcher", "care_team"]);
+      expect(rows[0].params.slice(1, 4)).toEqual(["user-care-token", "navigator", "care_team"]);
       expect(rows[0].params[11]).toBe("test-build-001");
       await call("client-token", "/api/cases/mine");
       expect(audits()).toHaveLength(1);
