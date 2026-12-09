@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./Home";
 import { LiveAnnouncer, SkipLink } from "../lib/a11y";
 import providers from "../data/providers.json";
+import { RETIRED_FIELD_PATTERN, RETIRED_SCORE_COLUMN } from "../../../shared/retiredFields";
 
 // Brief (c)1, (c)2, (c)3, (c)6, (c)11, (c)12, (e)2, (e)3.
 
@@ -155,7 +156,7 @@ describe("honest record details", () => {
     expect(fallback.querySelector('a[href="tel:211"]')).not.toBeNull();
 
     // No retired score anywhere on the client view.
-    expect(container.textContent).not.toMatch(/HSAI/i);
+    expect(container.textContent).not.toMatch(RETIRED_FIELD_PATTERN);
 
     let results!: axe.AxeResults;
     await act(async () => { results = await axe.run(container, AXE_OPTIONS); });
@@ -190,14 +191,13 @@ describe("honest record details", () => {
 describe("retired features stay out of the client view (brief (e)2, (e)3)", () => {
   const clientSources = ["../pages/Home.tsx", "../components/ClientDirectory.tsx", "../components/GuidedAccess.tsx", "../components/ZipShiftMap.tsx", "../components/CountyResourceDirectory.tsx", "../components/ClientQuickGuideModal.tsx", "../components/ReferralDestinationFlow.tsx", "../components/IntakeFormFlow.tsx"];
 
-  it("never shows or ranks by the HSAI score, and has no adaptive branch", () => {
+  it("never shows or ranks by the retired score, and has no adaptive branch", () => {
     for (const path of clientSources) {
       const source = readSource(path);
       const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-      expect(code, path).not.toMatch(/hsai/i);
-      expect(code, path).not.toMatch(/adaptiveBranch|adaptive_branch/);
+      expect(code, path).not.toMatch(RETIRED_FIELD_PATTERN);
     }
-    for (const record of providers as Array<Record<string, unknown>>) expect(record).not.toHaveProperty("hsai_score");
+    for (const record of providers as Array<Record<string, unknown>>) expect(record).not.toHaveProperty(RETIRED_SCORE_COLUMN);
   });
 
   it("keeps uploads out of the client intake path", () => {

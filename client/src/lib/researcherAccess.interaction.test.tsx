@@ -54,7 +54,7 @@ describe("research-only accounts in the client UI", () => {
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === "/api/auth/me") return Promise.resolve(jsonResponse({ user: { id: "r-1", displayName: "Research Analyst", email: "r@example.test", role: "researcher", specialistRole: null } }));
-      if (url === "/api/staff/reports/summary") return Promise.resolve(jsonResponse({ summary: { totalCases: 0, openCases: 0, completedCases: 0, completionRate: 0, totalDirectoryResources: 0, verifiedDirectoryResources: 0, averageHsai: 0 }, byStatus: {}, events: [] }));
+      if (url === "/api/staff/reports/summary") return Promise.resolve(jsonResponse({ summary: { totalCases: 0, openCases: 0, completedCases: 0, completionRate: 0, totalDirectoryResources: 0, verifiedDirectoryResources: 0 }, byStatus: {}, events: [] }));
       if (url === "/api/staff/reports/zip-demand") return Promise.resolve(jsonResponse({ periodDays: 90, minimumCohort: 3, demand: [], methodology: "" }));
       if (url === "/api/staff/reports/field-test") return Promise.resolve(jsonResponse({ periodDays: 30, privacy: "", events: [], history: [] }));
       return Promise.resolve(jsonResponse({ error: `Unexpected request: ${url}` }, 500));

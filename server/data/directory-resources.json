@@ -8,7 +8,6 @@
     "address": "830 Scenic Dr, Modesto, CA 95354",
     "phone": "(209) 558-7515",
     "verified": true,
-    "hsaiScore": 8.4,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -30,7 +29,6 @@
     "address": "1120 Oakdale Rd, Modesto, CA 95355",
     "phone": "(209) 526-9494",
     "verified": true,
-    "hsaiScore": 8.9,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -52,7 +50,6 @@
     "address": "1400 Kansas Ave, Modesto, CA 95351",
     "phone": "(209) 578-4144",
     "verified": true,
-    "hsaiScore": 6.8,
     "transitBurden": "Moderate",
     "requiredDocs": [
       "Photo ID (or intake exception)"
@@ -73,7 +70,6 @@
     "address": "251 E Hackett Rd, Modesto, CA 95358",
     "phone": "(209) 558-2500",
     "verified": true,
-    "hsaiScore": 7.2,
     "transitBurden": "Moderate",
     "requiredDocs": [
       "Photo ID",
@@ -96,7 +92,6 @@
     "address": "1220 15th St, Modesto, CA 95354",
     "phone": "(209) 522-3209",
     "verified": true,
-    "hsaiScore": 7,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -118,7 +113,6 @@
     "address": "1509 Yosemite Blvd, Modesto, CA 95354",
     "phone": "(209) 525-6280",
     "verified": false,
-    "hsaiScore": 6.1,
     "transitBurden": "Moderate",
     "requiredDocs": [
       "Photo ID",
@@ -140,7 +134,6 @@
     "address": "4368 Spyres Way, Modesto, CA 95356",
     "phone": "(209) 578-6300",
     "verified": true,
-    "hsaiScore": 7.9,
     "transitBurden": "High",
     "requiredDocs": [
       "Photo ID"
@@ -161,7 +154,6 @@
     "address": "820 Scenic Dr, Modesto, CA 95354",
     "phone": "(209) 558-8020",
     "verified": true,
-    "hsaiScore": 8.1,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -184,7 +176,6 @@
     "address": "1012 11th St, Modesto, CA 95354",
     "phone": "(209) 577-3811",
     "verified": true,
-    "hsaiScore": 6.5,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -206,7 +197,6 @@
     "address": "Confidential Location – Modesto, CA",
     "phone": "(209) 526-4357",
     "verified": true,
-    "hsaiScore": 7.6,
     "transitBurden": "Low",
     "requiredDocs": [
       "None required for crisis line"
@@ -227,7 +217,6 @@
     "address": "800 Scenic Dr, Modesto, CA 95354",
     "phone": "(209) 525-6200",
     "verified": true,
-    "hsaiScore": 7.3,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -249,7 +238,6 @@
     "address": "523 E Whitmore Ave, Modesto, CA 95358",
     "phone": "(209) 523-6209",
     "verified": true,
-    "hsaiScore": 8.6,
     "transitBurden": "Low",
     "requiredDocs": [
       "None required"
@@ -270,7 +258,6 @@
     "address": "1601 River Bank Rd, Modesto, CA 95351",
     "phone": "(209) 558-7770",
     "verified": true,
-    "hsaiScore": 7.8,
     "transitBurden": "Moderate",
     "requiredDocs": [
       "DD-214 (discharge papers)",
@@ -292,7 +279,6 @@
     "address": "1601 Carver Rd, Modesto, CA 95350",
     "phone": "(209) 522-3320",
     "verified": false,
-    "hsaiScore": 6.4,
     "transitBurden": "Moderate",
     "requiredDocs": [
       "Photo ID",
@@ -314,7 +300,6 @@
     "address": "1800 Standiford Ave, Modesto, CA 95350",
     "phone": "(209) 558-8698",
     "verified": true,
-    "hsaiScore": 7.5,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -336,7 +321,6 @@
     "address": "1801 Colorado Ave, Turlock, CA 95380",
     "phone": "(209) 668-6674",
     "verified": true,
-    "hsaiScore": 8.7,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -358,7 +342,6 @@
     "address": "900 Marshall St, Turlock, CA 95380",
     "phone": "(209) 632-7671",
     "verified": true,
-    "hsaiScore": 8.3,
     "transitBurden": "Low",
     "requiredDocs": [
       "None required"
@@ -379,7 +362,6 @@
     "address": "628 S 3rd St, Turlock, CA 95380",
     "phone": "(209) 634-8631",
     "verified": true,
-    "hsaiScore": 6.6,
     "transitBurden": "Moderate",
     "requiredDocs": [
       "Photo ID (or intake exception)"
@@ -400,7 +382,6 @@
     "address": "1523 N Golden State Blvd, Turlock, CA 95380",
     "phone": "(209) 558-2500",
     "verified": true,
-    "hsaiScore": 7.1,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -423,7 +404,6 @@
     "address": "1024 Marshall St, Turlock, CA 95380",
     "phone": "(209) 664-2160",
     "verified": true,
-    "hsaiScore": 8,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -446,7 +426,6 @@
     "address": "1030 Delbon Ave, Turlock, CA 95380",
     "phone": "(209) 667-5220",
     "verified": true,
-    "hsaiScore": 7.4,
     "transitBurden": "Moderate",
     "requiredDocs": [
       "Photo ID",
@@ -468,7 +447,6 @@
     "address": "2828 N Berkeley Ave, Turlock, CA 95382",
     "phone": "(209) 634-2244",
     "verified": false,
-    "hsaiScore": 6.9,
     "transitBurden": "Moderate",
     "requiredDocs": [
       "None required"
@@ -489,7 +467,6 @@
     "address": "1524 N Golden State Blvd, Turlock, CA 95380",
     "phone": "(209) 664-1300",
     "verified": true,
-    "hsaiScore": 7.2,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -511,7 +488,6 @@
     "address": "2011 Colorado Ave, Turlock, CA 95380",
     "phone": "(209) 578-6300",
     "verified": true,
-    "hsaiScore": 7.7,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID"
@@ -532,7 +508,6 @@
     "address": "Confidential Location – Turlock, CA",
     "phone": "(209) 526-4357",
     "verified": true,
-    "hsaiScore": 7.4,
     "transitBurden": "Low",
     "requiredDocs": [
       "None required for crisis line"
@@ -553,7 +528,6 @@
     "address": "1245 Fulkerth Rd, Turlock, CA 95380",
     "phone": "(209) 668-4210",
     "verified": false,
-    "hsaiScore": 6.3,
     "transitBurden": "Moderate",
     "requiredDocs": [
       "Photo ID",
@@ -575,7 +549,6 @@
     "address": "1401 N Central Ave, Turlock, CA 95380",
     "phone": "(209) 668-5324",
     "verified": true,
-    "hsaiScore": 7.6,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -597,7 +570,6 @@
     "address": "1523 N Golden State Blvd, Turlock, CA 95380",
     "phone": "(209) 558-7770",
     "verified": true,
-    "hsaiScore": 7.5,
     "transitBurden": "Low",
     "requiredDocs": [
       "DD-214 (discharge papers)",
@@ -619,7 +591,6 @@
     "address": "250 N Broadway, Turlock, CA 95380",
     "phone": "(209) 577-3811",
     "verified": true,
-    "hsaiScore": 6.4,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",
@@ -641,7 +612,6 @@
     "address": "445 S Rose Ave, Turlock, CA 95380",
     "phone": "(209) 632-5051",
     "verified": false,
-    "hsaiScore": 6.7,
     "transitBurden": "Low",
     "requiredDocs": [
       "Photo ID",

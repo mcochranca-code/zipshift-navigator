@@ -30,6 +30,7 @@ import { SESSION_KEYS, analyticsSessionKey, clearAllSessionData, purgeLegacyDevi
 import { ACCESS_BARRIERS, ACCESS_BARRIER_LABELS, type AccessBarrier } from "../../../shared/accessOutcomes";
 import { isSafetySearch, withoutSensitiveLocations } from "../../../shared/sensitiveLocations";
 import { findLikelyIdentifiers } from "../../../shared/privacyText";
+import { INTAKE_SITUATION_MAX, intakeTextMessage, validateIntakeText } from "../../../shared/intakeText";
 import { dataAsOf, formatAsOf, useOnlineStatus } from "../lib/offline";
 import ReferralStatusCheck from "../components/ReferralStatusCheck";
 import StepTracker from "../components/StepTracker";
@@ -749,9 +750,13 @@ export default function Home() {
 
   const submitAor = async () => {
     if (!aorData.consent || !aorData.needs.length) return;
+    // Same free-text rules as the API (brief (e)5): no identifiers in "tell us more", 500 characters, no placeholder name.
+    const intakePhone = contactNeedsPhone(aorData.contactPreference || null) ? aorData.phone : null;
+    const intakeCheck = validateIntakeText({ name: aorData.name, phone: intakePhone, situation: aorData.situation });
+    if (!intakeCheck.ok) { setAorSubmitError(intakeTextMessage(intakeCheck.error, language === "es" ? "es" : "en")); return; }
     setAorSubmitting(true); setAorSubmitError("");
     try {
-      const response = await fetch("/api/intake", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ name: aorData.name.trim() || "ZipShift client", phone: contactNeedsPhone(aorData.contactPreference || null) ? aorData.phone : null, situation: aorData.situation, needs: aorData.needs, consent: aorData.consent, providerId: selectedProvider?.record_id, handoff: aorHandoff, contactPreference: aorData.contactPreference || null, housingStatus: aorData.sdohConsent ? aorData.housingStatus || null : null, sdohConsent: aorData.sdohConsent && Boolean(aorData.housingStatus) }) });
+      const response = await fetch("/api/intake", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ name: intakeCheck.value.name, phone: intakeCheck.value.phone, situation: intakeCheck.value.situation, language, needs: aorData.needs, consent: aorData.consent, providerId: selectedProvider?.record_id, handoff: aorHandoff, contactPreference: aorData.contactPreference || null, housingStatus: aorData.sdohConsent ? aorData.housingStatus || null : null, sdohConsent: aorData.sdohConsent && Boolean(aorData.housingStatus) }) });
       const text = await response.text();
       let body: { error?: string; referralId?: string } = {};
       try { body = text ? JSON.parse(text) : {}; } catch { body = {}; }
@@ -1955,13 +1960,14 @@ export default function Home() {
                   </div>
                   <div style={{ marginBottom: 16 }}>
                     <div style={{ fontWeight: 600, fontSize: 14, color: fg, marginBottom: 8 }}>{language === "es" ? "Cuéntenos un poco más (opcional)" : "Tell us a little more (optional)"}</div>
-                    <textarea value={aorData.situation} onChange={(e) => setAorData((prev) => ({ ...prev, situation: e.target.value }))}
+                    <textarea value={aorData.situation} maxLength={INTAKE_SITUATION_MAX} aria-describedby="zs-aor-situation-hint" onChange={(e) => setAorData((prev) => ({ ...prev, situation: e.target.value }))}
                       placeholder={language === "es" ? "No escriba nombres, teléfonos ni números de identificación." : "Don't write names, phone numbers, or ID numbers."}
                       style={{
                         width: "100%", minHeight: 100, padding: "12px", borderRadius: 10,
                         border: `1px solid ${borderColor}`, background: cardBg, color: fg,
                         fontSize: 14, resize: "vertical", boxSizing: "border-box",
                       }} />
+                    <div id="zs-aor-situation-hint" style={{ fontSize: 12, color: subFg, marginTop: 4 }}>{aorData.situation.length}/{INTAKE_SITUATION_MAX} · {language === "es" ? "Sin teléfonos, correos ni números de identificación." : "No phone numbers, emails, or ID numbers."}</div>
                   </div>
                   <button onClick={() => setAorStep(1)} disabled={aorData.needs.length === 0}
                     style={{

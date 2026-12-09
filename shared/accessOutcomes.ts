@@ -1,3 +1,4 @@
+import { MIN_CELL_SIZE, complementarySuppress, suppressCount, type SuppressedCount } from "./smallCells";
 /**
  * Access-outcome and housing-status vocabulary shared by the client, the API
  * and the de-identified research reports.
@@ -178,8 +179,9 @@ export function referralFollowUpState(record: { status: string; priority: string
 }
 
 // ── De-identified aggregate report ─────────────────────────────────────────
-/** Cells with fewer than this many people are suppressed (CMS cell-size rule). */
-export const MIN_CELL_SIZE = 11;
+// Cell-size rule and suppression live in the shared helper (shared/smallCells.ts).
+export { MIN_CELL_SIZE };
+export type { SuppressedCount };
 
 export type OutcomeReportRow = {
   housingStatus: HousingStatus | null;
@@ -189,7 +191,6 @@ export type OutcomeReportRow = {
   connectedAt: number | null;
 };
 
-export type SuppressedCount = { value: number | null; suppressed: boolean };
 
 export type HousingGroupReport = {
   housingStatus: HousingStatus | "not_recorded";
@@ -214,7 +215,7 @@ export type AccessOutcomeReport = {
 };
 
 function cell(value: number, min: number): SuppressedCount {
-  return value > 0 && value < min ? { value: null, suppressed: true } : { value, suppressed: false };
+  return suppressCount(value, min);
 }
 
 function median(values: number[]) {
@@ -238,21 +239,6 @@ function summarize(rows: OutcomeReportRow[], min: number) {
     connectionRate: rateVisible ? Math.round((connected.length / withOutcome.length) * 1000) / 10 : null,
     medianDaysToConnection: days.length >= min ? Math.round((median(days) as number) * 10) / 10 : null,
   };
-}
-
-/**
- * Applies complementary suppression to a set of cells that sum to a visible
- * total: if exactly one cell is suppressed, the next-smallest non-zero cell is
- * also suppressed so the hidden value cannot be recovered by subtraction.
- */
-function complementarySuppress(cells: SuppressedCount[], totalVisible: boolean) {
-  if (!totalVisible) return;
-  const suppressed = cells.filter((item) => item.suppressed).length;
-  if (suppressed !== 1) return;
-  const candidate = cells
-    .filter((item) => !item.suppressed && (item.value ?? 0) > 0)
-    .sort((a, b) => (a.value ?? 0) - (b.value ?? 0))[0];
-  if (candidate) { candidate.value = null; candidate.suppressed = true; }
 }
 
 /** Builds the de-identified, small-cell-suppressed access outcome report. */
