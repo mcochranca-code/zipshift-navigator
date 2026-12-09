@@ -2,7 +2,7 @@
 
 ## Ceramic YellowBook Encounter Module
 - [x] Add protected Ceramic-style YellowBook encounter workspace linked to cases and referrals
-- [x] Add Chief Complaint, HSAI Progress, Encounter, Plan, patient details, and encounter action surfaces
+- [x] Add Chief Complaint, Encounter, Plan, patient details, and encounter action surfaces
 - [x] Add adaptive intake branching, privacy mode, pause-safe persistence, and PDF export
 - [x] Define Stanislaus County intake-form digitization scope and source provenance
 

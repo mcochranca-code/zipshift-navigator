@@ -7,7 +7,12 @@ import { fileURLToPath } from "node:url";
 import directoryResources from "./data/directory-resources.json";
 import providersData from "../client/src/data/providers.json";
 import { hashPassword, validateEmail, validateLogicalAge, validatePassword, verifyPassword } from "./authUtils";
-import { COVERED_ZIPS, isCoveredZip, presentAggregateDemand } from "./zipAnalytics";
+import { COVERED_ZIPS, isCoveredZip } from "./zipAnalytics";
+import { buildFieldTestReport, buildSummaryReport, buildZipDemandReport } from "./privacyReports";
+import { classifyAuditedRequest, recordAccessAudit } from "./accessAudit";
+import { EXPORT_TYPES, canDecideExportRequest, checkExportApproval, parseExportRequest, presentExportRequest, type ExportApprovalRow, type ExportType } from "./exportApprovals";
+import { currentBuildId } from "./buildInfo";
+import { intakeTextMessage, validateIntakeText } from "../shared/intakeText";
 import { canRecordAccessOutcome, createCaseCsv, hasWorkspaceAccess, isCasePriority, isCaseStatus, normalizeClientProfile } from "./workflowRules";
 import { ACCESS_BARRIERS, accessOutcomeReportToCsv, buildAccessOutcomeReport, isAccessBarrier, isContactPreference, normalizeHousingStatus, referralFollowUpState, validateAccessOutcome, MIN_CELL_SIZE, type AccessOutcomeInput, type OutcomeSource } from "../shared/accessOutcomes";
 import { toOutcomeReportRows, type CaseOutcomeSourceRow, type OutcomeLedgerSourceRow } from "./accessOutcomeReport";
@@ -120,7 +125,6 @@ interface DirectoryRecord {
   address: string | null;
   phone: string | null;
   verified: boolean;
-  hsaiScore: number | null;
   transitBurden: string | null;
   requiredDocs: string[];
   latitude: number | null;
@@ -591,9 +595,6 @@ function normalizeYellowBook(row: RowDataPacket) {
     narrative: row.narrative || "",
     encounterStatus: row.encounter_status || "active",
     privacyMode: Boolean(row.privacy_mode),
-    adaptiveBranch: row.adaptive_branch || "general-navigation",
-    hsaiScore: row.hsai_score === null || row.hsai_score === undefined ? null : Number(row.hsai_score),
-    hsaiDomains: parseJson<Record<string, number>>(row.hsai_domains_json, { housing: 0, health: 0, safety: 0, access: 0 }),
     encounter: parseJson<Record<string, string>>(row.encounter_json, { question: "What would make the next 72 hours safer or more stable?", response: "", barriers: "" }),
     plan: parseJson<Record<string, string>>(row.plan_json, { immediate: "", followUp: "", referral: "" }),
     updatedAt: Number(row.updated_at),
@@ -611,12 +612,12 @@ async function importDirectoryOnce() {
     const canonicalProvider = findCanonicalProvider(record);
     await db.execute(
       `INSERT IGNORE INTO directory_resources
-       (id, source_id, canonical_provider_id, name, category, city, zip, address, phone, verified, hsai_score, transit_burden,
+       (id, source_id, canonical_provider_id, name, category, city, zip, address, phone, verified, transit_burden,
         required_docs_json, latitude, longitude, intake_notes, access_outcome, service_notes, source, imported_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         randomUUID(), record.sourceId, canonicalProvider?.record_id || null, record.name, record.category, record.city, record.zip, record.address,
-        record.phone, record.verified, record.hsaiScore, record.transitBurden, JSON.stringify(record.requiredDocs),
+        record.phone, record.verified, record.transitBurden, JSON.stringify(record.requiredDocs),
         record.latitude, record.longitude, record.intakeNotes, record.accessOutcome, record.serviceNotes,
         record.source, importedAt,
       ]
@@ -673,6 +674,18 @@ async function hasAdmin() {
   return Number(rows[0]?.count || 0) > 0;
 }
 
+/** What a case-created event records about the intake: no name, phone or free text. */
+function intakeEventSummary(intake: Record<string, unknown>) {
+  return {
+    needs: Array.isArray(intake.needs) ? intake.needs.map(String).slice(0, 12) : [],
+    consent: Boolean(intake.consent),
+    hasName: Boolean(intake.name),
+    hasPhone: Boolean(intake.phone),
+    hasSituation: Boolean(intake.situation),
+    handoff: Boolean(intake.handoff),
+  };
+}
+
 async function createCase({
   clientId,
   providerId,
@@ -708,9 +721,10 @@ async function createCase({
     // New referrals land in the default agency until intake routing by agency exists; a supervisor assigns them.
     [id, caseNumber, clientId || null, providerId || null, studyId || null, protocolVersionId || null, serviceCategory, priority, JSON.stringify(intake), housingStatus, housingStatus ? createdAt : null, sdohConsent, contactPreference, DEFAULT_AGENCY_ID, createdAt, createdAt]
   );
+  // The timeline event carries no copy of the intake's name, phone or free text.
   await db.execute(
-    "INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    [randomUUID(), id, clientId || null, eventType, JSON.stringify(intake), "Case created from a service request.", createdAt]
+    "INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, build_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    [randomUUID(), id, clientId || null, eventType, JSON.stringify(intakeEventSummary(intake)), "Case created from a service request.", currentBuildId(), createdAt]
   );
   if (clientId) {
     await syncCaseMilestone({ caseId: id, actorUserId: clientId, actorRole: "client", milestoneType: "intake", assignedTeam: "intake_specialist", title: "Referral received", summary: "Initial referral intake is ready for review.", status: "open", source: { eventType } });
@@ -731,8 +745,8 @@ async function recordAccessOutcome({ caseId, value, source, actorUserId, actorRo
     // The case timeline is visible to the client, so the note stays neutral and
     // the barrier codes live in event data rather than free text.
     await connection.execute(
-      "INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [randomUUID(), caseId, actorUserId, source === "client" ? "ACCESS_OUTCOME_SELF_REPORTED" : "ACCESS_OUTCOME_RECORDED", JSON.stringify({ outcome: value.outcome, barriers: value.barriers, source }), "Referral follow-up recorded.", createdAt]
+      "INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, build_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [randomUUID(), caseId, actorUserId, source === "client" ? "ACCESS_OUTCOME_SELF_REPORTED" : "ACCESS_OUTCOME_RECORDED", JSON.stringify({ outcome: value.outcome, barriers: value.barriers, source }), "Referral follow-up recorded.", currentBuildId(), createdAt]
     );
   });
   await syncCaseMilestone({ caseId, actorUserId, actorRole, milestoneType: "follow_up", assignedTeam: "care_coordinator", title: value.outcome === "connected" ? "Connected to service" : value.outcome === "lost_contact" ? "Lost contact — outreach needed" : "Not connected — barrier to resolve", summary: "Access outcome recorded from referral follow-up.", status: value.outcome === "connected" ? "completed" : "blocked", source: { source: "access_outcome", outcome: value.outcome } });
@@ -773,6 +787,35 @@ function publicOrigin(req: Request) {
 
 function apiPath(req: Request) {
   return (req.originalUrl || req.url).split("?")[0].replace(/\/+$/, "") || "/";
+}
+
+/** Writes the access_audit row for a finished request, when the request is an auditable access. */
+async function writeAccessAudit(req: Request, res: Response) {
+  const classification = classifyAuditedRequest(req.method, apiPath(req), res.statusCode);
+  if (!classification) return;
+  let session = await getSession(req).catch(() => null);
+  if (!session && classification.action === "LOGIN_SUCCEEDED") {
+    // The new session is only in the Set-Cookie header at this point.
+    const header = res.getHeader("set-cookie");
+    const cookies = (Array.isArray(header) ? header : header ? [String(header)] : []).join("; ");
+    const sessionId = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`).exec(cookies)?.[1];
+    const row = sessionId ? await authRepository.getSession(decodeURIComponent(sessionId), now()).catch(() => null) : null;
+    if (row) session = { id: row.id, expiresAt: Number(row.expires_at), user: { id: row.user_id, email: row.email, displayName: row.display_name, role: row.role as Role, specialistRole: (row.specialist_role as SpecialistRole | null) || null }, staff: null, mfaVerified: Boolean(row.mfa_verified_at) };
+  }
+  if (classification.staffOnly && (!session || session.user.role === "client")) return;
+  const reason = classification.action === "BREAK_GLASS" && typeof req.body?.reason === "string" ? req.body.reason : null;
+  await recordAccessAudit(db, {
+    action: classification.action,
+    actorUserId: session?.user.id ?? null,
+    actorRole: session?.staff?.role ?? session?.user.role ?? null,
+    accessTier: session ? accessTier(session.user) : null,
+    targetType: classification.targetType,
+    // Break-glass names its case in the body (POST /api/staff/break-glass { caseId, reason }).
+    targetId: classification.targetId ?? (classification.action === "BREAK_GLASS" && typeof req.body?.caseId === "string" ? req.body.caseId.slice(0, 64) : null),
+    reason,
+    httpMethod: req.method.toUpperCase(),
+    httpStatus: res.statusCode,
+  }, now());
 }
 
 /**
@@ -890,6 +933,23 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       const code = error instanceof DatabaseUnavailableError ? error.code : "db_unavailable";
       res.status(503).json({ error: "The database is temporarily unavailable. Please try again shortly.", code });
     }
+  });
+
+  // Append-only access audit (spec §6): identified case views, exports and approvals, break-glass,
+  // account/role/MFA/invite changes, and sign-ins. The row is written before the response ends,
+  // so it is not lost when a serverless function is frozen after replying.
+  app.use("/api", (req, res, next) => {
+    const originalEnd = res.end.bind(res) as (...args: unknown[]) => Response;
+    let ending = false;
+    (res as unknown as { end: (...args: unknown[]) => Response }).end = (...args: unknown[]) => {
+      if (ending) return res;
+      ending = true;
+      writeAccessAudit(req, res)
+        .catch((error) => console.error("ZipShift access audit write failed", error instanceof Error ? error.message : error))
+        .finally(() => originalEnd(...args));
+      return res;
+    };
+    next();
   });
 
   // Least privilege for research-only accounts, enforced before any handler:
@@ -1270,7 +1330,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const viewer = await getSession(req);
     const showSensitive = Boolean(viewer && canAccessIdentifiedData(viewer.user));
     // Sensitive-location services are hidden unless care-team staff are signed in (Privacy 5), and the retired
-    // HSAI score is never sent to clients (brief (e)2).
+    // No provider score is stored or sent; the retired score was removed (brief (e)2).
     res.json({ resources: rows.filter((row) => showSensitive || !isSensitiveLocation(row as unknown as Record<string, unknown>)).map((row) => ({
       id: row.id, sourceId: row.source_id, name: row.name, category: row.category, city: row.city, zip: row.zip,
       canonicalProviderId: row.canonical_provider_id || null,
@@ -1362,7 +1422,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const sessionKey = typeof req.body?.sessionKey === "string" && /^[a-zA-Z0-9_-]{12,80}$/.test(req.body.sessionKey) ? req.body.sessionKey : null;
     const metadata = req.body?.metadata && typeof req.body.metadata === "object" && !Array.isArray(req.body.metadata) ? req.body.metadata : {};
     if (!FIELD_TEST_EVENT_TYPES.includes(eventType as typeof FIELD_TEST_EVENT_TYPES[number])) return res.status(400).json({ error: "Unsupported field-test event." });
-    await db.execute("INSERT INTO field_test_events (id, event_type, resource_id, session_key, metadata_json, created_at) VALUES (?, ?, ?, ?, ?, ?)", [randomUUID(), eventType, resourceId, sessionKey, JSON.stringify(metadata), now()]);
+    await db.execute("INSERT INTO field_test_events (id, event_type, resource_id, session_key, metadata_json, build_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), eventType, resourceId, sessionKey, JSON.stringify(metadata), currentBuildId(), now()]);
     res.status(204).end();
   });
 
@@ -1370,32 +1430,20 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireRole(req, res, ["admin", "researcher"]);
     if (!session) return;
     const periodDays = 30;
-    const periodStart = now() - periodDays * 24 * 60 * 60 * 1000;
+    const nowMs = now();
+    const periodStart = nowMs - periodDays * 24 * 60 * 60 * 1000;
     const [rows, historyRows] = await Promise.all([
       db.query<RowDataPacket[]>("SELECT event_type, COUNT(*) AS event_count, COUNT(DISTINCT NULLIF(session_key, '')) AS participant_count FROM field_test_events WHERE created_at >= ? GROUP BY event_type ORDER BY event_count DESC", [periodStart]),
       db.query<RowDataPacket[]>("SELECT event_type, created_at FROM field_test_events WHERE created_at >= ? ORDER BY created_at ASC", [periodStart]),
     ]);
-    const daily = new Map<string, { guidedStart: number; guidedCompletion: number; guidedDropoff: number }>();
-    for (const row of historyRows[0]) {
-      const date = new Date(Number(row.created_at)).toISOString().slice(0, 10);
-      const current = daily.get(date) || { guidedStart: 0, guidedCompletion: 0, guidedDropoff: 0 };
-      if (row.event_type === "guided_start") current.guidedStart += 1;
-      if (row.event_type === "guided_completion") current.guidedCompletion += 1;
-      if (row.event_type === "guided_dropoff") current.guidedDropoff += 1;
-      daily.set(date, current);
-    }
-    const history: Array<{ date: string; guidedStart: number; guidedCompletion: number; guidedDropoff: number; completionRate: number; dropoffRate: number }> = [];
-    const cursor = new Date(periodStart);
-    cursor.setUTCHours(0, 0, 0, 0);
-    const end = new Date(now());
-    end.setUTCHours(0, 0, 0, 0);
-    while (cursor <= end) {
-      const date = cursor.toISOString().slice(0, 10);
-      const values = daily.get(date) || { guidedStart: 0, guidedCompletion: 0, guidedDropoff: 0 };
-      history.push({ date, ...values, completionRate: values.guidedStart ? Math.round((values.guidedCompletion / values.guidedStart) * 100) : 0, dropoffRate: values.guidedStart ? Math.round((values.guidedDropoff / values.guidedStart) * 100) : 0 });
-      cursor.setUTCDate(cursor.getUTCDate() + 1);
-    }
-    res.json({ periodDays, privacy: "Counts only; no IP address, account ID, or free-text identity is stored.", events: rows[0].map((row) => ({ eventType: row.event_type, count: Number(row.event_count), participants: Number(row.participant_count) })), history });
+    // Small cells (1–10) are suppressed by the shared helper (spec §6).
+    res.json(buildFieldTestReport({
+      periodDays,
+      periodStart,
+      nowMs,
+      eventCounts: rows[0].map((row) => ({ eventType: String(row.event_type), count: Number(row.event_count), participants: Number(row.participant_count) })),
+      eventTimes: historyRows[0].map((row) => ({ eventType: String(row.event_type), createdAt: Number(row.created_at) })),
+    }));
   });
 
   app.get("/api/staff/reports/zip-demand", async (req, res) => {
@@ -1404,20 +1452,22 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const [rows] = await db.query<RowDataPacket[]>(
       "SELECT zip_code, SUM(search_count) AS count FROM zip_search_aggregates WHERE search_date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY) GROUP BY zip_code ORDER BY count DESC"
     );
-    // Counts below three are deliberately suppressed to avoid disclosing small cohorts.
+    // Counts of 1–10 are suppressed by the shared small-cell helper (spec §6).
     res.json({
       periodDays: 90,
-      minimumCohort: 3,
-      demand: rows.map((row) => presentAggregateDemand(row.zip_code, Number(row.count))),
-      methodology: "Aggregate covered-ZIP selections only; no IP address, session ID, account ID, or search terms are stored with this metric.",
+      ...buildZipDemandReport(rows.map((row) => ({ zipCode: String(row.zip_code), count: Number(row.count) }))),
+      methodology: "Aggregate covered-ZIP selections only; no IP address, session ID, account ID, or search terms are stored with this metric. Counts from 1 to 10 are suppressed.",
     });
   });
 
   app.post("/api/intake", async (req, res) => {
     const { name, phone, situation, needs, consent, providerId, priority, handoff, studyId, protocolVersionId, researchConsentDocumentId, housingStatus, sdohConsent, contactPreference } = req.body as Record<string, unknown>;
-    if (!name || !consent || !Array.isArray(needs) || needs.length === 0) {
-      return res.status(400).json({ error: "Name, requested services, and consent are required." });
+    if (!consent || !Array.isArray(needs) || needs.length === 0) {
+      return res.status(400).json({ error: "Requested services and consent are required." });
     }
+    // Free text is capped and refused when it carries identifiers; no placeholder name (brief (e)5).
+    const intakeText = validateIntakeText({ name, phone, situation });
+    if (!intakeText.ok) return res.status(400).json({ error: intakeTextMessage(intakeText.error, req.body?.language === "es" ? "es" : "en"), field: intakeText.error.field, code: intakeText.error.code });
     const session = await getSession(req);
     let validatedStudyId: string | null = null;
     let validatedProtocolVersionId: string | null = null;
@@ -1439,7 +1489,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       protocolVersionId: validatedProtocolVersionId,
       serviceCategory: String(needs[0]),
       priority: CASE_PRIORITIES.includes(priority as CasePriority) ? (priority as CasePriority) : "standard",
-      intake: { name, phone: phone || null, situation: situation || null, needs, consent: Boolean(consent), researchConsentDocumentId: researchConsentDocumentId || null, handoff: handoff && typeof handoff === "object" ? handoff : null },
+      intake: { name: intakeText.value.name, phone: intakeText.value.phone, situation: intakeText.value.situation, needs: needs.map((need) => String(need).slice(0, 120)).slice(0, 12), consent: Boolean(consent), researchConsentDocumentId: researchConsentDocumentId || null, handoff: handoff && typeof handoff === "object" ? handoff : null },
       // Housing status is SDOH data: stored only with the separate SDOH consent, never inferred.
       housingStatus: normalizeHousingStatus(housingStatus, sdohConsent),
       sdohConsent: sdohConsent === true,
@@ -1851,9 +1901,9 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const timestamp = now();
     await db.execute(
       `INSERT INTO yellowbook_encounters
-       (id, case_id, patient_name, chief_complaint, narrative, encounter_status, privacy_mode, adaptive_branch, hsai_score, hsai_domains_json, encounter_json, plan_json, pause_report_json, created_by, updated_by_role, created_at, updated_at, paused_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, body.caseId, String(body.patientName), String(body.chiefComplaint || ""), String(body.narrative || ""), body.encounterStatus || "active", Boolean(body.privacyMode), body.adaptiveBranch || "general-navigation", body.hsaiScore ?? null, JSON.stringify(body.hsaiDomains || { housing: 0, health: 0, safety: 0, access: 0 }), JSON.stringify(body.encounter || {}), JSON.stringify(body.plan || {}), null, session.user.id, session.user.role, timestamp, timestamp, null]
+       (id, case_id, patient_name, chief_complaint, narrative, encounter_status, privacy_mode, encounter_json, plan_json, pause_report_json, created_by, updated_by_role, created_at, updated_at, paused_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, body.caseId, String(body.patientName), String(body.chiefComplaint || ""), String(body.narrative || ""), body.encounterStatus || "active", Boolean(body.privacyMode), JSON.stringify(body.encounter || {}), JSON.stringify(body.plan || {}), null, session.user.id, session.user.role, timestamp, timestamp, null]
     );
     await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), body.caseId, session.user.id, "YELLOWBOOK_ENCOUNTER_CREATED", JSON.stringify({ encounterId: id }), "YellowBook encounter opened.", timestamp]);
     const [rows] = await db.query<RowDataPacket[]>("SELECT y.*, c.case_number FROM yellowbook_encounters y LEFT JOIN referral_cases c ON c.id = y.case_id WHERE y.id = ?", [id]);
@@ -1892,8 +1942,6 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       updatedAt: encounter.updatedAt,
       chiefComplaint: encounter.chiefComplaint,
       narrative: encounter.narrative,
-      hsaiScore: encounter.hsaiScore,
-      hsaiDomains: encounter.hsaiDomains,
       encounterResponse: encounter.encounter.response,
       plan: { immediate: encounter.plan.immediate || "", followUp: encounter.plan.followUp || "", referral: encounter.plan.referral || "" },
     });
@@ -1911,8 +1959,8 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (body.encounterStatus && !statuses.includes(body.encounterStatus)) return res.status(400).json({ error: "Use a valid encounter status." });
     const timestamp = now();
     const nextStatus = body.encounterStatus || "active";
-    const updates = ["patient_name = ?", "chief_complaint = ?", "narrative = ?", "encounter_status = ?", "privacy_mode = ?", "adaptive_branch = ?", "hsai_score = ?", "hsai_domains_json = ?", "encounter_json = ?", "plan_json = ?", "pause_report_json = ?", "updated_by_role = ?", "updated_at = ?", "paused_at = ?"];
-    const values: Array<string | number | boolean | null> = [String(body.patientName || "Client record"), String(body.chiefComplaint || ""), String(body.narrative || ""), nextStatus, Boolean(body.privacyMode), String(body.adaptiveBranch || "general-navigation"), body.hsaiScore === null || body.hsaiScore === undefined ? null : Number(body.hsaiScore), JSON.stringify(body.hsaiDomains || {}), JSON.stringify(body.encounter || {}), JSON.stringify(body.plan || {}), nextStatus === "paused" ? JSON.stringify({ savedAt: timestamp, narrative: body.narrative || "", plan: body.plan || {} }) : null, session.user.role, timestamp, nextStatus === "paused" ? timestamp : null, req.params.encounterId];
+    const updates = ["patient_name = ?", "chief_complaint = ?", "narrative = ?", "encounter_status = ?", "privacy_mode = ?", "encounter_json = ?", "plan_json = ?", "pause_report_json = ?", "updated_by_role = ?", "updated_at = ?", "paused_at = ?"];
+    const values: Array<string | number | boolean | null> = [String(body.patientName || "Client record"), String(body.chiefComplaint || ""), String(body.narrative || ""), nextStatus, Boolean(body.privacyMode), JSON.stringify(body.encounter || {}), JSON.stringify(body.plan || {}), nextStatus === "paused" ? JSON.stringify({ savedAt: timestamp, narrative: body.narrative || "", plan: body.plan || {} }) : null, session.user.role, timestamp, nextStatus === "paused" ? timestamp : null, req.params.encounterId];
     const [result] = await db.execute(`UPDATE yellowbook_encounters SET ${updates.join(", ")} WHERE id = ?`, values);
     if (!(result as any).affectedRows) return res.status(404).json({ error: "The YellowBook encounter could not be found." });
     await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) SELECT ?, case_id, ?, ?, ?, ?, ? FROM yellowbook_encounters WHERE id = ?", [randomUUID(), session.user.id, "YELLOWBOOK_ENCOUNTER_SAVED", JSON.stringify({ encounterId: req.params.encounterId, status: nextStatus }), nextStatus === "paused" ? "YellowBook encounter paused with a safe-to-resume report." : "YellowBook encounter saved.", timestamp, req.params.encounterId]);
@@ -1924,44 +1972,111 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireRole(req, res, ["admin", "researcher"]);
     if (!session) return;
     const [caseRows] = await db.query<RowDataPacket[]>("SELECT status, COUNT(*) AS count FROM referral_cases GROUP BY status");
-    const [directoryRows] = await db.query<RowDataPacket[]>("SELECT COUNT(*) AS total, SUM(verified = TRUE) AS verified, AVG(hsai_score) AS average_hsai FROM directory_resources");
+    const [directoryRows] = await db.query<RowDataPacket[]>("SELECT COUNT(*) AS total, SUM(verified = TRUE) AS verified FROM directory_resources");
     const [eventRows] = await db.query<RowDataPacket[]>("SELECT event_type, COUNT(*) AS count FROM case_events GROUP BY event_type ORDER BY count DESC LIMIT 8");
-    const byStatus: Record<string, number> = Object.fromEntries(caseRows.map((row) => [row.status, Number(row.count)]));
-    const total = Object.values(byStatus).reduce<number>((sum, value) => sum + value, 0);
-    const completed = Number(byStatus.completed || 0);
-    res.json({
-      summary: {
-        totalCases: total,
-        openCases: Number(byStatus.new || 0) + Number(byStatus.in_progress || 0) + Number(byStatus.pending || 0),
-        completedCases: completed,
-        completionRate: total ? Math.round((completed / total) * 100) : 0,
-        totalDirectoryResources: Number(directoryRows[0]?.total || 0),
-        verifiedDirectoryResources: Number(directoryRows[0]?.verified || 0),
-        averageHsai: Number(directoryRows[0]?.average_hsai || 0),
-      },
-      byStatus,
-      events: eventRows.map((row) => ({ eventType: row.event_type, count: Number(row.count) })),
-    });
+    // Counts of 1–10 (and the values they could be derived from) are suppressed by the shared helper (spec §6).
+    res.json(buildSummaryReport({
+      caseStatusCounts: caseRows.map((row) => ({ status: String(row.status), count: Number(row.count) })),
+      directory: { total: Number(directoryRows[0]?.total || 0), verified: Number(directoryRows[0]?.verified || 0) },
+      eventCounts: eventRows.map((row) => ({ eventType: String(row.event_type), count: Number(row.count) })),
+    }));
   });
+
+  /** Loads an export approval and, when it is valid for this person and export, marks it used (single-use). */
+  const consumeExportApproval = async (session: SessionContext, approvalId: unknown, exportType: ExportType, scopeId: string): Promise<{ ok: true; row: ExportApprovalRow } | { ok: false; status: number; error: string }> => {
+    const id = typeof approvalId === "string" && /^[A-Za-z0-9-]{1,64}$/.test(approvalId) ? approvalId : null;
+    const [rows] = id ? await db.query<RowDataPacket[]>("SELECT id, export_type, scope_type, scope_id, status, requested_by, requested_at, decided_by, decided_at, used_at FROM export_approvals WHERE id = ? LIMIT 1", [id]) : [[] as RowDataPacket[]];
+    const row = (rows[0] as unknown as ExportApprovalRow | undefined) ?? null;
+    const decision = checkExportApproval(row, { requesterId: session.user.id, exportType, scopeId, nowMs: now() });
+    if (!decision.ok || !row) return { ok: false, status: decision.ok ? 403 : decision.status, error: decision.ok ? "This export needs a second approver." : decision.error };
+    const [result] = await db.execute("UPDATE export_approvals SET used_at = ? WHERE id = ? AND status = 'approved' AND used_at IS NULL", [now(), row.id]);
+    if (!(result as { affectedRows?: number }).affectedRows) return { ok: false, status: 403, error: "This approval was already used. Request the export again." };
+    return { ok: true, row };
+  };
+
+  // Second-approver export requests (spec §6). Requests and decisions are also written to access_audit.
+  app.post("/api/exports/requests", async (req, res) => {
+    const session = await requireRole(req, res, ["admin", "researcher"]);
+    if (!session) return;
+    const parsed = parseExportRequest(req.body);
+    if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+    const { exportType, scopeType, scopeId, reason } = parsed.value;
+    if (exportType === "case-report-csv" && !canAccessIdentifiedData(session.user)) return res.status(403).json({ error: RESEARCHER_FORBIDDEN_MESSAGE });
+    // Role check per export: identified case CSV for supervisors (own agency) and org admins; study CSV for researchers and org admins.
+    if (exportType === "case-report-csv" && (!can(session.staff?.role, "case.export") || (capabilityScope(session.staff?.role, "case.export") === "team" && scopeId !== session.staff?.agencyId))) return res.status(403).json({ error: "Your role cannot request this export for that agency.", code: "capability_required" });
+    if (exportType === "research-study-csv" && !can(session.staff?.role, "research.export")) return res.status(403).json({ error: "Your role cannot request a study export.", code: "capability_required" });
+    if (exportType === "research-study-csv" && !(await hasStudyAccess(session, scopeId))) return res.status(403).json({ error: "You are not assigned to this study." });
+    const id = randomUUID();
+    const requestedAt = now();
+    await db.execute(
+      "INSERT INTO export_approvals (id, export_type, scope_type, scope_id, reason, status, requested_by, requested_role, requested_at, build_id) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)",
+      [id, exportType, scopeType, scopeId, reason, session.user.id, accessTier(session.user), requestedAt, currentBuildId()]
+    );
+    res.status(201).json({ request: { id, exportType, scopeType, scopeId, reason, status: "pending", mine: true, requestedAt, decidedAt: null }, label: EXPORT_TYPES[exportType].label });
+  });
+
+  app.get("/api/exports/requests", async (req, res) => {
+    const session = await requireRole(req, res, ["admin", "researcher"]);
+    if (!session) return;
+    const isAdmin = session.user.role === "admin";
+    const [rows] = await db.query<RowDataPacket[]>(
+      isAdmin
+        ? "SELECT id, export_type, scope_type, scope_id, reason, status, requested_by, requested_at, decided_by, decided_at, used_at FROM export_approvals WHERE requested_by = ? OR status = 'pending' ORDER BY requested_at DESC LIMIT 100"
+        : "SELECT id, export_type, scope_type, scope_id, reason, status, requested_by, requested_at, decided_by, decided_at, used_at FROM export_approvals WHERE requested_by = ? ORDER BY requested_at DESC LIMIT 100",
+      [session.user.id]
+    );
+    // Agencies arrive with the roles and agencies work; until that table exists the list is empty.
+    let agencies: Array<{ id: string; name: string }> = [];
+    try {
+      const [agencyRows] = await db.query<RowDataPacket[]>("SELECT id, name FROM agencies WHERE is_active = TRUE ORDER BY name LIMIT 200");
+      agencies = agencyRows.map((row) => ({ id: String(row.id), name: String(row.name) }));
+    } catch {
+      agencies = [];
+    }
+    const nowMs = now();
+    res.json({ requests: rows.map((row) => presentExportRequest(row as unknown as ExportApprovalRow & { reason: string }, session.user.id, nowMs)), canApprove: isAdmin, agencies });
+  });
+
+  const decideExportRequest = (decision: "approved" | "denied") => async (req: Request, res: Response) => {
+    const session = await requireRole(req, res, ["admin"]);
+    if (!session) return;
+    const [rows] = await db.query<RowDataPacket[]>("SELECT id, export_type, scope_type, scope_id, status, requested_by, requested_at, decided_by, decided_at, used_at FROM export_approvals WHERE id = ? LIMIT 1", [req.params.requestId]);
+    const row = rows[0] as unknown as ExportApprovalRow | undefined;
+    if (!row) return res.status(404).json({ error: "Export request not found." });
+    const allowed = canDecideExportRequest(session.user, row, now());
+    if (!allowed.ok) return res.status(allowed.status).json({ error: allowed.error });
+    const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 500) : "";
+    if (note && containsLikelyIdentifier(note)) return res.status(400).json({ error: "Leave identifiers out of the note." });
+    const decidedAt = now();
+    const [result] = await db.execute("UPDATE export_approvals SET status = ?, decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ? AND status = 'pending' AND requested_by <> ?", [decision, session.user.id, decidedAt, note || null, row.id, session.user.id]);
+    if (!(result as { affectedRows?: number }).affectedRows) return res.status(409).json({ error: "This export request was already decided." });
+    res.json({ request: presentExportRequest({ ...row, status: decision, decided_by: session.user.id, decided_at: decidedAt }, session.user.id, decidedAt) });
+  };
+  app.post("/api/admin/export-requests/:requestId/approve", decideExportRequest("approved"));
+  app.post("/api/admin/export-requests/:requestId/deny", decideExportRequest("denied"));
 
   app.get("/api/staff/reports/export", async (req, res) => {
     const session = await requireIdentifiedStaff(req, res);
     if (!session) return;
-    // Identified CSV: only the cases the caller may reach (supervisor: own agency; org admin: break-glass).
-    const exportScope = scopeFor(session, "case.export");
+    // Identified export: one agency's cases, only with a second person's approval (spec §6).
+    // Supervisors may export only their own agency; org admins any agency (approval required).
+    const agencyId = typeof req.query.agencyId === "string" ? req.query.agencyId : "";
+    if (capabilityScope(session.staff?.role, "case.export") === "team" && agencyId !== session.staff?.agencyId) return res.status(403).json({ error: "Supervisors can export only their own agency's cases.", code: "agency_scope" });
+    const approval = await consumeExportApproval(session, req.query.approval, "case-report-csv", agencyId);
+    if (!approval.ok) return res.status(approval.status).json({ error: approval.error, code: "export_approval_required" });
     const [rows] = await db.query<RowDataPacket[]>(
       `SELECT c.case_number, c.service_category, c.status, c.priority, c.created_at, c.updated_at,
               client.display_name AS client_name, assignee.display_name AS assigned_name
        FROM referral_cases c
        LEFT JOIN app_users client ON client.id = c.client_id
        LEFT JOIN app_users assignee ON assignee.id = c.assigned_to
-       WHERE ${exportScope.sql}
+       WHERE c.agency_id = ?
        ORDER BY c.created_at DESC`,
-      exportScope.params
+      [approval.row.scope_id]
     );
     const csv = createCaseCsv(rows.map((row) => ({ caseNumber: row.case_number, clientName: row.client_name, serviceCategory: row.service_category, status: row.status, priority: row.priority, assignedName: row.assigned_name, createdAt: new Date(Number(row.created_at)).toISOString(), updatedAt: new Date(Number(row.updated_at)).toISOString() })));
-    await db.execute("INSERT INTO generated_reports (id, requested_by, report_type, filters_json, created_at) VALUES (?, ?, ?, ?, ?)", [randomUUID(), session.user.id, "case-export", JSON.stringify({}), now()]);
-    await recordExportAudit(session, "case-report-csv", { identified: true, rowCount: rows.length });
+    await db.execute("INSERT INTO generated_reports (id, requested_by, report_type, filters_json, created_at) VALUES (?, ?, ?, ?, ?)", [randomUUID(), session.user.id, "case-export", JSON.stringify({ agencyId: approval.row.scope_id, approvalId: approval.row.id }), now()]);
+    await recordExportAudit(session, "case-report-csv", { identified: true, rowCount: rows.length, filters: { agencyId: approval.row.scope_id, approvalId: approval.row.id, approvedBy: approval.row.decided_by } });
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", "attachment; filename=zipshift-case-report.csv");
     res.send(csv);
@@ -2820,13 +2935,16 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.get("/api/research/studies/:studyId/export.csv", async (req, res) => {
     const session = await requireRole(req, res, ["admin", "researcher"]); if (!session) return;
     if (!(await hasStudyAccess(session, req.params.studyId))) return res.status(403).json({ error: "You are not assigned to this study." });
+    // Row-level (pseudonymous) export: a study member plus a second approver (spec §1, §6).
+    const approval = await consumeExportApproval(session, req.query.approval, "research-study-csv", req.params.studyId);
+    if (!approval.ok) return res.status(approval.status).json({ error: approval.error, code: "export_approval_required" });
     const [rows] = await db.query<RowDataPacket[]>(`SELECT p.pseudonym, p.enrollment_status, p.retention_until, a.instrument_key, a.instrument_version, a.score, a.status, a.created_at
       FROM research_participant_controls p LEFT JOIN research_assessments a ON a.participant_control_id = p.id AND a.status = 'complete'
       WHERE p.study_id = ? AND p.enrollment_status = 'enrolled' ORDER BY p.pseudonym, a.created_at`, [req.params.studyId]);
     const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
     const csvRows = [["Study ID", "Enrollment Status", "Retention Until", "Instrument", "Instrument Version", "Score", "Assessment Status", "Recorded At"], ...rows.map((row) => [row.pseudonym, row.enrollment_status, row.retention_until ? new Date(Number(row.retention_until)).toISOString() : "", row.instrument_key, row.instrument_version, row.score, row.status, row.created_at ? new Date(Number(row.created_at)).toISOString() : ""])];
     await db.execute("INSERT INTO generated_reports (id, requested_by, report_type, filters_json, created_at) VALUES (?, ?, ?, ?, ?)", [randomUUID(), session.user.id, "research-deidentified-export", JSON.stringify({ studyId: req.params.studyId }), now()]);
-    await recordExportAudit(session, "research-study-pseudonymous-csv", { identified: false, rowCount: rows.length, targetId: req.params.studyId, filters: { studyId: req.params.studyId } });
+    await recordExportAudit(session, "research-study-pseudonymous-csv", { identified: false, rowCount: rows.length, targetId: req.params.studyId, filters: { studyId: req.params.studyId, approvalId: approval.row.id, approvedBy: approval.row.decided_by } });
     res.setHeader("Content-Type", "text/csv; charset=utf-8"); res.setHeader("Content-Disposition", "attachment; filename=zipshift-research-deidentified.csv"); res.send(csvRows.map((row) => row.map(escape).join(",")).join("\n"));
   });
 
@@ -2982,8 +3100,8 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
 
         const eventId = randomUUID();
         await connection.execute(
-          "INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-          [eventId, input.caseId, session.user.id, input.eventType, JSON.stringify(input.eventData), input.note || null, now()]
+          "INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, build_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          [eventId, input.caseId, session.user.id, input.eventType, JSON.stringify(input.eventData), input.note || null, currentBuildId(), now()]
         );
         if (input.idempotencyKey) {
           await connection.execute(

@@ -123,6 +123,10 @@ const TABLE: Array<[string, string, RoutePolicy]> = [
   ["GET", "/api/research/access-outcomes", cap("reports.aggregate")],
   ["GET", "/api/research/access-outcomes.csv", cap("reports.aggregate")],
   ["GET", "/api/staff/reports/export", cap("case.export")],
+  ["POST", "/api/exports/requests", cap("case.export", "research.export")],
+  ["GET", "/api/exports/requests", cap("case.export", "research.export")],
+  ["POST", "/api/admin/export-requests/:requestId/approve", cap("admin.manage")],
+  ["POST", "/api/admin/export-requests/:requestId/deny", cap("admin.manage")],
 
   // Research (pseudonymous)
   ["GET", "/api/research/studies", cap("research.study", "research.enroll")],

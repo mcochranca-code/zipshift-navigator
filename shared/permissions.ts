@@ -73,7 +73,7 @@ export const CAPABILITIES = [
   "research.export", // pseudonymous study export
   "research.enroll", // link a visible, consented case to a study (ZipShift addition; see docs)
   "coding.blind", // blind double-coding
-  "case.export", // identified case CSV, scoped to the caller's cases
+  "case.export", // identified case CSV: one agency, second approver required
   "admin.manage", // users, agencies, invites, settings
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
@@ -136,7 +136,7 @@ export const PERMISSION_MATRIX: Record<StaffRole, Partial<Record<Capability, Sco
     "reports.aggregate": "all",
     "research.study": "approver",
     "research.export": "approver",
-    "case.export": "break_glass",
+    "case.export": "all", // one agency per export, only after a second administrator approves (PR 1)
     "admin.manage": "all",
   },
 };

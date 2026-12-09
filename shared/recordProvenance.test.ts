@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import providers from "../client/src/data/providers.json";
+import { RETIRED_FIELD_PATTERN } from "./retiredFields";
 import {
   DOCUMENT_STATES,
   DOCUMENT_STATE_LABELS,
@@ -105,11 +106,11 @@ describe("referral rules (brief (c)11)", () => {
 });
 
 describe("Try Next (brief (c)6)", () => {
-  type Item = { record_id: string; org_name: string; cat: string; hsai_score?: number };
+  type Item = { record_id: string; org_name: string; cat: string; legacy_rank?: number };
   const items: Item[] = [
-    { record_id: "a", org_name: "Zeta Pantry", cat: "food", hsai_score: 9 },
-    { record_id: "b", org_name: "Alpha Pantry", cat: "food", hsai_score: 1 },
-    { record_id: "c", org_name: "Middle Pantry", cat: "food", hsai_score: 5 },
+    { record_id: "a", org_name: "Zeta Pantry", cat: "food", legacy_rank: 9 },
+    { record_id: "b", org_name: "Alpha Pantry", cat: "food", legacy_rank: 1 },
+    { record_id: "c", org_name: "Middle Pantry", cat: "food", legacy_rank: 5 },
     { record_id: "d", org_name: "Shelter", cat: "shelter" },
   ];
 
@@ -143,7 +144,7 @@ describe("next-step summary (brief (c)12)", () => {
     expect(text).toMatch(/Sample data/);
     expect(text).toMatch(/may be out of date/);
     expect(text).toMatch(/does not guarantee service/);
-    expect(text).not.toMatch(/hsai/i);
+    expect(text).not.toMatch(RETIRED_FIELD_PATTERN);
     const es = nextStepSummary(record as never, { language: "es", nextStep: "Llame primero.", now });
     expect(es).toMatch(/Siguiente paso: Llame primero\./);
   });

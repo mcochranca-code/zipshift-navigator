@@ -44,7 +44,6 @@ export type DirectoryRow = {
   address: string | null;
   phone: string | null;
   verified: boolean | number;
-  hsai_score: number | null;
   transit_burden: string | null;
   required_docs_json: string | null;
   latitude: number | null;

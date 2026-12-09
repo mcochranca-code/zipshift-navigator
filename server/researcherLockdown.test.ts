@@ -132,11 +132,11 @@ describe("researcher lockdown over HTTP", () => {
     expect((await call("admin-token", "/api/staff/cases")).status).toBe(200);
     expect((await call("care-token", "/api/staff/cases")).status).toBe(200);
     expect((await call("care-token", "/api/care-portal/queue")).status).toBe(200);
+    // The identified case CSV now needs a second approver (staff workflow PR 1; see privacyHardening.test.ts).
     const exported = await call("admin-token", "/api/staff/reports/export");
-    expect(exported.status).toBe(200);
-    expect(await exported.text()).toContain(CLIENT_NAME);
-    expect(exportAudits()).toHaveLength(1);
-    expect(JSON.parse(String(exportAudits()[0].params[5]))).toMatchObject({ exportType: "case-report-csv", identified: true, accessTier: "admin", rowCount: 1 });
+    expect(exported.status).toBe(403);
+    expect(await exported.text()).not.toContain(CLIENT_NAME);
+    expect(exportAudits()).toHaveLength(0);
   });
 
   it("gives a researcher the aggregate access-outcomes view and CSV with no identifiers, and audits the export", async () => {
@@ -160,13 +160,14 @@ describe("researcher lockdown over HTTP", () => {
     for (const identifier of IDENTIFIERS) expect(JSON.stringify(details)).not.toContain(identifier);
   });
 
-  it("gives a researcher a pseudonymous study export with no identifiers, and audits it", async () => {
+  it("gives a researcher no pseudonymous study export without a second approver, and leaks nothing", async () => {
+    // Approved downloads are covered in privacyHardening.test.ts (staff workflow PR 1).
     const csv = await call("researcher-token", "/api/research/studies/study-1/export.csv");
-    expect(csv.status).toBe(200);
+    expect(csv.status).toBe(403);
     const csvText = await csv.text();
-    expect(csvText).toContain("STUDY-1A2B3C4D");
     for (const identifier of IDENTIFIERS) expect(csvText).not.toContain(identifier);
-    expect(JSON.parse(String(exportAudits()[0].params[5]))).toMatchObject({ exportType: "research-study-pseudonymous-csv", identified: false, rowCount: 1 });
+    expect(csvText).not.toContain("STUDY-1A2B3C4D");
+    expect(exportAudits()).toHaveLength(0);
   });
 
   it("returns row-level study participants to a researcher by pseudonym only", async () => {

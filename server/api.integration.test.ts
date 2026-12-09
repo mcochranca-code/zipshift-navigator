@@ -113,13 +113,13 @@ describeWithDatabase("ZipShift API workflows", () => {
     expect(login.status).toBe(200);
     adminCookie = login.headers.get("set-cookie")!.split(";")[0];
 
-    const yellowbook = await request("/api/staff/yellowbook", { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ caseId, patientName: "Updated Client", chiefComplaint: "Food access", privacyMode: true, encounterStatus: "paused", updatedByRole: "researcher", hsaiDomains: { housing: 70, health: 60, safety: 80, access: 75 }, encounter: { response: "Review verified food resources." }, plan: { immediate: "Call provider", followUp: "Check tomorrow", referral: "Food assistance" } }) });
+    const yellowbook = await request("/api/staff/yellowbook", { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ caseId, patientName: "Updated Client", chiefComplaint: "Food access", privacyMode: true, encounterStatus: "paused", updatedByRole: "researcher", encounter: { response: "Review verified food resources." }, plan: { immediate: "Call provider", followUp: "Check tomorrow", referral: "Food assistance" } }) });
     expect(yellowbook.status).toBe(201);
     const yellowbookBody = await yellowbook.json() as { encounter: { id: string; updatedByRole: string | null } };
     encounterId = yellowbookBody.encounter.id;
     expect(yellowbookBody.encounter.updatedByRole).toBe("admin");
 
-    const yellowbookUpdate = await request(`/api/staff/yellowbook/${encounterId}`, { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ caseId, patientName: "Updated Client", chiefComplaint: "Food access", privacyMode: true, encounterStatus: "active", updatedByRole: "researcher", hsaiDomains: { housing: 70, health: 60, safety: 80, access: 75 }, encounter: { response: "Review verified food resources." }, plan: { immediate: "Call provider", followUp: "Check tomorrow", referral: "Food assistance" } }) });
+    const yellowbookUpdate = await request(`/api/staff/yellowbook/${encounterId}`, { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ caseId, patientName: "Updated Client", chiefComplaint: "Food access", privacyMode: true, encounterStatus: "active", updatedByRole: "researcher", encounter: { response: "Review verified food resources." }, plan: { immediate: "Call provider", followUp: "Check tomorrow", referral: "Food assistance" } }) });
     expect(yellowbookUpdate.status).toBe(200);
     await expect(yellowbookUpdate.json()).resolves.toMatchObject({ encounter: { updatedByRole: "admin" } });
 

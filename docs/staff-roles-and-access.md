@@ -18,7 +18,7 @@ Staff workflow spec, PR 2. Code: `shared/permissions.ts` (matrix), `server/route
 | Pseudonymous study records / export | – | – | – | – | – | – | – | study member | – | approver |
 | Users, agencies, invites, settings | – | – | – | – | – | – | – | – | – | ✓ |
 
-`shared/permissions.test.ts` checks every cell of this table; `server/staffAccess.test.ts` calls every capability route as every role and fails on any mismatch. One addition not in the spec table: `research.enroll` (navigator, clinical, supervisor) for linking a consented case in their own scope to a study.
+`shared/permissions.test.ts` checks every cell of this table; `server/staffAccess.test.ts` calls every capability route as every role and fails on any mismatch. Two rows not in the spec table: `research.enroll` (navigator, clinical, supervisor) for linking a consented case in their own scope to a study, and `case.export` for the identified case CSV (supervisor: own agency only; org admin: any agency), which always also needs a second administrator's approval (PR 1).
 
 **How it is enforced.** One middleware looks up the route in `server/routePolicy.ts` and checks the caller's role before any handler runs (a route missing from that table fails the test suite). Handlers then scope by case: workers see `assigned_to = me`; supervisors see their agency; partner intake sees cases with a handoff addressed to their agency; org admins see a case only during an unexpired break-glass grant. A case outside scope answers 404, never 403, so its existence is not revealed.
 

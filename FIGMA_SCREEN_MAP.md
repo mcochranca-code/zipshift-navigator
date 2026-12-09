@@ -26,7 +26,7 @@ Admin and Super Admin users receive Cases, Provider Workspace, Verification Queu
 
 ## Ceramic YellowBook module mapping
 
-The shared Ceramic demo requirements map to a protected post-search encounter workspace rather than a public client destination. The planned route is **YellowBook Encounter**, linked from staff Cases and referrals, with live sections for Chief Complaint, HSAI Progress, Encounter, Plan, patient details, adaptive branch forms, privacy mode, pause/discontinue, and pause-safe export. It will preserve ZipShift’s existing case and HSAI data model while adopting the compact clinical record layout described in the shared session.
+The shared Ceramic demo requirements map to a protected post-search encounter workspace rather than a public client destination. The planned route is **YellowBook Encounter**, linked from staff Cases and referrals, with live sections for Chief Complaint, Encounter, Plan, patient details, privacy mode, pause/discontinue, and pause-safe export. It will preserve ZipShift’s existing case data model (the provider score was retired in staff PR 1) while adopting the compact clinical record layout described in the shared session.
 
 ## Fidelity boundary
 

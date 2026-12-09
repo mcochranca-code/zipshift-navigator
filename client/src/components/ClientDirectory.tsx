@@ -12,7 +12,7 @@ interface DirectoryRecord {
   phone: string;
   hours: string | null;
   verified: boolean;
-  // hsaiScore may still arrive from the API; the retired HSAI score is never shown or used to rank (brief (e)2).
+  // The retired provider score is gone from the API; listings are never scored or ranked (brief (e)2).
   directoryReferences: string[];
   operatingSchedule?: string | null;
   scheduleSource?: string | null;
