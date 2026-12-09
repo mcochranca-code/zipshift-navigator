@@ -5,7 +5,9 @@ import { jsPDF } from "jspdf";
 import { ACCESS_OUTCOME_LABELS, isAccessOutcome, referralFollowUpState } from "../../../shared/accessOutcomes";
 
 type DispatchCase = { id: string; caseNumber: string; clientName?: string | null; serviceCategory: string; status: string; priority: string; createdAt: number; updatedAt: number; assignedName?: string | null; accessOutcome?: string | null };
-type Summary = { totalCases: number; openCases: number; completedCases: number; completionRate: number };
+/** Counts of 1–10 arrive as null (small-cell suppression, minimum 11). */
+type Summary = { totalCases: number | null; openCases: number | null; completedCases: number | null; completionRate: number | null };
+const showCount = (value: number | null) => (value === null ? "<11" : String(value));
 type ReferralsDispatchProps = { onBack: () => void; onNewReferral: () => void; onNotifications: () => void };
 const statuses = ["all", "needs_follow_up", "new", "in_progress", "pending", "completed", "closed", "denied"];
 const priorities = ["all", "urgent", "high", "standard", "low"];
@@ -39,7 +41,7 @@ function exportPdf(cases: DispatchCase[], summary: Summary | null) {
   y += 22;
   if (summary) {
     pdf.setTextColor(20, 40, 70);
-    pdf.text(`Open: ${summary.openCases}   Total: ${summary.totalCases}   Completed: ${summary.completedCases}   Completion: ${summary.completionRate}%`, margin, y);
+    pdf.text(`Open: ${showCount(summary.openCases)}   Total: ${showCount(summary.totalCases)}   Completed: ${showCount(summary.completedCases)}   Completion: ${summary.completionRate === null ? "suppressed" : `${summary.completionRate}%`}`, margin, y);
     y += 24;
   }
   pdf.setDrawColor(220, 230, 238);
@@ -58,7 +60,8 @@ function exportPdf(cases: DispatchCase[], summary: Summary | null) {
     if (y > 745) { pdf.addPage(); y = 48; }
     pdf.setTextColor(20, 40, 70);
     pdf.text(item.caseNumber.slice(0, 18), margin, y);
-    pdf.text((item.clientName || "Protected record").slice(0, 18), 125, y);
+    // The printable queue carries case numbers only; client names stay in the app (spec §6).
+    pdf.text("Protected record", 125, y);
     pdf.text(item.serviceCategory.slice(0, 22), 245, y);
     pdf.text(formatStatus(item.priority), 390, y);
     pdf.text(formatStatus(item.status), 465, y);
@@ -91,11 +94,12 @@ export default function ReferralsDispatch({ onBack, onNewReferral, onNotificatio
     });
   }, [cases, priority, query, sortBy, status]);
   const staleCount = useMemo(() => { const checkedAt = Date.now(); return cases.filter((item) => !item.accessOutcome && referralFollowUpState(item, checkedAt).stale).length; }, [cases]);
-  const exportCsv = async () => { setExporting("csv"); try { const response = await fetch("/api/staff/reports/export", { credentials: "include" }); if (!response.ok) throw new Error("Unable to export the CSV report."); downloadBlob(await response.blob(), "zipshift-referral-dispatch-report.csv"); } catch (exportError) { setError(exportError instanceof Error ? exportError.message : "Unable to export the CSV report."); } finally { setExporting(null); } };
+  // The identified case CSV needs a second approver; it is requested and downloaded from Reports.
+  const exportCsv = async () => { setError("Case CSV exports need a second approver. Request one under Reports → Identified case export; once an administrator approves it, download it there."); };
   return <main className="zipshift-dispatch" aria-labelledby="dispatch-title">
     <header className="zipshift-dispatch-header"><button type="button" className="zipshift-icon-button" onClick={onBack} aria-label="Back to portal"><ArrowLeft size={19} /></button><div className="zipshift-dispatch-heading"><span className="zipshift-kicker">STAFF WORKSPACE</span><h1 id="dispatch-title">Referrals Dispatch</h1><p>Direct verified citizens to optimized partner pipelines and track resolution logs.</p></div><div className="zipshift-dispatch-actions"><button type="button" className="zipshift-icon-button" onClick={onNotifications} aria-label="Open notifications"><Bell size={18} /></button><button type="button" className="zipshift-primary-button" onClick={onNewReferral}><Plus size={16} /> New referral</button></div></header>
     <nav className="zipshift-staff-tabs" aria-label="Staff workspace tabs"><button type="button" className="active">Referrals</button><button type="button" onClick={onNewReferral}>Intake</button><button type="button" onClick={onNotifications}>Notifications</button><button type="button" onClick={onBack}>Portal</button></nav>
-    {summary && <section className="zipshift-kpi-grid" aria-label="Referral summary"><div><small>OPEN REFERRALS</small><strong>{summary.openCases}</strong><span>Current active queue</span></div><div><small>ALL CASES</small><strong>{summary.totalCases}</strong><span>Live case ledger</span></div><div><small>COMPLETED</small><strong>{summary.completedCases}</strong><span>{summary.completionRate}% completion rate</span></div><div><small>DIRECTORY</small><strong>Verified</strong><span>Provider hours remain source-controlled</span></div></section>}
+    {summary && <section className="zipshift-kpi-grid" aria-label="Referral summary"><div><small>OPEN REFERRALS</small><strong>{showCount(summary.openCases)}</strong><span>Current active queue</span></div><div><small>ALL CASES</small><strong>{showCount(summary.totalCases)}</strong><span>Live case ledger</span></div><div><small>COMPLETED</small><strong>{showCount(summary.completedCases)}</strong><span>{summary.completionRate === null ? "Completion rate suppressed" : `${summary.completionRate}% completion rate`}</span></div><div><small>DIRECTORY</small><strong>Verified</strong><span>Provider hours remain source-controlled</span></div></section>}
     <section className="zipshift-dispatch-toolbar"><div className="zipshift-search-control"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search case, client, service, or assignee" aria-label="Search referrals" /></div><label className="zipshift-select-control"><Filter size={15} /><select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter referrals by status">{statuses.map((option) => <option key={option} value={option}>{option === "all" ? "All statuses" : option === "needs_follow_up" ? "Needs follow-up" : formatStatus(option)}</option>)}</select><ChevronDown size={14} /></label><label className="zipshift-select-control"><SlidersHorizontal size={15} /><select value={priority} onChange={(event) => setPriority(event.target.value)} aria-label="Filter referrals by priority">{priorities.map((option) => <option key={option} value={option}>{option === "all" ? "All priorities" : formatStatus(option)}</option>)}</select><ChevronDown size={14} /></label><label className="zipshift-select-control"><ArrowDownAZ size={15} /><select value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort referrals">{sortOptions.map((option) => <option key={option} value={option}>{option === "updated-desc" ? "Recently updated" : option === "updated-asc" ? "Oldest updated" : option === "created-desc" ? "Newest created" : option === "priority-desc" ? "Highest priority" : "Client A–Z"}</option>)}</select><ChevronDown size={14} /></label><button type="button" className="zipshift-secondary-button" onClick={() => void load()}><RefreshCw size={15} /> Refresh</button><button type="button" className="zipshift-icon-button" aria-label="Advanced filters" onClick={() => { setPriority("all"); setSortBy("updated-desc"); }}><SlidersHorizontal size={17} /></button></section>
     <section className="zipshift-dispatch-export-bar" aria-label="Export referral reports"><span>{visibleCases.length} visible interaction{visibleCases.length === 1 ? "" : "s"}</span><div><button type="button" className="zipshift-secondary-button" onClick={() => void exportCsv()} disabled={Boolean(exporting)}><Download size={15} /> {exporting === "csv" ? "Preparing CSV…" : "Download CSV"}</button><button type="button" className="zipshift-secondary-button" onClick={() => { setExporting("pdf"); exportPdf(visibleCases, summary); setExporting(null); }} disabled={Boolean(exporting)}><FileDown size={15} /> {exporting === "pdf" ? "Preparing PDF…" : "Download PDF"}</button></div></section>
     {staleCount > 0 && status !== "needs_follow_up" && <div className="zipshift-inline-alert" role="status"><strong>{staleCount} referral{staleCount === 1 ? "" : "s"} need follow-up.</strong> No update within the priority window (urgent 1 day, high 2, standard 3, low 7). <button type="button" className="zipshift-secondary-button" onClick={() => setStatus("needs_follow_up")}>Show them</button></div>}

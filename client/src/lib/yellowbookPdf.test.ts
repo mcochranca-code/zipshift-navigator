@@ -11,8 +11,6 @@ describe("YellowBook PDF export", () => {
       updatedAt: 1_756_000_000_000,
       chiefComplaint: "Housing navigation",
       narrative: "Client requested a safe next step.",
-      hsaiScore: 72,
-      hsaiDomains: { housing: 80, health: 65, safety: 70, access: 73 },
       encounterResponse: "Review shelter options and transportation.",
       plan: { immediate: "Call verified shelter", followUp: "Check in tomorrow", referral: "AOR referral destination" },
     });

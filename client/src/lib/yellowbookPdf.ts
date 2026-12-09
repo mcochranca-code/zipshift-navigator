@@ -8,8 +8,6 @@ export type YellowBookPdfInput = {
   updatedAt: number;
   chiefComplaint: string;
   narrative: string;
-  hsaiScore: number | null;
-  hsaiDomains: Record<string, number>;
   encounterResponse: string;
   plan: { immediate: string; followUp: string; referral: string };
 };
@@ -29,10 +27,6 @@ export function buildYellowBookPdf(input: YellowBookPdfInput) {
     "",
     "NARRATIVE",
     input.narrative || "Not documented",
-    "",
-    "HSAI PROGRESS",
-    `Draft score: ${input.hsaiScore ?? "Not assessed"}`,
-    ...Object.entries(input.hsaiDomains).map(([key, value]) => `${key}: ${value}/100`),
     "",
     "ENCOUNTER",
     input.encounterResponse || "Not documented",

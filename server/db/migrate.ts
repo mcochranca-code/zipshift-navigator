@@ -113,7 +113,9 @@ export type MigrationStep =
   | { kind: "sql"; sql: string }
   | { kind: "column"; table: string; column: string; sql: string }
   | { kind: "index"; table: string; index: string; sql: string }
-  | { kind: "constraint"; table: string; constraint: string; sql: string };
+  | { kind: "constraint"; table: string; constraint: string; sql: string }
+  /** Runs only when the column still exists (MySQL 8 has no DROP COLUMN IF EXISTS). */
+  | { kind: "drop_column"; table: string; column: string; sql: string };
 
 /** Rewrites one statement into portable, individually guarded steps. */
 export function planStatement(statement: string): MigrationStep[] {
@@ -123,6 +125,10 @@ export function planStatement(statement: string): MigrationStep[] {
   return splitAlterClauses(alter[2]).map((clause): MigrationStep => {
     const column = new RegExp(`^ADD\\s+(?:COLUMN\\s+)?(?:IF\\s+NOT\\s+EXISTS\\s+)?${IDENT}\\s+([\\s\\S]+)$`, "i").exec(clause);
     const index = new RegExp(`^ADD\\s+(UNIQUE\\s+)?(?:INDEX|KEY)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${IDENT}\\s*(\\([\\s\\S]+)$`, "i").exec(clause);
+    const dropColumn = new RegExp(`^DROP\\s+(?:COLUMN\\s+)?(?:IF\\s+EXISTS\\s+)?${IDENT}$`, "i").exec(clause);
+    if (dropColumn && !/^(PRIMARY|FOREIGN|INDEX|KEY|CONSTRAINT|CHECK)$/i.test(dropColumn[1])) {
+      return { kind: "drop_column", table, column: dropColumn[1], sql: `ALTER TABLE \`${table}\` DROP COLUMN \`${dropColumn[1]}\`` };
+    }
     const constraint = new RegExp(`^ADD\\s+CONSTRAINT\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${IDENT}\\s+([\\s\\S]+)$`, "i").exec(clause);
     if (index) {
       return { kind: "index", table, index: index[2], sql: `ALTER TABLE \`${table}\` ADD ${index[1] ? "UNIQUE " : ""}INDEX \`${index[2]}\` ${index[3].trim()}` };
@@ -158,6 +164,9 @@ async function stepAlreadyApplied(connection: MigrationConnection, step: Migrati
   if (step.kind === "constraint") {
     return (await rowsOf(connection, "SELECT 1 AS present FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = ? LIMIT 1", [step.table, step.constraint])).length > 0;
   }
+  if (step.kind === "drop_column") {
+    return (await rowsOf(connection, "SELECT 1 AS present FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1", [step.table, step.column])).length === 0;
+  }
   return false;
 }
 
@@ -171,6 +180,8 @@ async function runStep(connection: MigrationConnection, step: MigrationStep) {
   } catch (error) {
     const errno = (error as { errno?: unknown }).errno;
     if (typeof errno === "number" && ALREADY_EXISTS_ERRNOS.has(errno)) return;
+    // 1091: "Can't DROP; check that column/key exists" — the column is already gone.
+    if (step.kind === "drop_column" && errno === 1091) return;
     throw error;
   }
 }

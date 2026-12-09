@@ -58,7 +58,7 @@ The following capabilities are already present and should be preserved:
 
 #### 3. Research data dictionary and provenance
 
-**Gap:** Fields such as HSAI scores, access outcomes, barriers, transit feasibility, and resource verification are used in the UI and reports, but there is no central definition of their meaning, allowed values, collection method, unit, provenance, or version.
+**Gap:** Fields such as access outcomes, barriers, transit feasibility, and resource verification are used in the UI and reports, but there is no central definition of their meaning, allowed values, collection method, unit, provenance, or version.
 
 **Risk:** Different staff or analysts may interpret the same field differently. Published results would be difficult to reproduce.
 
@@ -118,7 +118,7 @@ The following capabilities are already present and should be preserved:
 
 #### 7. Instrument and form versioning
 
-**Gap:** Intake, feedback, HSAI domains, and YellowBook fields are hard-coded in components. There is no instrument catalog, question version, response validation metadata, skip logic, or change history.
+**Gap:** Intake, feedback, and YellowBook fields are hard-coded in components. There is no instrument catalog, question version, response validation metadata, skip logic, or change history.
 
 **Todo:** Create versioned research instruments with question definitions, response types, requiredness, skip logic, translations, and publication status. Preserve the instrument version on every response.
 
@@ -281,7 +281,7 @@ The highest-value first sprint should not add more dashboard cards. It should es
 
 - Create the study, protocol-version, and study-scope tables.
 - Create versioned consent documents and purpose-specific participant consent records.
-- Define the first data dictionary for cases, feedback, HSAI domains, resources, and events.
+- Define the first data dictionary for cases, feedback, resources, and events.
 - Split operational CSV export from a reviewed, de-identified research export.
 - Add audit events for consent changes, research reads, export creation, export approval, and dictionary changes.
 - Add integration tests proving that a researcher cannot cross study scope and that an export omits direct identifiers.

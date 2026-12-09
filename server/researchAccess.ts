@@ -61,7 +61,10 @@ export const RESEARCHER_ALLOWED_ROUTES: readonly RouteRule[] = [
   rule("GET", "/api/research/studies", "study list (membership-scoped)"),
   rule("GET", "/api/research/studies/:id/research-config", "study configuration (membership-scoped)"),
   rule("GET", "/api/research/studies/:id/participant-controls", "pseudonymous participants (membership-scoped)"),
-  rule("GET", "/api/research/studies/:id/export.csv", "pseudonymous study export, audited"),
+  rule("GET", "/api/research/studies/:id/export.csv", "pseudonymous study export, second approver required, audited"),
+  // Export requests: the handler lets research-only accounts ask only for study exports they are members of.
+  rule("GET", "/api/exports/requests", "own export requests"),
+  rule("POST", "/api/exports/requests", "request a pseudonymous study export (membership-checked in the handler)"),
   rule("PATCH", "/api/research/participant-controls/:id/retention", "research retention control on a pseudonymous record"),
   rule("POST", "/api/research/participant-controls/:id/withdraw", "research withdrawal on a pseudonymous record"),
   rule("GET", "/api/research/participant-controls/:id/assessments", "pseudonymous measures"),
