@@ -2054,6 +2054,11 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!entry) return res.status(404).json({ error: "Handoff not found." });
     const parsed = parseTransitionInput(req.body, ACCESS_BARRIERS);
     if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+    // An offline retry of a step that already landed answers 200 with the current handoff, not 409.
+    if (parsed.value.idempotencyKey) {
+      const [existing] = await db.query<RowDataPacket[]>("SELECT id FROM handoff_events WHERE handoff_id = ? AND idempotency_key = ? LIMIT 1", [entry.row.id, parsed.value.idempotencyKey]);
+      if (existing[0]) return res.status(200).json({ handoff: presentVisible(entry), replayed: true });
+    }
     const from = entry.row.state as HandoffState;
     if (!planTransitionSteps(from, parsed.value.to)) return res.status(409).json({ error: `A handoff that is ${HANDOFF_STATE_LABELS[from].toLowerCase()} cannot move to ${HANDOFF_STATE_LABELS[parsed.value.to].toLowerCase()}.`, code: "invalid_transition" });
     const actor = chooseActor(parsed.value.to, from, entry.kinds, parsed.value.confirmation, entry.offPlatform);
