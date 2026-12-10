@@ -430,7 +430,9 @@ export function mapHandoffState(state: Exclude<HandoffState, "closed">, reason: 
     case "withdrawn":
       return reason === "client"
         ? { lookup: "outcome_recorded", fhir: "cancelled", hud: "client_rejected", ledger: "not_connected", ce: "declined_by_client" }
-        : { lookup: "outcome_recorded", fhir: "cancelled", hud: null, ledger: null, ce: "withdrawn_by_sender" };
+        // A sender withdrawal re-routes the referral ("Try next"): no outcome is written to the
+        // ledger, so the person's code lookup keeps showing the referral as in progress.
+        : { lookup: "in_progress", fhir: "cancelled", hud: null, ledger: null, ce: "withdrawn_by_sender" };
     case "lost_contact":
       return { lookup: "outcome_recorded", fhir: "cancelled", hud: "no_result", ledger: "lost_contact", ce: "lost_contact" };
   }
