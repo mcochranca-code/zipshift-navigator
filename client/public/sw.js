@@ -17,7 +17,7 @@ const DATA_CACHE = "zipshift-public-data-v1";
 const PRECACHE_URLS = /*__ZS_PRECACHE__*/ ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 /** Public, non-personal reference data that may be kept for offline use. */
-const PUBLIC_API_PATHS = ["/api/providers", "/api/county-resources", "/api/emergency-resources", "/api/coverage/zips", "/api/global-settings"];
+const PUBLIC_API_PATHS = ["/api/providers", "/api/county-resources", "/api/directory/listings", "/api/emergency-resources", "/api/coverage/zips", "/api/global-settings"];
 
 /** Personal or staff endpoints: never cached, whatever else changes. */
 const PERSONAL_API_PREFIXES = [

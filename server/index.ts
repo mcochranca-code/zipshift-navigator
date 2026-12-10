@@ -5,7 +5,8 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import directoryResources from "./data/directory-resources.json";
-import providersData from "../client/src/data/providers.json";
+import demoProvidersData from "../client/src/data/providers.json";
+import { ALL_DIRECTORY_LISTINGS, PUBLIC_DIRECTORY_LISTINGS, registerDirectoryRoutes, syncDirectoryListings, toCountyResource, toNavigatorProvider, type ReportStore } from "./directoryListings";
 import { hashPassword, validateEmail, validateLogicalAge, validatePassword, verifyPassword } from "./authUtils";
 import { COVERED_ZIPS, isCoveredZip } from "./zipAnalytics";
 import { buildFieldTestReport, buildSummaryReport, buildZipDemandReport } from "./privacyReports";
@@ -19,7 +20,6 @@ import { toOutcomeReportRows, type CaseOutcomeSourceRow, type OutcomeLedgerSourc
 import { buildYellowBookPdf } from "../client/src/lib/yellowbookPdf";
 import { emergencyResources } from "./emergencyResources";
 import { storageGetSignedUrl, storagePut } from "./storage";
-import stanislausResources from "./data/stanislaus-resources.json";
 import { getDualDatabase } from "./db/dualDatabase";
 import { authRepository, clientProfileRepository, directoryRepository } from "./db/repositories";
 import { withMySqlTransaction } from "./db/transactions";
@@ -164,6 +164,15 @@ interface NavigatorProvider {
 // Resolved lazily: nothing connects until a request needs the database, and an
 // unconfigured database surfaces as a 503 instead of a crash at import time.
 const db = lazyPool;
+
+/**
+ * Navigator records. The public finder reads the researched directory (public sources,
+ * not staff-verified). The 40 fictional sample records in client/src/data/providers.json
+ * are served only behind DEMO_SEED=1, clearly marked as samples.
+ */
+const providersData: Array<Record<string, unknown>> = isDemoSeedEnabled()
+  ? (demoProvidersData as Array<Record<string, unknown>>)
+  : ALL_DIRECTORY_LISTINGS.map(toNavigatorProvider);
 
 function now() {
   return Date.now();
@@ -779,7 +788,7 @@ async function recordAccessOutcome({ caseId, value, source, actorUserId, actorRo
  * failed with "Cannot read properties of undefined (reading 'has')".
  */
 function isDatabaseFreeRoute(path: string) {
-  return path === "/api/health" || path === "/api/providers" || path === "/api/coverage/zips" || path === "/api/emergency-resources" || path === "/api/county-resources";
+  return path === "/api/health" || path === "/api/providers" || path === "/api/directory/listings" || path === "/api/coverage/zips" || path === "/api/emergency-resources" || path === "/api/county-resources";
 }
 
 /** Set as the last step of module start-up; stays false/undefined if start-up threw part-way. */
@@ -853,6 +862,8 @@ async function prepareDatabase() {
     }
   }
   await importDirectoryOnce();
+  // Needs the 20261211 columns; a database migrated by hand without them keeps serving the bundled list.
+  await syncDirectoryListings(db as unknown as ReportStore).catch((error) => console.warn("Directory listing sync skipped:", error instanceof Error ? error.message : error));
   await seedIntakePacketLibrary();
   await applyDemoSeed(db, { enabled: isDemoSeedEnabled(), newId: randomUUID });
 }
@@ -1352,7 +1363,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const showSensitive = Boolean(viewer && canAccessIdentifiedData(viewer.user));
     // Sensitive-location services are hidden unless care-team staff are signed in (Privacy 5), and the retired
     // No provider score is stored or sent; the retired score was removed (brief (e)2).
-    res.json({ resources: rows.filter((row) => showSensitive || !isSensitiveLocation(row as unknown as Record<string, unknown>)).map((row) => ({
+    res.json({ resources: rows.filter((row) => showSensitive || (!row.is_sensitive && !isSensitiveLocation(row as unknown as Record<string, unknown>))).map((row) => ({
       id: row.id, sourceId: row.source_id, name: row.name, category: row.category, city: row.city, zip: row.zip,
       canonicalProviderId: row.canonical_provider_id || null,
       address: row.address, phone: row.phone, verified: Boolean(row.verified),
@@ -1621,11 +1632,15 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     res.json({ emergency: withoutSensitiveLocations(emergencyResources as unknown as Array<Record<string, unknown>>), emergencyInstruction: "For any emergency, immediately call 911." });
   });
 
+  // The auto-extracted county CSV (stanislaus-resources.json) is retired from the public directory:
+  // its names, phones and addresses were merged or misplaced. This route now serves the structured
+  // public listings, each with its own source and access date (docs/directory-sources.md).
   app.get("/api/county-resources", (_req, res) => {
-    const lastVerified = "2026-10-16";
-    const resources = withoutSensitiveLocations(stanislausResources as Array<Record<string, unknown>>);
-    res.json({ resources: resources.map((resource) => ({ ...resource, lastVerified })), count: resources.length, source: "Stanislaus County Resource CSV supplied by the user", lastVerified });
+    const resources = withoutSensitiveLocations(PUBLIC_DIRECTORY_LISTINGS.map(toCountyResource));
+    res.json({ resources, count: resources.length, source: "Public agency and provider pages; not staff-verified", verificationStatus: "public source, not staff-verified" });
   });
+
+  registerDirectoryRoutes(app, { store: () => db as unknown as ReportStore });
 
   app.post("/api/feedback", async (req, res) => {
     const session = await getSession(req);

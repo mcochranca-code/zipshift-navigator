@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./Home";
 import IntakeFormFlow from "../components/IntakeFormFlow";
 import { LiveAnnouncer, SkipLink } from "../lib/a11y";
+import demoProviders from "../data/providers.json";
 
 // Client phase B: (c)5 referral lookup screen, (c)7 step tracker on listings, (c)8 Spanish intake,
 // (c)9 offline banner, Privacy 5 safe display.
@@ -38,6 +39,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   fetchMock = vi.fn((url: string) => {
+    if (String(url) === "/api/providers") return Promise.resolve(new Response(JSON.stringify(demoProviders), { status: 200, headers: { "content-type": "application/json" } }));
     if (String(url).startsWith("/api/referrals/status/")) return Promise.resolve(new Response(JSON.stringify({ status: "in_progress", lastUpdated: "2026-12-07" }), { status: 200, headers: { "content-type": "application/json" } }));
     return Promise.resolve(new Response(JSON.stringify({}), { status: 401, headers: { "content-type": "application/json" } }));
   });

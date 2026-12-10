@@ -51,6 +51,21 @@ export type DirectoryRow = {
   intake_notes: string | null;
   access_outcome: string | null;
   service_notes: string | null;
+  /** 20261211 directory fields (NULL on rows imported before them). */
+  language_access?: string | null;
+  interpreter_on_request?: string | null;
+  documents_json?: unknown;
+  documents_disclosed?: string | null;
+  walk_in?: string | null;
+  cost?: string | null;
+  transit_route?: string | null;
+  verification_status?: string | null;
+  hours_text?: string | null;
+  eligibility_text?: string | null;
+  source_url?: string | null;
+  access_date?: string | Date | null;
+  baseline_listing_id?: string | null;
+  is_sensitive?: boolean | number | null;
 };
 
 /** Example repository for the existing pwa_prototype.pwa_prototypes table. */
