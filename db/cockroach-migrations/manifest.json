@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T17:15:11.218Z",
+  "generatedAt": "2026-12-10T18:04:37.381Z",
   "inputDir": "server/migrations",
   "outputDir": "db/cockroach-migrations",
   "files": [
@@ -160,6 +160,14 @@
       "output": "20261209_privacy_hardening_drop_retired_scores.cockroach.sql",
       "sha256": "a4c4ec2d00e6f2759cdf8394dbde19fd142b510ab12a66c697d24e33c95b4492",
       "warnings": []
+    },
+    {
+      "source": "20261210_handoff_state_machine.sql",
+      "output": "20261210_handoff_state_machine.cockroach.sql",
+      "sha256": "4648ee3a4cb56686536bb902f4bb80ccdb2101a515510818df3ce868a5c76089",
+      "warnings": [
+        "20261210_handoff_state_machine.sql: CHAR(36) identifiers are preserved for compatibility; native UUID conversion is deferred"
+      ]
     }
   ]
 }

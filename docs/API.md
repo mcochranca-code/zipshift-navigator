@@ -473,3 +473,8 @@ The following table is generated from the `app.get/post/put/patch/delete` declar
 | `POST` | `/staff/users` | Staff / field operations | Staff guard |
 | `POST` | `/events` | Navigator / cases | Session + case access |
 <!-- ROUTE_INVENTORY_END -->
+
+
+## Handoffs (staff workflow PR 3)
+
+The handoff state machine, the partner acknowledgement link (`/api/handoff-ack/:token`), owned work items and the CA-510 closure-code report are documented in `docs/handoffs.md`.
