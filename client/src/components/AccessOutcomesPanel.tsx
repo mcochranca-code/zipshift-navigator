@@ -87,7 +87,7 @@ export default function AccessOutcomesPanel({ fetcher = fetch }: { fetcher?: typ
         </div>
         <div className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <caption className="mb-2 text-left text-sm font-black text-[#142846]">Outcomes by housing status (latest outcome per referral)</caption>
+            <caption className="mb-2 text-left text-sm font-black text-[var(--zs-theme-text)]">Outcomes by housing status (latest outcome per referral)</caption>
             <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><tr><th scope="col" className="py-2 pr-3">Housing status</th><th scope="col" className="py-2 pr-3">Referrals</th><th scope="col" className="py-2 pr-3">Connected</th><th scope="col" className="py-2 pr-3">Not connected</th><th scope="col" className="py-2 pr-3">Lost contact</th><th scope="col" className="py-2 pr-3">No outcome yet</th><th scope="col" className="py-2 pr-3">Connection rate</th><th scope="col" className="py-2">Median days</th></tr></thead>
             <tbody>
               {groups.length === 0 ? <tr><td colSpan={8} className="py-6 text-center text-slate-500">No referrals in this period yet.</td></tr> : groups.map((group) => <tr key={group.housingStatus} className="border-b border-slate-100">
@@ -110,7 +110,7 @@ export default function AccessOutcomesPanel({ fetcher = fetch }: { fetcher?: typ
       <p className="mt-1 text-sm text-slate-600">Barriers recorded at follow-up, by housing status. One referral can have several barriers.</p>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {groups.map((group) => { const rows = topBarriers(group); return <div key={group.housingStatus} className="rounded-lg bg-slate-50 p-4">
-          <h3 className="text-sm font-black text-[#142846]">{groupLabel(group.housingStatus)}</h3>
+          <h3 className="text-sm font-black text-[var(--zs-theme-text)]">{groupLabel(group.housingStatus)}</h3>
           {rows.length === 0 ? <p className="mt-2 text-sm text-slate-500">No barriers recorded.</p> : <ul className="mt-2 space-y-1 text-sm">{rows.map((item) => <li key={item.barrier} className="flex justify-between gap-3"><span>{ACCESS_BARRIER_LABELS[item.barrier].en}</span><strong><Count cell={item.count} min={min} /></strong></li>)}</ul>}
         </div>; })}
       </div>

@@ -19,7 +19,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
 
 const card = "w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm";
 const input = "mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 outline-none focus:border-brand";
-const primary = "w-full rounded-lg bg-brand px-4 py-3 text-sm font-bold text-white transition hover:bg-[#0a6b63] disabled:cursor-not-allowed disabled:opacity-60";
+const primary = "w-full rounded-lg bg-brand px-4 py-3 text-sm font-bold text-white transition hover:bg-[var(--zs-theme-primary-strong)] disabled:cursor-not-allowed disabled:opacity-60";
 
 export function StaffAuthShell({ children }: { children: React.ReactNode }) {
   return <div className="min-h-screen bg-slate-100 px-5 py-10 flex items-center justify-center">{children}</div>;
@@ -51,7 +51,7 @@ export function MfaEnrollment({ onDone }: { onDone: () => void }) {
   if (recoveryCodes) {
     return <div className={card}>
       <ShieldCheck className="text-brand" aria-hidden="true" />
-      <h1 className="mt-3 text-2xl font-black text-[#142846]">Save your recovery codes</h1>
+      <h1 className="mt-3 text-2xl font-black text-[var(--zs-theme-text)]">Save your recovery codes</h1>
       <p className="mt-2 text-sm leading-6 text-slate-600">Each code signs you in once if you lose your phone. They are shown only now. Keep them somewhere safe and private.</p>
       <ul className="mt-4 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-4 font-mono text-sm" aria-label="Recovery codes">{recoveryCodes.map((item) => <li key={item}>{item}</li>)}</ul>
       <button type="button" onClick={onDone} className={`${primary} mt-6`}>I saved my codes — continue</button>
@@ -60,7 +60,7 @@ export function MfaEnrollment({ onDone }: { onDone: () => void }) {
 
   return <form onSubmit={activate} className={card}>
     <KeyRound className="text-brand" aria-hidden="true" />
-    <h1 className="mt-3 text-2xl font-black text-[#142846]">Set up two-step sign-in</h1>
+    <h1 className="mt-3 text-2xl font-black text-[var(--zs-theme-text)]">Set up two-step sign-in</h1>
     <p className="mt-2 text-sm leading-6 text-slate-600">Staff accounts need an authenticator app (such as Google Authenticator, Microsoft Authenticator, or 1Password). Scan the code, then enter the 6-digit number it shows.</p>
     {error && <div role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
     {qr ? <img src={qr} alt="QR code for your authenticator app" className="mx-auto mt-5 h-48 w-48" /> : !error && <p className="mt-5 text-center text-sm text-slate-500">Preparing your code…</p>}
@@ -84,12 +84,12 @@ export function MfaChallenge({ challenge, onDone, onCancel }: { challenge: strin
     finally { setBusy(false); }
   };
   return <form onSubmit={submit} className={card}>
-    <h1 className="text-2xl font-black text-[#142846]">Enter your sign-in code</h1>
+    <h1 className="text-2xl font-black text-[var(--zs-theme-text)]">Enter your sign-in code</h1>
     <p className="mt-2 text-sm text-slate-600">{useRecovery ? "Enter one of your saved recovery codes. Each works once." : "Open your authenticator app and enter the 6-digit code for ZipShift."}</p>
     {error && <div role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
     <label className="mt-5 block text-sm font-semibold text-slate-700">{useRecovery ? "Recovery code" : "6-digit code"}<input required autoFocus inputMode={useRecovery ? "text" : "numeric"} autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} className={input} /></label>
     <button disabled={busy} className={`${primary} mt-6`}>{busy ? "Checking…" : "Verify"}</button>
-    <button type="button" onClick={() => { setUseRecovery(!useRecovery); setCode(""); }} className="mt-3 w-full text-sm font-semibold text-[#0a6b63] underline">{useRecovery ? "Use my authenticator app" : "Use a recovery code"}</button>
+    <button type="button" onClick={() => { setUseRecovery(!useRecovery); setCode(""); }} className="mt-3 w-full text-sm font-semibold text-[var(--zs-theme-primary-strong)] underline">{useRecovery ? "Use my authenticator app" : "Use a recovery code"}</button>
     <button type="button" onClick={onCancel} className="mt-2 w-full rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">Back</button>
   </form>;
 }
@@ -120,10 +120,10 @@ export function InviteAccept({ token, onFinished }: { token: string; onFinished:
   };
 
   if (stage === "mfa") return <StaffAuthShell><MfaEnrollment onDone={() => setStage("done")} /></StaffAuthShell>;
-  if (stage === "done") return <StaffAuthShell><div className={card}><ShieldCheck className="text-brand" aria-hidden="true" /><h1 className="mt-3 text-2xl font-black text-[#142846]">You're all set</h1><p className="mt-2 text-sm text-slate-600">Your staff account is ready. Sign in from the staff portal from now on.</p><button type="button" onClick={onFinished} className={`${primary} mt-6`}>Continue to ZipShift</button></div></StaffAuthShell>;
+  if (stage === "done") return <StaffAuthShell><div className={card}><ShieldCheck className="text-brand" aria-hidden="true" /><h1 className="mt-3 text-2xl font-black text-[var(--zs-theme-text)]">You're all set</h1><p className="mt-2 text-sm text-slate-600">Your staff account is ready. Sign in from the staff portal from now on.</p><button type="button" onClick={onFinished} className={`${primary} mt-6`}>Continue to ZipShift</button></div></StaffAuthShell>;
   return <StaffAuthShell><form onSubmit={accept} className={card}>
-    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#0a6b63]">ZipShift staff invite</p>
-    <h1 className="mt-2 text-2xl font-black text-[#142846]">Create your staff account</h1>
+    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--zs-theme-primary-strong)]">ZipShift staff invite</p>
+    <h1 className="mt-2 text-2xl font-black text-[var(--zs-theme-text)]">Create your staff account</h1>
     {invite && <p className="mt-2 text-sm leading-6 text-slate-600">You were invited as <strong>{invite.roleLabel}</strong> at <strong>{invite.agencyName}</strong> ({invite.email}). The link works once and expires {new Date(invite.expiresAt).toLocaleString()}.</p>}
     {error && <div role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
     {invite && <>
@@ -146,7 +146,7 @@ export function PasswordResetLink({ token, onFinished }: { token: string; onFini
     catch (err) { setError(err instanceof Error ? err.message : "Unable to reset the password."); }
   };
   return <StaffAuthShell><form onSubmit={submit} className={card}>
-    <h1 className="text-2xl font-black text-[#142846]">Choose a new password</h1>
+    <h1 className="text-2xl font-black text-[var(--zs-theme-text)]">Choose a new password</h1>
     {error && <div role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
     {message ? <><p role="status" className="mt-4 text-sm text-slate-700">{message}</p><button type="button" onClick={onFinished} className={`${primary} mt-6`}>Continue</button></> : <>
       <label className="mt-5 block text-sm font-semibold text-slate-700">New password<input required minLength={12} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} className={input} /></label>

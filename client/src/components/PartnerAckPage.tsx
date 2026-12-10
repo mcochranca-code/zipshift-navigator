@@ -57,12 +57,12 @@ export default function PartnerAckPage({ token, fetcher = fetch }: { token: stri
     }
   };
 
-  return <main id="main-content" className="mx-auto max-w-xl px-4 py-10 text-[#142846]" aria-labelledby="ack-title">
-    <p className="text-xs font-black uppercase tracking-[.18em] text-[#0d8077]">ZipShift referral</p>
+  return <main id="main-content" className="mx-auto max-w-xl px-4 py-10 text-[var(--zs-theme-text)]" aria-labelledby="ack-title">
+    <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--zs-theme-primary)]">ZipShift referral</p>
     <h1 id="ack-title" className="mt-1 text-2xl font-black">Referral acknowledgement</h1>
     <p className="mt-2 flex items-start gap-2 text-sm text-slate-600"><ShieldCheck size={16} aria-hidden="true" className="mt-0.5 shrink-0" />This page shows no client details. Sign in to ZipShift to open the referral packet.</p>
     {error && <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
-    {done && <p role="status" className="mt-4 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm font-semibold text-teal-800"><CheckCircle2 size={16} aria-hidden="true" className="mr-1 inline" />{done}</p>}
+    {done && <p role="status" className="mt-4 rounded-lg border border-[var(--zs-color-border)] bg-[var(--zs-theme-primary-soft)] p-3 text-sm font-semibold text-[var(--zs-theme-primary-strong)]"><CheckCircle2 size={16} aria-hidden="true" className="mr-1 inline" />{done}</p>}
     {referral && <section className="mt-5 rounded-xl border border-slate-200 bg-white p-5">
       <dl className="grid gap-3 text-sm">
         <div><dt className="text-xs font-black uppercase text-slate-500">Referral code</dt><dd className="font-mono text-base font-bold">{referral.referralCode}</dd></div>
@@ -77,7 +77,7 @@ export default function PartnerAckPage({ token, fetcher = fetch }: { token: stri
             {referral.declineReasons.map((item) => <option key={item} value={item}>{DECLINE_REASON_LABELS[item]}</option>)}
           </select>
         </label>}
-        <div className="flex flex-wrap gap-2">{referral.actions.map((action) => <button key={action} type="button" disabled={saving} onClick={() => void act(action)} className={action === "decline" ? "rounded-lg border border-rose-300 px-4 py-2 text-sm font-bold text-rose-700" : "rounded-lg bg-[#0d8077] px-4 py-2 text-sm font-bold text-white"}>{ACTION_LABELS[action]}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{referral.actions.map((action) => <button key={action} type="button" disabled={saving} onClick={() => void act(action)} className={action === "decline" ? "rounded-lg border border-rose-300 px-4 py-2 text-sm font-bold text-rose-700" : "rounded-lg bg-[var(--zs-theme-primary)] px-4 py-2 text-sm font-bold text-white"}>{ACTION_LABELS[action]}</button>)}</div>
         <p className="text-xs text-slate-500">{referral.note} It expires on {new Date(referral.expiresAt).toLocaleDateString()}.</p>
       </div>}
     </section>}

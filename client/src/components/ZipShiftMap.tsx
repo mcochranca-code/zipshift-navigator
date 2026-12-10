@@ -61,16 +61,16 @@ interface ZipShiftMapProps {
 
 // Category colors — all pass 4.5:1 against the white symbol text inside the pin.
 export const CATEGORY_STYLES: Array<{ match: string; label: string; color: string; symbol: string }> = [
-  { match: "housing", label: "Housing / Coordinated Entry", color: "#1a56db", symbol: "HO" },
-  { match: "emergency shelter", label: "Emergency Shelter", color: "#b45309", symbol: "ES" },
-  { match: "permanent supportive", label: "Permanent Supportive Housing", color: "#057a55", symbol: "PS" },
-  { match: "rapid re-housing", label: "Rapid Re-Housing", color: "#7e3af2", symbol: "RR" },
-  { match: "prevention", label: "Prevention & Diversion", color: "#c81e1e", symbol: "PD" },
-  { match: "medical", label: "Medical / Behavioral Health", color: "#be185d", symbol: "MH" },
-  { match: "benefits / food", label: "Benefits / Food Assistance", color: "#0e7490", symbol: "BA" },
-  { match: "health insurance", label: "Health Insurance / Benefits", color: "#4b5563", symbol: "HI" },
+  { match: "housing", label: "Housing / Coordinated Entry", color: "var(--zs-theme-primary)", symbol: "HO" },
+  { match: "emergency shelter", label: "Emergency Shelter", color: "var(--zs-color-warning-text)", symbol: "ES" },
+  { match: "permanent supportive", label: "Permanent Supportive Housing", color: "var(--zs-color-success-text)", symbol: "PS" },
+  { match: "rapid re-housing", label: "Rapid Re-Housing", color: "var(--zs-color-accent-purple)", symbol: "RR" },
+  { match: "prevention", label: "Prevention & Diversion", color: "var(--zs-color-danger-text)", symbol: "PD" },
+  { match: "medical", label: "Medical / Behavioral Health", color: "var(--zs-color-danger-text)", symbol: "MH" },
+  { match: "benefits / food", label: "Benefits / Food Assistance", color: "var(--zs-color-info-text)", symbol: "BA" },
+  { match: "health insurance", label: "Health Insurance / Benefits", color: "var(--zs-theme-muted)", symbol: "HI" },
 ];
-const FALLBACK_STYLE = { label: "Other resource", color: "#374151", symbol: "RS" };
+const FALLBACK_STYLE = { label: "Other resource", color: "var(--zs-color-border)", symbol: "RS" };
 
 export function getCategoryStyle(category: string | undefined) {
   const value = (category || "").toLowerCase();
@@ -190,15 +190,15 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
 
     // City service-area outlines (decorative, non-interactive, not tab stops).
     [
-      { center: CITY_CENTERS.modesto, name: "Modesto", color: "#1a56db" },
-      { center: CITY_CENTERS.turlock, name: "Turlock", color: "#057a55" },
-      { center: CITY_CENTERS.ceres, name: "Ceres", color: "#b45309" },
+      { center: CITY_CENTERS.modesto, name: "Modesto", color: "var(--zs-theme-primary)" },
+      { center: CITY_CENTERS.turlock, name: "Turlock", color: "var(--zs-color-success-text)" },
+      { center: CITY_CENTERS.ceres, name: "Ceres", color: "var(--zs-color-warning-text)" },
     ].forEach(({ center, name, color }) => {
       L.circle(center, { radius: 2000, color, fillColor: color, fillOpacity: 0.05, weight: 2, dashArray: "6 4", interactive: false }).addTo(map);
       L.marker(center, {
         interactive: false,
         keyboard: false,
-        icon: L.divIcon({ className: "", html: `<div aria-hidden="true" style="background:${color};color:#fff;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">${name}</div>`, iconAnchor: [30, 10] }),
+        icon: L.divIcon({ className: "", html: `<div aria-hidden="true" style="background:${color};color:var(--zs-theme-surface);padding:2px 8px;border-radius:12px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:var(--zs-shadow-2)">${name}</div>`, iconAnchor: [30, 10] }),
       }).addTo(map);
     });
 
@@ -259,7 +259,7 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
             className: "",
             iconSize: [34, 34],
             iconAnchor: [17, 34],
-            html: `<div class="zs-map-marker${isActive ? " is-active" : ""}" style="background:${style.color}"><span aria-hidden="true">${style.symbol}</span></div>${verified ? '<span aria-hidden="true" style="position:absolute;top:-4px;right:-4px;width:12px;height:12px;background:#047857;border-radius:50%;border:2px solid #fff"></span>' : ""}`,
+            html: `<div class="zs-map-marker${isActive ? " is-active" : ""}" style="background:${style.color}"><span aria-hidden="true">${style.symbol}</span></div>${verified ? '<span aria-hidden="true" style="position:absolute;top:-4px;right:-4px;width:12px;height:12px;background:var(--zs-color-success-text);border-radius:50%;border:2px solid var(--zs-theme-surface)"></span>' : ""}`,
           }),
         });
         marker.on("click", () => selectProvider(provider, "map"));
@@ -327,7 +327,7 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
   };
 
   const showTileNotice = !online || tilesUnavailable || mapFailed;
-  const subtle = darkMode ? "#9ca3af" : "#64748b";
+  const subtle = "var(--zs-theme-muted)";
 
   return (
     <section className="zs-map" aria-label={label} data-zs-theme={darkMode ? "dark" : undefined}>
@@ -343,12 +343,12 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
           <ul aria-labelledby={`${listId}-legend`}>
             {CATEGORY_STYLES.slice(0, 6).map((style) => (
               <li key={style.match}>
-                <span aria-hidden="true" style={{ display: "inline-grid", placeItems: "center", width: 20, height: 20, borderRadius: "50%", background: style.color, color: "#fff", fontSize: 8, fontWeight: 900 }}>{style.symbol}</span>
+                <span aria-hidden="true" style={{ display: "inline-grid", placeItems: "center", width: 20, height: 20, borderRadius: "50%", background: style.color, color: "var(--zs-theme-on-primary)", fontSize: 8, fontWeight: 900 }}>{style.symbol}</span>
                 <span>{style.label}</span>
               </li>
             ))}
             <li>
-              <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: "50%", background: "#047857", border: "2px solid #fff", boxShadow: "0 0 0 1px #047857" }} />
+              <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: "50%", background: "var(--zs-color-success-text)", border: "2px solid var(--zs-theme-surface)", boxShadow: "0 0 0 1px var(--zs-color-success-text)" }} />
               <span>ZipShift verified</span>
             </li>
           </ul>
@@ -356,12 +356,12 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
 
         {active && previewOpen && (
           <section className="zs-map-overlay zs-map-preview" aria-labelledby={`${listId}-preview-title`}>
-            <div style={{ background: getCategoryStyle(active.service_category).color, color: "#fff", padding: "10px 14px", display: "flex", justifyContent: "space-between", gap: 8 }}>
+            <div style={{ background: getCategoryStyle(active.service_category).color, color: "var(--zs-theme-on-primary)", padding: "10px 14px", display: "flex", justifyContent: "space-between", gap: 8 }}>
               <div style={{ minWidth: 0 }}>
                 <p style={{ margin: 0, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{active.service_category.split("/")[0].trim()}</p>
                 <h3 id={`${listId}-preview-title`} ref={previewHeadingRef} tabIndex={-1} style={{ margin: "2px 0 0", fontSize: 14, lineHeight: 1.3 }}>{active.org_name}</h3>
               </div>
-              <button type="button" className="zs-icon-button" onClick={closePreview} aria-label={`Close details for ${active.org_name}`} style={{ minWidth: 32, minHeight: 32, color: "#fff", background: "rgb(255 255 255 / 18%)", borderRadius: "50%" }}>
+              <button type="button" className="zs-icon-button" onClick={closePreview} aria-label={`Close details for ${active.org_name}`} style={{ minWidth: 32, minHeight: 32, color: "var(--zs-theme-on-primary)", background: "var(--zs-color-on-hero-tint, transparent)", borderRadius: "50%" }}>
                 <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>×</span>
               </button>
             </div>
@@ -371,13 +371,13 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
                 <dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>Address</dt>
                 <dd style={{ margin: 0 }}>{active.address || `${active.city} (address on request)`}</dd>
                 {active.hours && <><dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>Hours</dt><dd style={{ margin: 0 }}>{active.hours}</dd></>}
-                {active.phone && <><dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>Phone</dt><dd style={{ margin: 0 }}><a href={`tel:${active.phone}`} style={{ color: "#1a56db", fontWeight: 700 }}>{active.phone}</a></dd></>}
+                {active.phone && <><dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>Phone</dt><dd style={{ margin: 0 }}><a href={`tel:${active.phone}`} style={{ color: "var(--zs-theme-primary)", fontWeight: 700 }}>{active.phone}</a></dd></>}
               </dl>
               <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
-                <button type="button" className="zs-press" onClick={() => { onProviderSelect(active); setPreviewOpen(false); }} style={{ flex: 1, minHeight: 40, border: 0, borderRadius: 8, background: "var(--zs-color-navy)", color: "#fff", fontWeight: 800, cursor: "pointer" }}>
+                <button type="button" className="zs-press" onClick={() => { onProviderSelect(active); setPreviewOpen(false); }} style={{ flex: 1, minHeight: 40, border: 0, borderRadius: 8, background: "var(--zs-color-navy)", color: "var(--zs-theme-on-primary)", fontWeight: 800, cursor: "pointer" }}>
                   Full profile <span aria-hidden="true">→</span>
                 </button>
-                {active.phone && <a className="zs-press" href={`tel:${active.phone}`} aria-label={`Call ${active.org_name}`} style={{ display: "inline-flex", alignItems: "center", minHeight: 40, padding: "0 14px", borderRadius: 8, background: "#047857", color: "#fff", fontWeight: 800, textDecoration: "none" }}>Call</a>}
+                {active.phone && <a className="zs-press" href={`tel:${active.phone}`} aria-label={`Call ${active.org_name}`} style={{ display: "inline-flex", alignItems: "center", minHeight: 40, padding: "0 14px", borderRadius: 8, background: "var(--zs-color-success-text)", color: "var(--zs-theme-on-primary)", fontWeight: 800, textDecoration: "none" }}>Call</a>}
               </div>
             </div>
           </section>

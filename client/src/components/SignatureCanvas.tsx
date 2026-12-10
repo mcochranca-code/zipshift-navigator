@@ -11,7 +11,7 @@ export default function SignatureCanvas({ onChange }: { onChange: (dataUrl: stri
     canvas.width = 720 * ratio;
     canvas.height = 220 * ratio;
     const context = canvas.getContext("2d");
-    if (context) { context.scale(ratio, ratio); context.lineCap = "round"; context.lineJoin = "round"; context.lineWidth = 3; context.strokeStyle = "#142846"; }
+    if (context) { context.scale(ratio, ratio); context.lineCap = "round"; context.lineJoin = "round"; context.lineWidth = 3; context.strokeStyle = "var(--zs-theme-text)"; }
   }, []);
   const point = (event: React.PointerEvent<HTMLCanvasElement>) => { const canvas = canvasRef.current!; const rect = canvas.getBoundingClientRect(); return { x: (event.clientX - rect.left) * (720 / rect.width), y: (event.clientY - rect.top) * (220 / rect.height) }; };
   const start = (event: React.PointerEvent<HTMLCanvasElement>) => { const canvas = canvasRef.current; const context = canvas?.getContext("2d"); if (!canvas || !context) return; canvas.setPointerCapture(event.pointerId); const p = point(event); context.beginPath(); context.moveTo(p.x, p.y); setDrawing(true); setHasInk(true); };

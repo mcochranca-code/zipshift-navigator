@@ -12,6 +12,13 @@ type FieldOperationsContextValue = {
   queue: QueuedMutation[];
   enqueue: (kind: string, payload: unknown) => void;
   flushQueue: () => void;
+  /**
+   * True only while a signed-in staff member is using the app. The field-tools
+   * dock is staff-only: it stays hidden for signed-out visitors and clients on
+   * public screens (owner default, 2026-12-10).
+   */
+  staffSignedIn: boolean;
+  setStaffSignedIn: (value: boolean) => void;
 };
 
 const STORAGE_KEY = "zipshift-field-queue";
@@ -30,6 +37,7 @@ export function FieldOperationsProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<FieldLanguage>(() => (localStorage.getItem("zipshift-language") as FieldLanguage) || "en");
   const [online, setOnline] = useState(() => navigator.onLine);
   const [queue, setQueue] = useState<QueuedMutation[]>(readQueue);
+  const [staffSignedIn, setStaffSignedIn] = useState(false);
 
   const persistQueue = useCallback((next: QueuedMutation[]) => {
     setQueue(next);
@@ -51,7 +59,7 @@ export function FieldOperationsProvider({ children }: { children: ReactNode }) {
     return () => { window.removeEventListener("online", onOnline); window.removeEventListener("offline", onOffline); };
   }, [flushQueue]);
 
-  const value = useMemo(() => ({ privacyMode, setPrivacyMode, language, setLanguage, online, queue, enqueue, flushQueue }), [privacyMode, language, online, queue, enqueue, flushQueue]);
+  const value = useMemo(() => ({ privacyMode, setPrivacyMode, language, setLanguage, online, queue, enqueue, flushQueue, staffSignedIn, setStaffSignedIn }), [privacyMode, language, online, queue, enqueue, flushQueue, staffSignedIn]);
   return <PrivacyContext.Provider value={value}>{children}</PrivacyContext.Provider>;
 }
 
@@ -60,6 +68,11 @@ export function useFieldOperations() {
   const value = useContext(PrivacyContext);
   if (!value) throw new Error("useFieldOperations must be used within FieldOperationsProvider");
   return value;
+}
+
+/** Same as useFieldOperations, but returns null outside the provider (screens rendered on their own in tests). */
+export function useOptionalFieldOperations() {
+  return useContext(PrivacyContext);
 }
 
 /** Masks a person's full name to initials when privacy mode is enabled. */

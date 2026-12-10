@@ -112,10 +112,10 @@ export default function ExportApprovalPanel({ exportType, scopeId, title }: { ex
   };
 
   return <section className="basis-full rounded-xl border border-slate-200 bg-white p-6" aria-label={title || (isCase ? "Case export requests" : "Study export requests")}>
-    <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-[#148d84]" aria-hidden="true" /><h3 className="text-lg font-black">{title || (isCase ? "Identified case export" : "Study export")}</h3></div>
+    <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-[var(--zs-theme-primary-strong)]" aria-hidden="true" /><h3 className="text-lg font-black">{title || (isCase ? "Identified case export" : "Study export")}</h3></div>
     <p className="mt-1 text-sm text-slate-600">{isCase ? "One agency's cases at a time." : "Pseudonymous records for this study."} A second person, an administrator, must approve each export. An approval works once, for you only, for 24 hours. Every request, approval and download is logged.</p>
     {error && <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-    {message && <p role="status" className="mt-4 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-[#0f766e]">{message}</p>}
+    {message && <p role="status" className="mt-4 rounded-lg border border-[var(--zs-color-border)] bg-[var(--zs-theme-primary-soft)] px-3 py-2 text-sm text-[var(--zs-theme-primary-strong)]">{message}</p>}
     <form onSubmit={submit} className="mt-4 grid gap-3 md:grid-cols-[1fr_2fr_auto] md:items-end">
       {isCase ? <label htmlFor={agencyId} className="text-sm font-bold text-slate-700">Agency
         {data?.agencies.length
@@ -127,7 +127,7 @@ export default function ExportApprovalPanel({ exportType, scopeId, title }: { ex
       </label>
       <button type="submit" disabled={busy || !scope} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Request export</button>
     </form>
-    {mine.length > 0 && <div className="mt-5"><h4 className="text-sm font-black text-slate-700">Your requests</h4><ul className="mt-2 divide-y divide-slate-100">{mine.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"><span>{new Date(item.requestedAt).toLocaleString()} · {STATUS_LABELS[item.status]}</span>{item.status === "approved" && <button type="button" disabled={busy} onClick={() => void download(item)} className="inline-flex items-center gap-1 rounded-lg border border-brand px-3 py-1.5 text-xs font-bold text-[#148d84]"><Download size={14} aria-hidden="true" />Download CSV</button>}</li>)}</ul></div>}
+    {mine.length > 0 && <div className="mt-5"><h4 className="text-sm font-black text-slate-700">Your requests</h4><ul className="mt-2 divide-y divide-slate-100">{mine.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"><span>{new Date(item.requestedAt).toLocaleString()} · {STATUS_LABELS[item.status]}</span>{item.status === "approved" && <button type="button" disabled={busy} onClick={() => void download(item)} className="inline-flex items-center gap-1 rounded-lg border border-brand px-3 py-1.5 text-xs font-bold text-[var(--zs-theme-primary-strong)]"><Download size={14} aria-hidden="true" />Download CSV</button>}</li>)}</ul></div>}
     {toDecide.length > 0 && <div className="mt-5"><h4 className="text-sm font-black text-slate-700">Waiting for your approval</h4><ul className="mt-2 divide-y divide-slate-100">{toDecide.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"><span>{item.reason}</span><span className="flex gap-2"><button type="button" disabled={busy} onClick={() => void decide(item, "approve")} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white">Approve</button><button type="button" disabled={busy} onClick={() => void decide(item, "deny")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700">Deny</button></span></li>)}</ul></div>}
   </section>;
 }
