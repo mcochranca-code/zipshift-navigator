@@ -157,6 +157,163 @@
   --zs-focus-ring-color: #7cc4ff;
 }
 
+
+/* ── Section themes ─────────────────────────────────────────────────────────
+ * Owner decision 2026-12-10: ZipShift is BLUE by default (navy titles,
+ * royal-blue primary). GreenBook, the directory section, is GREEN (deep forest
+ * green). Home sets <html data-theme="blue|green"> from the current screen
+ * (client/src/lib/appTheme.ts, which is the source of truth for these values;
+ * appTheme.test.ts fails if this block drifts from it and checks every
+ * text/background pair at 4.5:1 and every UI part at 3:1).
+ * The theme also re-points the shared brand tokens, so existing screens that
+ * use var(--zs-color-brand) follow the section colour.
+ */
+:root[data-theme="blue"] {
+  --zs-theme-title: #0b1f4d;
+  --zs-theme-text: #142846;
+  --zs-theme-muted: #4a5b78;
+  --zs-theme-surface: #ffffff;
+  --zs-theme-surface-muted: #f5f8fd;
+  --zs-theme-primary: #1d4ed8;
+  --zs-theme-primary-strong: #1e40af;
+  --zs-theme-on-primary: #ffffff;
+  --zs-theme-primary-soft: #eaf1ff;
+  --zs-theme-hero: #0b2a66;
+  --zs-theme-on-hero: #ffffff;
+  --zs-theme-on-hero-muted: #c7d7f5;
+  --zs-theme-control-border: #6b7a94;
+  --zs-theme-focus: #1d4ed8;
+  --zs-tile-search-bg: #eaf1ff;
+  --zs-tile-search-icon: #1d4ed8;
+  --zs-tile-search-on-icon: #ffffff;
+  --zs-tile-map-bg: #e6f4fb;
+  --zs-tile-map-icon: #0369a1;
+  --zs-tile-map-on-icon: #ffffff;
+  --zs-tile-greenbook-bg: #e7f4ec;
+  --zs-tile-greenbook-icon: #166534;
+  --zs-tile-greenbook-on-icon: #ffffff;
+  --zs-tile-aor-bg: #fdf3dc;
+  --zs-tile-aor-icon: #92400e;
+  --zs-tile-aor-on-icon: #ffffff;
+  --zs-tile-saved-bg: #efeafb;
+  --zs-tile-saved-icon: #5b21b6;
+  --zs-tile-saved-on-icon: #ffffff;
+}
+:root[data-zs-theme="dark"][data-theme="blue"] {
+  --zs-theme-title: #e0e9ff;
+  --zs-theme-text: #f9fafb;
+  --zs-theme-muted: #cbd5e1;
+  --zs-theme-surface: #111827;
+  --zs-theme-surface-muted: #1f2937;
+  --zs-theme-primary: #93c5fd;
+  --zs-theme-primary-strong: #bfdbfe;
+  --zs-theme-on-primary: #0b1f4d;
+  --zs-theme-primary-soft: #1e2f52;
+  --zs-theme-hero: #0b1d3f;
+  --zs-theme-on-hero: #ffffff;
+  --zs-theme-on-hero-muted: #c7d7f5;
+  --zs-theme-control-border: #8a97ab;
+  --zs-theme-focus: #93c5fd;
+  --zs-tile-search-bg: #1f2937;
+  --zs-tile-search-icon: #93c5fd;
+  --zs-tile-search-on-icon: #111827;
+  --zs-tile-map-bg: #1f2937;
+  --zs-tile-map-icon: #7dd3fc;
+  --zs-tile-map-on-icon: #111827;
+  --zs-tile-greenbook-bg: #1f2937;
+  --zs-tile-greenbook-icon: #86efac;
+  --zs-tile-greenbook-on-icon: #111827;
+  --zs-tile-aor-bg: #1f2937;
+  --zs-tile-aor-icon: #fcd34d;
+  --zs-tile-aor-on-icon: #111827;
+  --zs-tile-saved-bg: #1f2937;
+  --zs-tile-saved-icon: #c4b5fd;
+  --zs-tile-saved-on-icon: #111827;
+}
+:root[data-theme="green"] {
+  --zs-theme-title: #0f3d2a;
+  --zs-theme-text: #142846;
+  --zs-theme-muted: #4a5b78;
+  --zs-theme-surface: #ffffff;
+  --zs-theme-surface-muted: #f4f9f6;
+  --zs-theme-primary: #166534;
+  --zs-theme-primary-strong: #14532d;
+  --zs-theme-on-primary: #ffffff;
+  --zs-theme-primary-soft: #e7f4ec;
+  --zs-theme-hero: #123d2b;
+  --zs-theme-on-hero: #ffffff;
+  --zs-theme-on-hero-muted: #cde8d7;
+  --zs-theme-control-border: #6b7a94;
+  --zs-theme-focus: #166534;
+  --zs-tile-search-bg: #eaf1ff;
+  --zs-tile-search-icon: #1d4ed8;
+  --zs-tile-search-on-icon: #ffffff;
+  --zs-tile-map-bg: #e6f4fb;
+  --zs-tile-map-icon: #0369a1;
+  --zs-tile-map-on-icon: #ffffff;
+  --zs-tile-greenbook-bg: #e7f4ec;
+  --zs-tile-greenbook-icon: #166534;
+  --zs-tile-greenbook-on-icon: #ffffff;
+  --zs-tile-aor-bg: #fdf3dc;
+  --zs-tile-aor-icon: #92400e;
+  --zs-tile-aor-on-icon: #ffffff;
+  --zs-tile-saved-bg: #efeafb;
+  --zs-tile-saved-icon: #5b21b6;
+  --zs-tile-saved-on-icon: #ffffff;
+}
+:root[data-zs-theme="dark"][data-theme="green"] {
+  --zs-theme-title: #dcfce7;
+  --zs-theme-text: #f9fafb;
+  --zs-theme-muted: #cbd5e1;
+  --zs-theme-surface: #111827;
+  --zs-theme-surface-muted: #1f2937;
+  --zs-theme-primary: #86efac;
+  --zs-theme-primary-strong: #bbf7d0;
+  --zs-theme-on-primary: #052e16;
+  --zs-theme-primary-soft: #173a27;
+  --zs-theme-hero: #0b2a1d;
+  --zs-theme-on-hero: #ffffff;
+  --zs-theme-on-hero-muted: #cde8d7;
+  --zs-theme-control-border: #8a97ab;
+  --zs-theme-focus: #86efac;
+  --zs-tile-search-bg: #1f2937;
+  --zs-tile-search-icon: #93c5fd;
+  --zs-tile-search-on-icon: #111827;
+  --zs-tile-map-bg: #1f2937;
+  --zs-tile-map-icon: #7dd3fc;
+  --zs-tile-map-on-icon: #111827;
+  --zs-tile-greenbook-bg: #1f2937;
+  --zs-tile-greenbook-icon: #86efac;
+  --zs-tile-greenbook-on-icon: #111827;
+  --zs-tile-aor-bg: #1f2937;
+  --zs-tile-aor-icon: #fcd34d;
+  --zs-tile-aor-on-icon: #111827;
+  --zs-tile-saved-bg: #1f2937;
+  --zs-tile-saved-icon: #c4b5fd;
+  --zs-tile-saved-on-icon: #111827;
+}
+
+:root[data-theme] {
+  --zs-color-brand: var(--zs-theme-primary);
+  --zs-color-brand-strong: var(--zs-theme-primary-strong);
+  --zs-color-brand-soft: var(--zs-theme-primary-soft);
+  --zs-color-brand-softer: var(--zs-theme-surface-muted);
+  --zs-color-on-brand: var(--zs-theme-on-primary);
+  --zs-color-navy: var(--zs-theme-title);
+  --zs-focus-ring-color: var(--zs-theme-focus);
+}
+:root[data-theme="blue"] { --zs-color-brand-bright: #3b82f6; }
+:root[data-theme="green"] { --zs-color-brand-bright: #22c55e; }
+
+/* Theme change (blue <-> green) cross-fades colour only. Nothing moves, and
+ * people who ask for reduced motion (OS setting or in-app switch) get an
+ * instant swap. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-zs-motion="reduce"]) .zs-theme-fade {
+    transition: background-color var(--zs-duration-slow) var(--zs-ease-standard), color var(--zs-duration-slow) var(--zs-ease-standard), border-color var(--zs-duration-slow) var(--zs-ease-standard);
+  }
+}
+
 /* Motion is opt-in to what the user can tolerate. Reduced motion keeps
  * opacity fades (which do not trigger vestibular issues) but removes
  * travel, scale and looping animation. */
