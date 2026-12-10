@@ -149,8 +149,10 @@ describe("client screen coverage", () => {
   });
 
   it("keeps Home screen root padding declarations side-specific during screen rerenders", () => {
-    expect(homeSource).toContain('paddingTop: 16, paddingRight: 16, paddingBottom: 100, paddingLeft: 16');
+    // The referral-destination screen now takes its padding from the .zs-flow-body class (mockup UI);
+    // no inline shorthand + longhand mix may come back.
     expect(homeSource).not.toContain('padding: 16, paddingBottom: 100');
+    expect(homeSource).toMatch(/screen === "referral-destination"[\s\S]*?<ReferralDestinationFlow/);
   });
 
   it("retains an explicit splash/loading state for the prototype transition frames", () => {

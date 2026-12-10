@@ -5,6 +5,8 @@ import { INTAKE_COPY } from "../components/IntakeFormFlow";
 import { STEP_COPY } from "./stepTracker";
 import { REFERRAL_STATUS_COPY } from "../../../shared/referralStatus";
 import { DV_HOTLINE_COPY } from "../../../shared/sensitiveLocations";
+import { FLOW_COPY } from "./flowCopy";
+import { DIRECTORY_COPY } from "../components/ClientDirectory";
 
 // Brief (c)8: full Spanish for IntakeFormFlow and every client string on the public path.
 const ROOT = path.resolve(__dirname, "../../..");
@@ -23,6 +25,9 @@ const FULLY_TRANSLATED = [
   "client/src/components/EmergencyResourceDirectory.tsx",
   "client/src/components/GuidedAccess.tsx",
   "client/src/components/ClientQuickGuideModal.tsx",
+  "client/src/components/ReferralDestinationFlow.tsx",
+  "client/src/components/ClientDirectory.tsx",
+  "client/src/components/flow/FlowChrome.tsx",
 ];
 
 /**
@@ -30,9 +35,7 @@ const FULLY_TRANSLATED = [
  * lower it here when a file gets Spanish. (Listed as remaining work in the PR.)
  */
 const REMAINING_BASELINE: Record<string, number> = {
-  "client/src/components/ClientDirectory.tsx": 16,
   "client/src/components/CountyResourceDirectory.tsx": 18,
-  "client/src/components/ReferralDestinationFlow.tsx": 56,
   "client/src/components/ClientProfile.tsx": 55,
   "client/src/components/NotificationCenter.tsx": 24,
   "client/src/components/ReferralHistory.tsx": 24,
@@ -57,7 +60,7 @@ describe("Spanish coverage", () => {
   });
 
   it("every copy table has the same keys in English and Spanish, with no empty Spanish values", () => {
-    for (const [name, table] of Object.entries({ INTAKE_COPY, STEP_COPY, REFERRAL_STATUS_COPY, DV_HOTLINE_COPY })) {
+    for (const [name, table] of Object.entries({ INTAKE_COPY, STEP_COPY, REFERRAL_STATUS_COPY, DV_HOTLINE_COPY, FLOW_COPY, DIRECTORY_COPY })) {
       expect(keyShape(table.es), name).toEqual(keyShape(table.en));
       const flat = JSON.stringify(table.es);
       expect(flat, name).not.toMatch(/""/);

@@ -157,12 +157,12 @@ describe("Client drop-off safeguards", () => {
   it("lets people without a phone ask for help, without staff shortcuts in the way", async () => {
     act(() => root.render(<><SkipLink /><LiveAnnouncer /><Home /></>));
     await settle(2400);
-    const nav = container.querySelector('nav[aria-label="Primary"]')!;
-    act(() => Array.from(nav.querySelectorAll("button")).find((b) => b.textContent?.includes("Get Help"))!.click());
+    // The "AOR Feedback" home tile opens the ask-for-help flow.
+    act(() => container.querySelector<HTMLButtonElement>('button[data-tile="aor"]')!.click());
     await settle(30);
     expect(container.textContent).not.toContain("Researcher");
     act(() => buttonByText("Emergency Shelter").click());
-    act(() => buttonByText("Next →").click());
+    act(() => buttonByText("Continue").click());
     await settle(20);
     const noPhone = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="radio"]')).find((input) => input.value === "check_back_with_code")!;
     act(() => noPhone.click());

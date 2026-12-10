@@ -3,6 +3,7 @@
 @import "leaflet/dist/leaflet.css";
 @import "./styles/tokens.css";
 @import "./styles/a11y-motion.css";
+@import "./styles/mockup-ui.css";
 
 @custom-variant dark (&:is(.dark *));
 

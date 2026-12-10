@@ -34,8 +34,9 @@ export const STAFF_SCREEN_COVERAGE = [
 
 export const CLIENT_SELECTOR_DESTINATIONS = {
   desktop: ["map", "favorites", "intake-form", "gethelp", "client-directory", "notifications", "client-profile"],
-  mobileMenu: ["notifications", "client-profile", "gethelp", "feedback", "about", "privacy", "terms"],
-  bottomNav: ["home", "map", "favorites", "gethelp", "more"],
+  mobileMenu: ["notifications", "client-profile", "gethelp", "feedback", "more", "about", "privacy", "terms"],
+  // The 5-tab bar from the iPhone mockup: Home, Search, Map, GreenBook, Saved.
+  bottomNav: ["home", "search-results", "map", "client-directory", "favorites"],
 } as const;
 
 export type ClientScreenId = (typeof CLIENT_SCREEN_COVERAGE)[number]["id"];

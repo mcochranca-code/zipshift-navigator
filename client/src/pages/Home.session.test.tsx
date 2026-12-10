@@ -106,7 +106,7 @@ describe("session-only by default", () => {
     expect(leftover).toEqual([]);
     expect(container.textContent).toContain("Session ended. Nothing from this visit is kept on this phone.");
     expect(container.textContent).not.toContain("Pick up where you left off");
-    act(() => Array.from(container.querySelectorAll('nav[aria-label="Primary"] button')).find((b) => b.textContent?.includes("Favorites"))!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    act(() => Array.from(container.querySelectorAll('nav[aria-label="Primary"] button')).find((b) => b.textContent?.includes("Saved"))!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     await settle(20);
     expect(container.textContent).toContain("No saved resources yet");
   }, 20000);
@@ -114,7 +114,10 @@ describe("session-only by default", () => {
   it("remembers on this device only after an explicit opt-in with a plain warning", async () => {
     act(() => root.render(<><SkipLink /><LiveAnnouncer /><Home /></>));
     await settle(2400);
-    act(() => Array.from(container.querySelectorAll('nav[aria-label="Primary"] button')).find((b) => b.textContent?.includes("More"))!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    // "More" moved from the tab bar into the menu as "Settings and more".
+    act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click());
+    await settle(10);
+    act(() => Array.from(container.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent?.includes("Settings and more"))!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     await settle(30);
     const toggle = container.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="Remember on this device"]')!;
     expect(toggle.getAttribute("aria-checked")).toBe("false");

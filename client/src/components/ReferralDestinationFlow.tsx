@@ -1,20 +1,46 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, CheckCircle2, Clock3, FileSearch, Info, MapPin, Navigation, Phone, Search } from "lucide-react";
 import { writeSession } from "../lib/sessionStore";
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, FileSearch, Map as MapIcon, MapPin, RotateCcw, Save, Search, ShieldAlert } from "lucide-react";
+import { FLOW_COPY, type FlowLanguage } from "../lib/flowCopy";
+import { provenance, formatDay } from "../../../shared/recordProvenance";
+import { isSafetySearch, withoutSensitiveLocations } from "../../../shared/sensitiveLocations";
 import ZipShiftMap, { type Provider } from "./ZipShiftMap";
+import DvHotlineCard from "./DvHotlineCard";
+import { ChipRow, FlowFooter, FlowHeader, FlowState, FlowSuccess, RadioCardList } from "./flow/FlowChrome";
 
-type FlowState = "select" | "detail" | "confirm" | "handoff" | "saved" | "unavailable" | "mismatch";
+type Stage = "select" | "detail" | "confirm" | "handoff" | "saved" | "unavailable" | "mismatch";
 
 type HandoffData = { outcome: "confirmed" | "needs-review" | "not-reached" | "service-unavailable"; failureReason: string; documentBurden: "none" | "light" | "high"; transitFeasibility: "feasible" | "limited" | "not-assessed"; reviewConfirmed: boolean };
 
+/** Listing fields plus the optional provenance fields some records carry. */
+type FlowProvider = Provider & { source?: string | null; source_url?: string | null; last_verified?: string | null; compiled_date?: string | null };
+
 type ReferralDestinationFlowProps = {
-  providers: Provider[];
+  providers: FlowProvider[];
   initialProviderId?: string;
   requestedService?: string;
   darkMode?: boolean;
+  language?: FlowLanguage;
+  /** Known distance for a place ("1.2 mi"), or null when we do not know it. */
+  distanceFor?: (provider: FlowProvider) => string | null;
+  /** Where this sits in the ask-for-help steps. */
+  step?: number;
+  totalSteps?: number;
+  /** Extra header control (End session). */
+  headerTrailing?: ReactNode;
   onBack: () => void;
-  onConfirm: (provider: Provider, handoff: HandoffData) => void;
+  onConfirm: (provider: FlowProvider, handoff: HandoffData) => void;
 };
+
+/** Category chips: a word list matched against the listing's service text. */
+const CHIP_PATTERNS = {
+  behavioral: /behavioral|mental|crisis|sud|counsel/i,
+  food: /food|meal|pantry|calfresh|benefit/i,
+  housing: /housing|shelter|voucher/i,
+  legal: /legal|law|court/i,
+  medical: /medical|health|clinic|fqhc/i,
+} as const;
+type ChipId = keyof typeof CHIP_PATTERNS | "all";
 
 function serviceMatches(provider: Provider, requestedService: string) {
   if (!requestedService) return true;
@@ -28,52 +54,200 @@ function isUnavailable(provider: Provider) {
   return status.includes("unavailable") || status.includes("closed") || status.includes("full");
 }
 
-export default function ReferralDestinationFlow({ providers, initialProviderId, requestedService = "", darkMode = false, onBack, onConfirm }: ReferralDestinationFlowProps) {
+export default function ReferralDestinationFlow({ providers, initialProviderId, requestedService = "", darkMode = false, language = "en", distanceFor, step = 2, totalSteps = 3, headerTrailing, onBack, onConfirm }: ReferralDestinationFlowProps) {
+  const copy = FLOW_COPY[language].referral;
+  const common = FLOW_COPY[language];
   const [query, setQuery] = useState("");
+  const [chip, setChip] = useState<ChipId>("all");
   const [view, setView] = useState<"list" | "map">("list");
   const [selectedId, setSelectedId] = useState(initialProviderId || "");
-  const [state, setState] = useState<FlowState>("select");
-  const [saved, setSaved] = useState(false);
+  const [state, setState] = useState<Stage>("select");
   const [handoff, setHandoff] = useState<HandoffData>({ outcome: "confirmed", failureReason: "", documentBurden: "none", transitFeasibility: "not-assessed", reviewConfirmed: false });
-  const bg = darkMode ? "#111827" : "#ffffff";
-  const fg = darkMode ? "#f9fafb" : "#142846";
-  const muted = darkMode ? "#9ca3af" : "#64748b";
-  const border = darkMode ? "#374151" : "#dbe3ec";
-  const card = darkMode ? "#1f2937" : "#f8fafc";
-  const selected = providers.find((provider) => provider.record_id === selectedId) || null;
+  // Safety listings (DV and similar) never appear as destinations, whatever the caller passed.
+  const safeProviders = useMemo(() => withoutSensitiveLocations(providers), [providers]);
+  const selected = safeProviders.find((provider) => provider.record_id === selectedId) || null;
+  const safetySearch = isSafetySearch(query);
 
   const filteredProviders = useMemo(() => {
     const normalized = query.toLowerCase().trim();
-    return providers.filter((provider) => !normalized || `${provider.org_name} ${provider.program_name} ${provider.service_category} ${provider.city}`.toLowerCase().includes(normalized));
-  }, [providers, query]);
+    return safeProviders.filter((provider) => {
+      const text = `${provider.org_name} ${provider.program_name} ${provider.service_category} ${provider.city}`;
+      const matchesQuery = !normalized || text.toLowerCase().includes(normalized);
+      const matchesChip = chip === "all" || CHIP_PATTERNS[chip].test(`${provider.service_category} ${provider.program_name}`);
+      return matchesQuery && matchesChip;
+    });
+  }, [safeProviders, query, chip]);
 
-  const selectProvider = (provider: Provider) => {
-    setSelectedId(provider.record_id);
-    if (isUnavailable(provider)) setState("unavailable");
-    else if (!serviceMatches(provider, requestedService)) setState("mismatch");
+  const continueFromList = () => {
+    if (!selected) return;
+    if (isUnavailable(selected)) setState("unavailable");
+    else if (!serviceMatches(selected, requestedService)) setState("mismatch");
     else setState("detail");
   };
 
   const saveForLater = () => {
     if (!selected) return;
-    const draft = { providerId: selected.record_id, requestedService, savedAt: Date.now() };
     // Session-only (brief (c)1): the draft is gone when the tab closes or the session ends.
-    writeSession("zipshift-referral-draft", draft);
-    setSaved(true);
+    writeSession("zipshift-referral-draft", { providerId: selected.record_id, requestedService, savedAt: Date.now() });
     setState("saved");
   };
 
   const resetSelection = () => { setSelectedId(""); setState("select"); };
+  const distance = (provider: FlowProvider) => distanceFor?.(provider) ?? null;
 
-  if (state === "saved") return <div style={{ background: bg, minHeight: "100%", color: fg, padding: 24, borderRadius: 16, textAlign: "center" }}><div style={{ margin: "20px auto 16px", width: 62, height: 62, borderRadius: "50%", display: "grid", placeItems: "center", background: "#e3f5f3", color: "#0f766e" }}><Save size={30} /></div><h2 style={{ margin: 0, fontSize: 24 }}>Referral saved for later</h2><p style={{ color: muted, lineHeight: 1.6, maxWidth: 420, margin: "12px auto 24px" }}>The selected destination is saved on this device. You can return to the referral flow when you are ready to continue.</p><button onClick={onBack} style={{ width: "100%", maxWidth: 360, padding: "13px 16px", border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "#fff", fontWeight: 800 }}>Return to referral</button></div>;
+  const header = (onHeaderBack: () => void) => (
+    <FlowHeader title={copy.title} step={step} total={totalSteps} onBack={onHeaderBack} helpText={copy.help} language={language} trailing={headerTrailing} />
+  );
+  const shell = (onHeaderBack: () => void, body: ReactNode, footer?: ReactNode) => (
+    <div className="zs-flow" data-referral-flow={state}>
+      {header(onHeaderBack)}
+      <main id="main-content" tabIndex={-1} className="zs-screen zs-flow-body">{body}</main>
+      {footer}
+    </div>
+  );
 
-  if (state === "unavailable" || state === "mismatch") return <div style={{ background: bg, minHeight: "100%", color: fg, padding: 24, borderRadius: 16, textAlign: "center" }}><div style={{ margin: "20px auto 16px", width: 62, height: 62, borderRadius: "50%", display: "grid", placeItems: "center", background: state === "unavailable" ? "#fff4df" : "#e8f0fb", color: state === "unavailable" ? "#b45309" : "#1d4ed8" }}>{state === "unavailable" ? <ShieldAlert size={30} /> : <AlertTriangle size={30} />}</div><h2 style={{ margin: 0, fontSize: 23 }}>{state === "unavailable" ? "This resource is currently unavailable" : "This service is not listed for this resource"}</h2><p style={{ color: muted, lineHeight: 1.6, maxWidth: 430, margin: "12px auto 24px" }}>{state === "unavailable" ? "Choose another verified destination or save this referral to revisit later." : "The requested service does not match this provider’s published service categories. Choose another destination to keep the referral accurate."}</p><div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 360, margin: "0 auto" }}><button onClick={resetSelection} style={{ padding: "13px 16px", border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "#fff", fontWeight: 800 }}>Choose another resource</button>{selected && <button onClick={saveForLater} style={{ padding: "13px 16px", border: `1px solid ${border}`, borderRadius: 10, background: card, color: fg, fontWeight: 800 }}>Save referral for later</button>}<button onClick={onBack} style={{ padding: "11px 16px", border: 0, background: "transparent", color: "#148d84", fontWeight: 800 }}>Back</button></div></div>;
+  const provenanceLine = (provider: FlowProvider) => {
+    const prov = provenance(provider);
+    return (
+      <p className="zs-provenance" data-provenance>
+        {prov.sample
+          ? <span className="zs-provenance__warn"><Info size={14} aria-hidden="true" /> {copy.sample}</span>
+          : prov.verified && prov.lastVerified
+            ? <span className="zs-provenance__ok"><CheckCircle2 size={14} aria-hidden="true" /> {copy.checked} · {formatDay(prov.lastVerified, language)}</span>
+            : <span className="zs-provenance__warn"><Info size={14} aria-hidden="true" /> {copy.notChecked}</span>}
+        {prov.stale && <span className="zs-provenance__stale" data-stale-label>{copy.stale}</span>}
+      </p>
+    );
+  };
 
-  if (state === "confirm" && selected) return <div style={{ background: bg, minHeight: "100%", color: fg, padding: 24, borderRadius: 16 }}><div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}><button onClick={() => setState("detail")} style={{ border: 0, background: "transparent", color: muted, padding: 0 }} aria-label="Back to destination detail"><ArrowLeft size={20} aria-hidden="true" /></button><div><p style={{ color: "#148d84", fontSize: 12, fontWeight: 900, letterSpacing: 1.2, textTransform: "uppercase", margin: 0 }}>Referral confirmation</p><h2 style={{ margin: "4px 0 0", fontSize: 24 }}>Continue with this destination?</h2></div></div><div style={{ border: `1px solid ${border}`, background: card, borderRadius: 14, padding: 18 }}><h3 style={{ margin: 0, fontSize: 18 }}>{selected.org_name}</h3><p style={{ margin: "6px 0 12px", color: muted }}>{selected.program_name} · {selected.city}</p><div style={{ display: "grid", gap: 8, color: muted, fontSize: 13 }}><span><MapPin size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />{selected.address}</span><span>{selected.phone} · {selected.hours || "Hours available on provider detail"}</span><span>Requested service: <strong style={{ color: fg }}>{requestedService || "General navigation"}</strong></span></div></div><p style={{ color: muted, fontSize: 13, lineHeight: 1.5 }}>You can change this selection before submitting the referral. Confirming here starts the structured AOR handoff review; the case is created after consent and final submission.</p><div style={{ display: "flex", gap: 10, marginTop: 24 }}><button onClick={() => setState("detail")} style={{ flex: 1, padding: "13px 16px", border: `1px solid ${border}`, borderRadius: 10, background: card, color: fg, fontWeight: 800 }}>Change selection</button><button onClick={() => setState("handoff")} style={{ flex: 1.3, padding: "13px 16px", border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "#fff", fontWeight: 800 }}>Start AOR handoff</button></div></div>;
+  if (state === "saved") return shell(resetSelection, (
+    <FlowSuccess title={copy.savedTitle} body={<p style={{ margin: 0 }}>{copy.savedBody}</p>} stepsTitle={common.nextSteps} steps={copy.savedSteps}>
+      {selected && <div className="zs-detail-card" style={{ alignSelf: "stretch", textAlign: "left" }}><p className="zs-radio-card__title" style={{ margin: 0 }}>{selected.org_name}</p><p className="zs-radio-card__subtitle" style={{ margin: "2px 0 0" }}>{selected.program_name} · {selected.city}</p></div>}
+      <div className="zs-flow-actions">
+        <button type="button" className="zs-flow-button zs-flow-button--primary" onClick={onBack}>{copy.backToRequest}</button>
+        <button type="button" className="zs-flow-button zs-flow-button--link" onClick={resetSelection}>{copy.chooseAnother}</button>
+      </div>
+    </FlowSuccess>
+  ));
 
-  if (state === "handoff" && selected) return <div style={{ background: bg, minHeight: "100%", color: fg, padding: 24, borderRadius: 16 }}><div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}><button onClick={() => setState("confirm")} style={{ border: 0, background: "transparent", color: muted, padding: 0 }} aria-label="Back to referral confirmation"><ArrowLeft size={20} aria-hidden="true" /></button><div><p style={{ color: "#148d84", fontSize: 12, fontWeight: 900, letterSpacing: 1.2, textTransform: "uppercase", margin: 0 }}>AOR handoff review</p><h2 style={{ margin: "4px 0 0", fontSize: 24 }}>Document the handoff</h2></div></div><div style={{ border: `1px solid ${border}`, background: card, borderRadius: 14, padding: 18, display: "grid", gap: 16 }}><div><label style={{ display: "block", fontSize: 13, fontWeight: 800, marginBottom: 6 }}>Current outcome<select value={handoff.outcome} onChange={(event) => setHandoff((current) => ({ ...current, outcome: event.target.value as HandoffData["outcome"] }))} style={{ display: "block", width: "100%", marginTop: 6, padding: 10, border: `1px solid ${border}`, borderRadius: 8, background: bg, color: fg }}><option value="confirmed">Destination confirmed</option><option value="needs-review">Needs staff review</option><option value="not-reached">Provider not reached</option><option value="service-unavailable">Service unavailable</option></select></label></div><div><label style={{ display: "block", fontSize: 13, fontWeight: 800, marginBottom: 6 }}>Failure or follow-up reason<textarea value={handoff.failureReason} onChange={(event) => setHandoff((current) => ({ ...current, failureReason: event.target.value }))} placeholder="Document why follow-up is needed, if applicable" style={{ display: "block", width: "100%", boxSizing: "border-box", minHeight: 70, marginTop: 6, padding: 10, border: `1px solid ${border}`, borderRadius: 8, background: bg, color: fg, resize: "vertical" }} /></label></div><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}><label style={{ fontSize: 13, fontWeight: 800 }}>Document burden<select value={handoff.documentBurden} onChange={(event) => setHandoff((current) => ({ ...current, documentBurden: event.target.value as HandoffData["documentBurden"] }))} style={{ display: "block", width: "100%", marginTop: 6, padding: 10, border: `1px solid ${border}`, borderRadius: 8, background: bg, color: fg }}><option value="none">None reported</option><option value="light">Light burden</option><option value="high">High burden</option></select></label><label style={{ fontSize: 13, fontWeight: 800 }}>Transit feasibility<select value={handoff.transitFeasibility} onChange={(event) => setHandoff((current) => ({ ...current, transitFeasibility: event.target.value as HandoffData["transitFeasibility"] }))} style={{ display: "block", width: "100%", marginTop: 6, padding: 10, border: `1px solid ${border}`, borderRadius: 8, background: bg, color: fg }}><option value="not-assessed">Not assessed</option><option value="feasible">Feasible</option><option value="limited">Limited</option></select></label></div></div><label style={{ display: "flex", alignItems: "flex-start", gap: 9, marginTop: 16, color: muted, fontSize: 13, lineHeight: 1.5 }}><input type="checkbox" checked={handoff.reviewConfirmed} onChange={() => setHandoff((current) => ({ ...current, reviewConfirmed: !current.reviewConfirmed }))} style={{ marginTop: 3, accentColor: "var(--zs-color-brand)" }} />I reviewed the destination, outcome, document burden, and transit feasibility before submitting this handoff.</label><div style={{ display: "flex", gap: 10, marginTop: 20 }}><button onClick={() => setState("confirm")} style={{ flex: 1, padding: "13px 16px", border: `1px solid ${border}`, borderRadius: 10, background: card, color: fg, fontWeight: 800 }}>Back</button><button disabled={!handoff.reviewConfirmed} onClick={() => onConfirm(selected, handoff)} style={{ flex: 1.3, padding: "13px 16px", border: 0, borderRadius: 10, background: handoff.reviewConfirmed ? "var(--zs-color-brand)" : "#94a3b8", color: "#fff", fontWeight: 800, cursor: handoff.reviewConfirmed ? "pointer" : "not-allowed" }}>Submit handoff review</button></div></div>;
+  if (state === "unavailable" && selected) return shell(resetSelection, (
+    <FlowState tone="unavailable" icon={<AlertTriangle size={30} />} title={copy.unavailableTitle} body={`${selected.org_name}. ${copy.unavailableBody}`} listTitle={copy.youCan} items={copy.unavailableTips}>
+      <div className="zs-flow-actions">
+        <button type="button" className="zs-flow-button zs-flow-button--primary" onClick={resetSelection}>{copy.chooseAnother}</button>
+        <button type="button" className="zs-flow-button zs-flow-button--link" onClick={saveForLater}>{copy.saveForLater}</button>
+      </div>
+    </FlowState>
+  ), <FlowFooter backLabel={common.back} onBack={resetSelection} />);
 
-  if (state === "detail" && selected) return <div style={{ background: bg, minHeight: "100%", color: fg, padding: 24, borderRadius: 16 }}><div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}><button onClick={() => setState("select")} style={{ border: 0, background: "transparent", color: muted, padding: 0 }} aria-label="Back to destination list"><ArrowLeft size={20} aria-hidden="true" /></button><div><p style={{ color: "#148d84", fontSize: 12, fontWeight: 900, letterSpacing: 1.2, textTransform: "uppercase", margin: 0 }}>Selected destination</p><h2 style={{ margin: "4px 0 0", fontSize: 24 }}>{selected.org_name}</h2></div></div><div style={{ border: `1px solid ${border}`, background: card, borderRadius: 14, padding: 18 }}><div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><div><p style={{ margin: 0, color: muted }}>{selected.program_name}</p><p style={{ margin: "10px 0 0", fontSize: 13 }}>{selected.address}</p><p style={{ margin: "6px 0 0", fontSize: 13 }}>{selected.phone}</p><p style={{ margin: "6px 0 0", fontSize: 13 }}>{selected.hours || "Hours available on provider detail"}</p></div><CheckCircle2 size={26} color="#159d92" /></div><div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 7 }}>{selected.service_category.split("/").map((service) => <span key={service} style={{ borderRadius: 999, background: "#e3f5f3", color: "#0f766e", padding: "5px 9px", fontSize: 12, fontWeight: 800 }}>{service.trim()}</span>)}</div></div><div style={{ display: "flex", gap: 10, marginTop: 24 }}><button onClick={() => setState("select")} style={{ flex: 1, padding: "13px 16px", border: `1px solid ${border}`, borderRadius: 10, background: card, color: fg, fontWeight: 800 }}>Change selection</button><button onClick={() => setState("confirm")} style={{ flex: 1, padding: "13px 16px", border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "#fff", fontWeight: 800 }}>Continue</button></div><button onClick={saveForLater} style={{ width: "100%", marginTop: 10, padding: "11px 16px", border: 0, background: "transparent", color: "#148d84", fontWeight: 800 }}>Save for later</button></div>;
+  if (state === "mismatch" && selected) return shell(resetSelection, (
+    <FlowState tone="not-offered" icon={<Info size={30} />} title={copy.notOfferedTitle} body={copy.notOfferedBody}>
+      <div className="zs-detail-card" style={{ alignSelf: "stretch", textAlign: "left" }}>
+        <p className="zs-flow-header__step" style={{ margin: 0 }}>{copy.requested}</p>
+        <p className="zs-radio-card__title" style={{ margin: "2px 0 12px" }}>{requestedService || copy.generalHelp}</p>
+        <p className="zs-flow-header__step" style={{ margin: 0 }}>{copy.thisPlaceOffers}</p>
+        <ul style={{ margin: "4px 0 0", paddingLeft: 20 }}>{selected.service_category.split("/").map((service) => <li key={service}>{service.trim()}</li>)}</ul>
+      </div>
+      <div className="zs-flow-actions">
+        <button type="button" className="zs-flow-button zs-flow-button--primary" onClick={resetSelection}>{copy.chooseAnother}</button>
+      </div>
+    </FlowState>
+  ), <FlowFooter backLabel={common.back} onBack={resetSelection} />);
 
-  return <div style={{ background: bg, color: fg, borderRadius: 16, overflow: "hidden" }}><div style={{ padding: 20, borderBottom: `1px solid ${border}` }}><div style={{ display: "flex", alignItems: "center", gap: 10 }}><button onClick={onBack} style={{ border: 0, background: "transparent", color: muted, padding: 0 }} aria-label="Back to referral"><ArrowLeft size={20} aria-hidden="true" /></button><div><p style={{ color: "#148d84", fontSize: 12, fontWeight: 900, letterSpacing: 1.2, textTransform: "uppercase", margin: 0 }}>Referral destination</p><h2 style={{ margin: "4px 0 0", fontSize: 24 }}>Choose a verified resource</h2></div></div><p style={{ margin: "10px 0 0 30px", color: muted, fontSize: 14 }}>Choose the best destination, review details, and confirm before the referral is created.</p><div style={{ display: "flex", gap: 8, marginTop: 18 }}><div style={{ position: "relative", flex: 1 }}><Search size={16} color={muted} aria-hidden="true" style={{ position: "absolute", left: 12, top: 13 }} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, service, or city" aria-label="Search referral destinations by name, service, or city" style={{ width: "100%", boxSizing: "border-box", padding: "11px 12px 11px 34px", border: `1px solid ${border}`, borderRadius: 9, background: card, color: fg, outline: "none" }} /></div><button onClick={() => setView(view === "list" ? "map" : "list")} aria-pressed={view === "map"} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "0 12px", border: `1px solid ${border}`, borderRadius: 9, background: view === "map" ? "#e3f5f3" : card, color: fg, fontWeight: 800 }}><MapIcon size={16} aria-hidden="true" />{view === "list" ? "Show map" : "Show list"}</button></div></div>{view === "map" ? <div style={{ minHeight: 470 }}><ZipShiftMap providers={filteredProviders} selectedCity="all" onProviderSelect={selectProvider} darkMode={darkMode} scrollWheelZoom={false} label="Referral destination map" /></div> : <div style={{ padding: 20 }}>{filteredProviders.length ? <div style={{ display: "grid", gap: 10 }}>{filteredProviders.map((provider) => <button key={provider.record_id} onClick={() => selectProvider(provider)} style={{ width: "100%", textAlign: "left", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 14, border: `1px solid ${provider.record_id === selectedId ? "var(--zs-color-brand)" : border}`, borderRadius: 12, background: provider.record_id === selectedId ? "#e3f5f3" : card, color: fg }}><span><strong style={{ display: "block", fontSize: 14 }}>{provider.org_name}</strong><span style={{ display: "block", marginTop: 4, color: muted, fontSize: 12 }}>{provider.service_category} · {provider.city}</span></span><span style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#148d84", fontSize: 12, fontWeight: 800 }}>Review <ChevronRight size={16} /></span></button>)}</div> : <div style={{ padding: "42px 18px", textAlign: "center" }}><div style={{ margin: "0 auto 12px", width: 54, height: 54, display: "grid", placeItems: "center", borderRadius: "50%", background: "#eef2f7", color: "#64748b" }}><FileSearch size={27} /></div><h3 style={{ margin: 0, fontSize: 19 }}>No resources found</h3><p style={{ color: muted, fontSize: 13, lineHeight: 1.5 }}>Try a different keyword or return to the full verified directory.</p><button onClick={() => setQuery("")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 13px", border: 0, background: "transparent", color: "#148d84", fontWeight: 800 }}><RotateCcw size={15} />Clear search</button></div>}</div>}</div>;
+  if (state === "confirm" && selected) return shell(() => setState("detail"), (
+    <>
+      <h2 className="zs-flow-heading" style={{ textAlign: "center" }}>{copy.confirmHeading}</h2>
+      <div className="zs-detail-card">
+        <p className="zs-radio-card__title" style={{ margin: 0, fontSize: 17 }}>{selected.org_name}</p>
+        <ul className="zs-detail-rows" style={{ marginTop: 10 }}>
+          {selected.phone && <li><Phone size={16} aria-hidden="true" /><span>{selected.phone}</span></li>}
+          <li><MapPin size={16} aria-hidden="true" /><span>{selected.address}</span></li>
+          {distance(selected) && <li><Navigation size={16} aria-hidden="true" /><span>{distance(selected)}</span></li>}
+        </ul>
+        <p className="zs-flow-header__step" style={{ margin: "12px 0 0" }}>{copy.requested}: <strong style={{ color: "var(--zs-theme-title)" }}>{requestedService || copy.generalHelp}</strong></p>
+      </div>
+      <p className="zs-flow-sub" style={{ marginTop: 14 }}>{copy.confirmNote}</p>
+    </>
+  ), <FlowFooter backLabel={common.back} onBack={() => setState("detail")} continueLabel={copy.yesContinue} onContinue={() => setState("handoff")} />);
+
+  if (state === "handoff" && selected) return shell(() => setState("confirm"), (
+    <>
+      <h2 className="zs-flow-heading">{copy.handoffTitle}</h2>
+      <p className="zs-flow-sub">{copy.handoffHelp}</p>
+      <div className="zs-detail-card" style={{ display: "grid", gap: 14 }}>
+        <label className="zs-flow-label" style={{ margin: 0 }}>{copy.outcome}
+          <select className="zs-flow-select" value={handoff.outcome} onChange={(event) => setHandoff((current) => ({ ...current, outcome: event.target.value as HandoffData["outcome"] }))}>
+            {(Object.keys(copy.outcomes) as Array<keyof typeof copy.outcomes>).map((key) => <option key={key} value={key}>{copy.outcomes[key]}</option>)}
+          </select>
+        </label>
+        <label className="zs-flow-label" style={{ margin: 0 }}>{copy.followUp}
+          <textarea className="zs-flow-select" value={handoff.failureReason} maxLength={500} onChange={(event) => setHandoff((current) => ({ ...current, failureReason: event.target.value }))} placeholder={copy.followUpPlaceholder} style={{ minHeight: 80, resize: "vertical", paddingTop: 10 }} />
+        </label>
+        <label className="zs-flow-label" style={{ margin: 0 }}>{copy.documents}
+          <select className="zs-flow-select" value={handoff.documentBurden} onChange={(event) => setHandoff((current) => ({ ...current, documentBurden: event.target.value as HandoffData["documentBurden"] }))}>
+            {(Object.keys(copy.documentLevels) as Array<keyof typeof copy.documentLevels>).map((key) => <option key={key} value={key}>{copy.documentLevels[key]}</option>)}
+          </select>
+        </label>
+        <label className="zs-flow-label" style={{ margin: 0 }}>{copy.transit}
+          <select className="zs-flow-select" value={handoff.transitFeasibility} onChange={(event) => setHandoff((current) => ({ ...current, transitFeasibility: event.target.value as HandoffData["transitFeasibility"] }))}>
+            {(Object.keys(copy.transitLevels) as Array<keyof typeof copy.transitLevels>).map((key) => <option key={key} value={key}>{copy.transitLevels[key]}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="zs-flow-check">
+        <input type="checkbox" checked={handoff.reviewConfirmed} onChange={() => setHandoff((current) => ({ ...current, reviewConfirmed: !current.reviewConfirmed }))} />
+        <span>{copy.reviewed}</span>
+      </label>
+    </>
+  ), <FlowFooter backLabel={common.back} onBack={() => setState("confirm")} continueLabel={copy.saveHandoff} continueDisabled={!handoff.reviewConfirmed} onContinue={() => onConfirm(selected, handoff)} />);
+
+  if (state === "detail" && selected) return shell(resetSelection, (
+    <>
+      <div className="zs-detail-card__selected">
+        <span className="zs-detail-card__selected-icon" aria-hidden="true"><CheckCircle2 size={28} /></span>
+        <p className="zs-detail-card__selected-label">{copy.youSelected}</p>
+        <h2 className="zs-detail-card__name">{selected.org_name}</h2>
+      </div>
+      <div className="zs-detail-card" data-selected-detail>
+        <ul className="zs-detail-rows">
+          {selected.phone && <li><Phone size={16} aria-hidden="true" /><span>{selected.phone}</span></li>}
+          <li><MapPin size={16} aria-hidden="true" /><span>{selected.address}</span></li>
+          {distance(selected) && <li><Navigation size={16} aria-hidden="true" /><span>{distance(selected)}</span></li>}
+          <li><Clock3 size={16} aria-hidden="true" /><span>{selected.hours || copy.hoursUnknown}</span></li>
+        </ul>
+        {selected.program_name && <p className="zs-flow-sub" style={{ margin: "12px 0 0" }}>{selected.program_name}</p>}
+        <div className="zs-detail-tags" aria-label={copy.services}>{selected.service_category.split("/").map((service) => <span key={service}>{service.trim()}</span>)}</div>
+        {provenanceLine(selected)}
+      </div>
+      <div className="zs-flow-links">
+        <button type="button" className="zs-flow-button zs-flow-button--link" onClick={resetSelection}>{copy.changeSelection}</button>
+        <button type="button" className="zs-flow-button zs-flow-button--link" onClick={saveForLater}>{copy.saveForLater}</button>
+      </div>
+    </>
+  ), <FlowFooter backLabel={common.back} onBack={resetSelection} continueLabel={common.continue} onContinue={() => setState("confirm")} />);
+
+  const chips = [{ id: "all", label: copy.allCategories }, ...(Object.keys(CHIP_PATTERNS) as Array<keyof typeof CHIP_PATTERNS>).map((id) => ({ id, label: copy.chips[id] }))];
+
+  return shell(onBack, (
+    <>
+      <h2 className="zs-flow-heading">{copy.heading}</h2>
+      <p className="zs-flow-sub">{copy.sub}</p>
+      <div className="zs-flow-search">
+        <Search size={18} aria-hidden="true" className="zs-flow-search__icon" />
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={copy.searchPlaceholder} aria-label={copy.searchLabel} />
+      </div>
+      <div className="zs-flow-label-row">
+        <p className="zs-flow-label">{copy.categories}</p>
+        <button type="button" className="zs-flow-button zs-flow-button--link" aria-pressed={view === "map"} onClick={() => setView(view === "list" ? "map" : "list")}>{view === "list" ? copy.showMap : copy.showList}</button>
+      </div>
+      <ChipRow label={copy.categories} chips={chips} value={chip} onChange={(id) => setChip(id as ChipId)} />
+      {safetySearch && <div style={{ marginBottom: 14 }}><DvHotlineCard language={language} compact /></div>}
+      {view === "map"
+        ? <div style={{ minHeight: 420, borderRadius: 16, overflow: "hidden" }}><ZipShiftMap providers={filteredProviders} selectedCity="all" onProviderSelect={(provider) => setSelectedId(provider.record_id)} darkMode={darkMode} scrollWheelZoom={false} label={copy.mapLabel} /></div>
+        : filteredProviders.length
+          ? <RadioCardList name="zs-referral-destination" legend={copy.listLabel} value={selectedId} onChange={setSelectedId} options={filteredProviders.map((provider) => ({ id: provider.record_id, title: provider.org_name, subtitle: `${provider.service_category.split("/")[0].trim()} · ${provider.city}`, meta: distance(provider) ?? undefined }))} />
+          : <FlowState tone="empty" icon={<FileSearch size={28} />} title={copy.emptyTitle} body={copy.emptyBody} items={copy.emptyTips}>
+              <div className="zs-flow-actions"><button type="button" className="zs-flow-button zs-flow-button--secondary" onClick={() => { setQuery(""); setChip("all"); }}>{copy.clearSearch}</button></div>
+            </FlowState>}
+    </>
+  ), <FlowFooter backLabel={common.back} onBack={onBack} continueLabel={common.continue} continueDisabled={!selected} onContinue={continueFromList} />);
 }
