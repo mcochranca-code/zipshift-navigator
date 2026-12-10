@@ -228,7 +228,7 @@ export function notificationLink(notification: NotificationInput): NotificationL
   const { id, message } = notification;
   const tail = (prefix: string) => id.slice(prefix.length);
   if (id.startsWith("privacy-notice")) return { kind: "privacy" };
-  if (id.startsWith("consent-agreement")) return { kind: "consent" };
+  if (id.startsWith("consent-agreement")) return { kind: "consent", consentId: id };
   if (id.startsWith("care-handoff-")) return { kind: "care-handoff", handoffId: tail("care-handoff-"), caseNumber: leadingCaseNumber(message) };
   if (id.startsWith("care-document-")) return { kind: "care-document", documentId: tail("care-document-"), caseNumber: leadingCaseNumber(message) };
   if (id.startsWith("care-file-")) return { kind: "care-file", fileId: tail("care-file-"), caseNumber: leadingCaseNumber(message) };

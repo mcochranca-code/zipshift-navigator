@@ -262,3 +262,27 @@ div.zs-list-row, article.zs-list-row { cursor: default; }
 .zs-app-header [data-saved] { color: var(--zs-color-danger-text); }
 @media (max-width: 380px) { .zs-app-header__end span { display: none; } }
 @media (min-width: 960px) { .zs-app-header__menu { display: none; } }
+
+/* ── Shared motion system ─────────────────────────────────────────────────
+ * One set of moves for every screen:
+ *   page enter   .zs-screen (a11y-motion.css): fade + 8px rise
+ *   stagger      .zs-stagger > *: cards and list rows rise in, 40ms apart
+ *   success      .zs-flow-success__icon / .zs-success-pop: the check pops in
+ * All of it is off under prefers-reduced-motion and the in-app switch
+ * (durations collapse to 0ms in tokens.css, and the rules below are gated).
+ */
+@keyframes zs-rise-in { from { opacity: 0.001; transform: translateY(var(--zs-distance-sm, 6px)); } to { opacity: 1; transform: none; } }
+@keyframes zs-pop-in { 0% { transform: scale(0.6); opacity: 0.001; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-zs-motion="reduce"]) .zs-stagger > * { animation: zs-rise-in var(--zs-duration-base) var(--zs-ease-out) both; }
+  :root:not([data-zs-motion="reduce"]) .zs-stagger > :nth-child(2) { animation-delay: calc(var(--zs-stagger, 40ms) * 1); }
+  :root:not([data-zs-motion="reduce"]) .zs-stagger > :nth-child(3) { animation-delay: calc(var(--zs-stagger, 40ms) * 2); }
+  :root:not([data-zs-motion="reduce"]) .zs-stagger > :nth-child(4) { animation-delay: calc(var(--zs-stagger, 40ms) * 3); }
+  :root:not([data-zs-motion="reduce"]) .zs-stagger > :nth-child(5) { animation-delay: calc(var(--zs-stagger, 40ms) * 4); }
+  :root:not([data-zs-motion="reduce"]) .zs-stagger > :nth-child(n+6) { animation-delay: calc(var(--zs-stagger, 40ms) * 5); }
+  :root:not([data-zs-motion="reduce"]) .zs-flow-success__icon,
+  :root:not([data-zs-motion="reduce"]) .zs-success-pop { animation: zs-pop-in var(--zs-duration-slower) var(--zs-ease-spring) both; }
+}
+.zs-chip[data-checked] { border-color: var(--zs-theme-primary); background: var(--zs-theme-primary-soft); }
+.zs-chip input { accent-color: var(--zs-theme-primary); width: 18px; height: 18px; }
+.zs-frame { min-height: 100vh; background: var(--zs-theme-surface-muted); color: var(--zs-theme-text); }
