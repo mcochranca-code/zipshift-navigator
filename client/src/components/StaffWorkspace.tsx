@@ -6,6 +6,7 @@ import StaffInvitesPanel from "./StaffInvitesPanel";
 import { MfaChallenge, MfaEnrollment, StaffAuthShell } from "./StaffAuth";
 import AccessOutcomeRecorder from "./AccessOutcomeRecorder";
 import AccessOutcomesPanel from "./AccessOutcomesPanel";
+import HandoffClosureReportPanel from "./HandoffClosureReportPanel";
 import ExportApprovalPanel from "./ExportApprovalPanel";
 import { useDialogA11y } from "../lib/a11y";
 import { ACCESS_OUTCOME_LABELS, HOUSING_STATUS_LABELS, isAccessOutcome, isHousingStatus } from "../../../shared/accessOutcomes";
@@ -432,7 +433,7 @@ export default function StaffWorkspace({ role, onBack, onSessionChange }: StaffW
         {error && <div className="mb-5 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"><span>{error}</span><button onClick={() => setError(null)} className="font-bold">×</button></div>}
 
         {activeSection === "overview" && <AnalyticsPanel report={report} fieldTest={fieldTest} loading={loadingData} onOpenReports={() => setActiveSection("reports")} onOpenCases={identifiedAccess ? () => setActiveSection("cases") : undefined} />}
-        {activeSection === "outcomes" && <AccessOutcomesPanel />}
+        {activeSection === "outcomes" && <><AccessOutcomesPanel /><div className="mt-6"><HandoffClosureReportPanel /></div></>}
         {activeSection === "navigator" && <NavigatorPanel cases={cases} loading={loadingData} onAdvance={(record) => void advanceNavigatorCase(record)} onSelect={(record) => setSelectedCase({ ...record })} onOpenFhir={(record) => { setFhirCase(record); void requestJson("/api/staff/navigator-events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId: record.id, eventType: "NAVIGATOR_FHIR_PREVIEWED", details: { caseNumber: record.caseNumber } }) }).catch((err) => setError(err instanceof Error ? err.message : "Unable to log the FHIR preview.")); }} />}
         {activeSection === "directory" && <DirectoryPanel loading={loadingData} resources={directory} search={directorySearch} onSearch={setDirectorySearch} onSubmit={() => void loadDirectory()} />}
         {activeSection === "cases" && <CasesPanel cases={cases} loading={loadingData} filter={caseStatus} onFilter={setCaseStatus} onSelect={setSelectedCase} onOpenYellowBook={(record) => { setYellowBookCase(record); setActiveSection("yellowbook"); }} />}

@@ -62,6 +62,9 @@ const TABLE: Array<[string, string, RoutePolicy]> = [
   ["POST", "/api/feedback", PUBLIC],
   ["GET", "/api/global-settings", PUBLIC],
   ["GET", "/api/pages/:slug", PUBLIC],
+  // Partner acknowledgement link (single use, 7 days): referral code, service and sending agency only.
+  ["GET", "/api/handoff-ack/:token", PUBLIC],
+  ["POST", "/api/handoff-ack/:token", PUBLIC],
 
   // Own account
   ["POST", "/api/auth/mfa/enroll", SESSION],
@@ -88,6 +91,15 @@ const TABLE: Array<[string, string, RoutePolicy]> = [
   ["POST", "/api/staff/cases/:caseId/outcomes", cap("outcome.record")],
   ["POST", "/api/staff/break-glass", cap("case.view")],
   ["GET", "/api/staff/handoffs/incoming", cap("handoff.respond")],
+  // Handoff state machine (PR 3). Handlers scope each handoff (sender's case scope or receiving agency) and answer 404 outside it.
+  ["GET", "/api/staff/cases/:caseId/handoffs", cap("case.view")],
+  ["POST", "/api/staff/cases/:caseId/handoffs", cap("handoff.create")],
+  ["GET", "/api/staff/handoffs/:handoffId", cap("case.view", "handoff.respond")],
+  ["POST", "/api/staff/handoffs/:handoffId/transitions", cap("handoff.create", "handoff.respond", "outcome.record")],
+  ["GET", "/api/staff/handoffs/:handoffId/packet", cap("case.view", "handoff.respond")],
+  ["GET", "/api/staff/handoffs/:handoffId/try-next", cap("handoff.create")],
+  ["POST", "/api/staff/handoffs/:handoffId/ack-link", cap("handoff.create")],
+  ["GET", "/api/staff/work-items", cap("case.view", "team.view")],
   ["GET", "/api/staff/yellowbook/cases/:caseId", cap("encounter.note")],
   ["POST", "/api/staff/yellowbook", cap("encounter.note")],
   ["GET", "/api/staff/yellowbook/:encounterId/events", cap("encounter.note")],
@@ -122,6 +134,8 @@ const TABLE: Array<[string, string, RoutePolicy]> = [
   ["GET", "/api/staff/reports/summary", cap("reports.aggregate")],
   ["GET", "/api/research/access-outcomes", cap("reports.aggregate")],
   ["GET", "/api/research/access-outcomes.csv", cap("reports.aggregate")],
+  ["GET", "/api/research/handoff-closure", cap("reports.aggregate")],
+  ["GET", "/api/research/handoff-closure.csv", cap("reports.aggregate")],
   ["GET", "/api/staff/reports/export", cap("case.export")],
   ["POST", "/api/exports/requests", cap("case.export", "research.export")],
   ["GET", "/api/exports/requests", cap("case.export", "research.export")],

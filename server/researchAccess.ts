@@ -62,6 +62,8 @@ export const RESEARCHER_ALLOWED_ROUTES: readonly RouteRule[] = [
   rule("GET", "/api/staff/reports/field-test", "aggregate counts"),
   rule("GET", "/api/research/access-outcomes", "aggregate, small cells suppressed"),
   rule("GET", "/api/research/access-outcomes.csv", "aggregate export, audited"),
+  rule("GET", "/api/research/handoff-closure", "CE/HMIS closure-code aggregate (CA-510 shape), small cells suppressed"),
+  rule("GET", "/api/research/handoff-closure.csv", "CE/HMIS closure-code aggregate export, audited"),
   // Pseudonymous study records, scoped to study membership in the handlers
   rule("GET", "/api/research/studies", "study list (membership-scoped)"),
   rule("GET", "/api/research/studies/:id/research-config", "study configuration (membership-scoped)"),
