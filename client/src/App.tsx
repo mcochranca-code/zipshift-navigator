@@ -10,10 +10,16 @@ import { FieldOperationsProvider } from "./components/field/FieldOperationsConte
 import { Analytics } from "@vercel/analytics/react";
 import { LiveAnnouncer, SkipLink } from "./lib/a11y";
 import { StaffAccountLink } from "./components/StaffAuth";
+import PartnerAckPage from "./components/PartnerAckPage";
 
-/** Invite and reset links (?invite=, ?reset=) open their own screen; everything else is Home. */
+/**
+ * Invite and reset links (?invite=, ?reset=) and partner acknowledgement links (?ack=) open their
+ * own screen; everything else is Home.
+ */
 function Landing() {
   const search = typeof window === "undefined" ? "" : window.location.search;
+  const ack = new URLSearchParams(search).get("ack");
+  if (ack) return <PartnerAckPage token={ack} />;
   if (/[?&](invite|reset)=/.test(search)) return <StaffAccountLink />;
   return <Home />;
 }

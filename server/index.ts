@@ -34,11 +34,14 @@ import { applyDemoSeed, isDemoSeedEnabled } from "./demoSeed";
 import { DatabaseWindowLimiter, createReferralStatusHandler, type LookupDb } from "./referralStatus";
 import { isSensitiveLocation, withoutSensitiveLocations } from "../shared/sensitiveLocations";
 import { containsLikelyIdentifier } from "../shared/privacyText";
-import { BREAK_GLASS_TTL_MS, INVITE_TTL_MS, LOGIN_LOCKOUT_MS, LOGIN_LOCKOUT_THRESHOLD, PERMISSION_MATRIX, STAFF_ROLE_LABELS, STAFF_SESSION_ABSOLUTE_MS, STAFF_SESSION_IDLE_MS, can, canUseClinicalForm, capabilityScope, isClinicalTeam, isStaffRole, legacyAccountFor, legacyStaffRole, validateRoleTeam, type Capability, type StaffRole, type StaffTeam } from "../shared/permissions";
+import { BREAK_GLASS_TTL_MS, INVITE_TTL_MS, LOGIN_LOCKOUT_MS, LOGIN_LOCKOUT_THRESHOLD, PERMISSION_MATRIX, STAFF_ROLE_LABELS, STAFF_SESSION_ABSOLUTE_MS, STAFF_SESSION_IDLE_MS, can, canUseClinicalForm, capabilityScope, isClinicalTeam, isStaffRole, isStaffTeam, legacyAccountFor, legacyStaffRole, validateRoleTeam, type Capability, type StaffRole, type StaffTeam } from "../shared/permissions";
 import { CASELOAD_ROLES, DEFAULT_AGENCY_ID, canRespondToHandoff, caseScopeClause, type StaffContext } from "./caseScope";
 import { MFA_EXEMPT_ROUTES, findRoutePolicy } from "./routePolicy";
 import { MFA_KEY_UNAVAILABLE_MESSAGE, decryptSecret, encryptSecret, generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, hashToken, isMfaConfigured, newOpaqueToken, otpauthUri, verifyTotp } from "./mfa";
 import { DEFAULT_BRAND_COLOR, MIN_TEXT_CONTRAST, contrastRatio, formatRatio } from "../shared/contrast";
+import { DECLINE_REASONS, HANDOFF_CODE_RELIABILITY, HANDOFF_STATE_LABELS, HANDOFF_TYPE_LABELS, OUTCOME_HANDOFF_STATES, PROVISIONAL_CODE_LABEL, RELIABILITY_GATE, STATE_TIMESTAMP_COLUMN, deriveResearchCode, isHandoffState, isHandoffType, ledgerBarrierFor, mapHandoffState, mapStoredHandoff, parseTransitionInput, planTransitionSteps, type HandoffState, type HandoffType, type TransitionActor, type TransitionInput, type WorkItemKind } from "../shared/handoffs";
+import { ACK_ACTION_TARGET, ACK_LINK_ACTIONS, ACK_LINK_TTL_MS, actorKinds, availableActions, buildHandoffPacket, chooseActor, completesWorkItem, isNextStep, isReceiver, presentHandoff, receivingOnPlatform, senderMayConfirm, tryNextAlternates, workItemsForState, type AckLinkAction, type AgencyInfo, type HandoffRow, type PlannedWorkItem, type ProviderRecord } from "./handoffService";
+import { buildHandoffClosureReport, handoffClosureReportToCsv, parseReportPeriod, type HandoffReportRow } from "./handoffReports";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,6 +52,16 @@ const CASE_PRIORITIES = ["low", "standard", "high", "urgent"] as const;
 const LONGITUDINAL_MILESTONE_TYPES = ["intake", "need_identified", "referral", "aor", "task", "appointment", "encounter", "follow_up", "outcome", "handoff"] as const;
 const MILESTONE_STATUSES = ["open", "in_progress", "blocked", "completed", "cancelled"] as const;
 const FIELD_TEST_EVENT_TYPES = ["guided_start", "guided_completion", "guided_dropoff", "resource_open", "resource_call", "resource_directions", "resource_website", "resource_share", "resource_save", "before_you_go_open", "directions_handoff", "search_no_results"] as const;
+/** Labels for handoff work items (owner's "My day" list and the supervisor's team queue). */
+const WORK_ITEM_LABELS: Record<WorkItemKind, string> = {
+  acknowledge: "Acknowledge the referral",
+  decide: "Accept or decline the referral",
+  follow_up_contact: "Check that contact was made",
+  follow_up_service: "Check whether service started",
+  close_loop: "Close the loop",
+  closure_prompt: "30 days: close this referral or record lost contact",
+  directory_report: "Check the directory listing",
+};
 
 type Role = "client" | "admin" | "researcher";
 type SpecialistRole = "intake_specialist" | "medical_specialist" | "peer_support_specialist" | "sud_specialist" | "behavioral_health_specialist" | "residential_care_specialist" | "care_coordinator";
@@ -733,7 +746,12 @@ async function createCase({
 }
 
 /** Appends an outcome to the ledger and updates the referral's current outcome. */
-async function recordAccessOutcome({ caseId, value, source, actorUserId, actorRole, housingStatus }: { caseId: string; value: AccessOutcomeInput; source: OutcomeSource; actorUserId: string; actorRole: string; housingStatus: string | null }) {
+/**
+ * `actorUserId` is null when no signed-in account took the step (a partner's single-use acknowledgement
+ * link). The ledger and the case timeline then record no user; the milestone, whose author column is
+ * required, is attributed to `milestoneUserId` (the handoff's sender) with the actor's role, or skipped.
+ */
+async function recordAccessOutcome({ caseId, value, source, actorUserId, actorRole, housingStatus, milestoneUserId = null }: { caseId: string; value: AccessOutcomeInput; source: OutcomeSource; actorUserId: string | null; actorRole: string; housingStatus: string | null; milestoneUserId?: string | null }) {
   const createdAt = now();
   const outcomeId = randomUUID();
   await withMySqlTransaction(db, async (connection) => {
@@ -749,7 +767,8 @@ async function recordAccessOutcome({ caseId, value, source, actorUserId, actorRo
       [randomUUID(), caseId, actorUserId, source === "client" ? "ACCESS_OUTCOME_SELF_REPORTED" : "ACCESS_OUTCOME_RECORDED", JSON.stringify({ outcome: value.outcome, barriers: value.barriers, source }), "Referral follow-up recorded.", currentBuildId(), createdAt]
     );
   });
-  await syncCaseMilestone({ caseId, actorUserId, actorRole, milestoneType: "follow_up", assignedTeam: "care_coordinator", title: value.outcome === "connected" ? "Connected to service" : value.outcome === "lost_contact" ? "Lost contact — outreach needed" : "Not connected — barrier to resolve", summary: "Access outcome recorded from referral follow-up.", status: value.outcome === "connected" ? "completed" : "blocked", source: { source: "access_outcome", outcome: value.outcome } });
+  const milestoneActor = actorUserId ?? milestoneUserId;
+  if (milestoneActor) await syncCaseMilestone({ caseId, actorUserId: milestoneActor, actorRole, milestoneType: "follow_up", assignedTeam: "care_coordinator", title: value.outcome === "connected" ? "Connected to service" : value.outcome === "lost_contact" ? "Lost contact — outreach needed" : "Not connected — barrier to resolve", summary: "Access outcome recorded from referral follow-up.", status: value.outcome === "connected" ? "completed" : "blocked", source: { source: "access_outcome", outcome: value.outcome } });
   return { id: outcomeId, createdAt };
 }
 
@@ -811,7 +830,9 @@ async function writeAccessAudit(req: Request, res: Response) {
     accessTier: session ? accessTier(session.user) : null,
     targetType: classification.targetType,
     // Break-glass names its case in the body (POST /api/staff/break-glass { caseId, reason }).
-    targetId: classification.targetId ?? (classification.action === "BREAK_GLASS" && typeof req.body?.caseId === "string" ? req.body.caseId.slice(0, 64) : null),
+    // A handler can name the record it reached (res.locals.auditTargetId), e.g. the handoff behind a
+    // partner acknowledgement link, so the token in that link's path is never written to the audit.
+    targetId: (typeof res.locals.auditTargetId === "string" ? res.locals.auditTargetId : null) ?? classification.targetId ?? (classification.action === "BREAK_GLASS" && typeof req.body?.caseId === "string" ? req.body.caseId.slice(0, 64) : null),
     reason,
     httpMethod: req.method.toUpperCase(),
     httpStatus: res.statusCode,
@@ -1784,7 +1805,428 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
        ORDER BY FIELD(c.priority, 'urgent', 'high', 'standard', 'low'), h.created_at ASC LIMIT 100`,
       teamOnly ? [session.staff.agencyId, session.staff.team || ""] : [session.staff.agencyId]
     );
-    res.json({ agencyId: session.staff.agencyId, handoffs: rows.map((row) => ({ id: row.id, caseId: row.case_id, caseNumber: row.case_number, serviceCategory: row.service_category, priority: row.priority, fromTeam: row.from_team, toTeam: row.to_team, fromAgencyName: row.from_agency_name || null, status: row.status, createdAt: Number(row.created_at) })) });
+    // State-machine handoffs (PR 3) waiting on this agency: sent (acknowledge) or received (decide). Never drafts.
+    const [stateRows] = await db.query<RowDataPacket[]>(
+      `SELECT h.id, h.case_id, h.to_team, h.state, h.handoff_type, h.priority, h.service_category, h.sent_at, h.received_at, c.case_number, fa.name AS from_agency_name
+       FROM handoffs h JOIN referral_cases c ON c.id = h.case_id LEFT JOIN agencies fa ON fa.id = h.from_agency_id
+       WHERE h.to_agency_id = ? AND h.state IN ('sent', 'received')${teamOnly ? " AND h.to_team = ?" : ""}
+       ORDER BY FIELD(h.priority, 'urgent', 'high', 'standard', 'low'), h.sent_at ASC LIMIT 100`,
+      teamOnly ? [session.staff.agencyId, session.staff.team || ""] : [session.staff.agencyId]
+    );
+    res.json({
+      agencyId: session.staff.agencyId,
+      handoffs: [
+        ...stateRows.map((row) => ({ id: row.id, source: "handoff" as const, caseId: row.case_id, caseNumber: row.case_number, serviceCategory: row.service_category ?? null, priority: row.priority, type: row.handoff_type, toTeam: row.to_team ?? null, fromAgencyName: row.from_agency_name || null, status: row.state, stateLabel: HANDOFF_STATE_LABELS[(isHandoffState(row.state) ? row.state : "sent") as HandoffState], createdAt: Number(row.sent_at ?? 0) })),
+        ...rows.map((row) => ({ id: row.id, source: "care_team" as const, caseId: row.case_id, caseNumber: row.case_number, serviceCategory: row.service_category, priority: row.priority, fromTeam: row.from_team, toTeam: row.to_team, fromAgencyName: row.from_agency_name || null, status: row.status, createdAt: Number(row.created_at) })),
+      ],
+    });
+  });
+
+  // ── Handoffs: state machine, owners, timers, work items, partner acknowledgement (spec §2, PR 3) ──
+  // Every route here is in server/routePolicy.ts. Scope is checked per handoff: partner intake sees
+  // only handoffs addressed to its agency, and anything out of scope answers 404.
+  const providerIndex = new Map((providersData as ProviderRecord[]).map((record) => [record.record_id, record]));
+  const HANDOFF_SELECT = `SELECT h.*, c.case_number, c.contact_preference, c.intake_json, c.created_at AS case_created_at, c.housing_status AS case_housing_status, c.sdoh_consent AS case_sdoh_consent,
+      fa.name AS from_agency_name, ta.name AS to_agency_name, ta.agency_type AS to_agency_type, ta.dsa_status AS to_dsa_status, ta.ack_mode AS to_ack_mode
+    FROM handoffs h JOIN referral_cases c ON c.id = h.case_id LEFT JOIN agencies fa ON fa.id = h.from_agency_id LEFT JOIN agencies ta ON ta.id = h.to_agency_id`;
+  const agencyFromRow = (row: Record<string, any>): AgencyInfo => (row.to_agency_id && row.to_agency_name ? { id: String(row.to_agency_id), name: String(row.to_agency_name), agencyType: String(row.to_agency_type || "program"), dsaStatus: String(row.to_dsa_status || "none"), ackMode: String(row.to_ack_mode || "on_platform") } : null);
+  const isSafeId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9-]{1,64}$/.test(value);
+  const loadHandoffRow = async (handoffId: string) => {
+    const [rows] = await db.query<RowDataPacket[]>(`${HANDOFF_SELECT} WHERE h.id = ? LIMIT 1`, [handoffId]);
+    return (rows[0] as HandoffRow | undefined) ?? null;
+  };
+  type VisibleHandoff = { row: HandoffRow; kinds: Set<TransitionActor>; receivingAgency: AgencyInfo; offPlatform: boolean };
+  /** The handoff when this staff member may see it, else null (the route answers 404 and never reveals it exists). */
+  const visibleHandoff = async (session: SessionContext, handoffId: unknown): Promise<VisibleHandoff | null> => {
+    if (!session.staff || !isSafeId(handoffId)) return null;
+    const row = await loadHandoffRow(handoffId);
+    if (!row) return null;
+    return handoffVisibility(session, row);
+  };
+  const handoffVisibility = async (session: SessionContext, row: HandoffRow): Promise<VisibleHandoff | null> => {
+    if (!session.staff) return null;
+    const receiver = isReceiver(session.staff, row);
+    // Partner intake reaches a case only through handoffs to its own agency, and sees only those handoffs.
+    const partnerOnly = capabilityScope(session.staff.role, "case.view") === "agency_handoffs";
+    const caseVisible = !partnerOnly && Boolean(await findScopedCase(session, String(row.case_id), "case.view"));
+    if (!receiver && !caseVisible) return null;
+    const caseInSenderScope = caseVisible && Boolean(await findScopedCase(session, String(row.case_id), "handoff.create"));
+    const receivingAgency = agencyFromRow(row);
+    return { row, kinds: actorKinds(session.staff, row, { caseInSenderScope }), receivingAgency, offPlatform: !receivingOnPlatform(receivingAgency) };
+  };
+  const presentVisible = (entry: VisibleHandoff) => presentHandoff(entry.row, {
+    actions: availableActions(entry.row.state as HandoffState, entry.kinds, entry.offPlatform),
+    caseNumber: entry.row.case_number ?? null,
+    fromAgencyName: entry.row.from_agency_name ?? null,
+    toAgencyName: entry.row.to_agency_name ?? null,
+    providerName: entry.row.provider_id ? providerIndex.get(String(entry.row.provider_id))?.org_name ?? null : null,
+  });
+
+  const insertWorkItem = async (connection: { execute: (sql: string, params: Array<string | number | null>) => Promise<unknown> }, row: HandoffRow, item: PlannedWorkItem, timestamp: number) => {
+    await connection.execute(
+      "INSERT INTO work_items (id, source_type, source_id, case_id, kind, owner_user_id, owner_agency_id, owner_role, owner_team, state, due_at, escalate_at, payload_json, created_at) VALUES (?, 'handoff', ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)",
+      [randomUUID(), row.id, row.case_id, item.kind, item.ownerUserId, item.ownerAgencyId, item.ownerRole, item.ownerTeam, item.dueAt, item.escalateAt, JSON.stringify(item.payload), timestamp]
+    );
+  };
+
+  type TransitionRequest = { row: HandoffRow; input: TransitionInput; actorKind: TransitionActor | "ack_link"; actorUserId: string | null; actorRole: string; receivingAgency: AgencyInfo };
+  type TransitionResult = { ok: true; replayed: boolean; row: HandoffRow } | { ok: false; status: number; error: string; code: string };
+  const HANDOFF_TIMESTAMP_FIELDS = ["created_at", "sent_at", "received_at", "accepted_at", "declined_at", "contact_made_at", "service_started_at", "dead_end_at", "withdrawn_at", "lost_contact_at"];
+  class HandoffConflictError extends Error {}
+
+  /**
+   * Applies one requested step (or the received+decision composite) atomically: the state and
+   * its timestamp (set once), an append-only handoff_events row with the build ID and the
+   * mappings, and the work items. Then, outside the transaction like the rest of the app, the
+   * access-outcome ledger, the case status the code lookup reads, and the handoff milestone.
+   */
+  const applyHandoffTransition = async ({ row, input, actorKind, actorUserId, actorRole, receivingAgency }: TransitionRequest): Promise<TransitionResult> => {
+    const from = (isHandoffState(row.state) ? row.state : "draft") as HandoffState;
+    const to = input.to;
+    const steps = planTransitionSteps(from, to);
+    if (!steps) return { ok: false, status: 409, error: `A handoff that is ${HANDOFF_STATE_LABELS[from].toLowerCase()} cannot move to ${HANDOFF_STATE_LABELS[to].toLowerCase()}.`, code: "invalid_transition" };
+    if (input.idempotencyKey) {
+      const [existing] = await db.query<RowDataPacket[]>("SELECT id FROM handoff_events WHERE handoff_id = ? AND idempotency_key = ? LIMIT 1", [row.id, input.idempotencyKey]);
+      if (existing[0]) return { ok: true, replayed: true, row: (await loadHandoffRow(row.id)) ?? row };
+    }
+    const timestamp = now();
+    const at = input.occurredAt ?? timestamp;
+    if (at > timestamp + 60_000) return { ok: false, status: 400, error: "This step cannot be dated in the future.", code: "invalid_date" };
+    const latest = Math.max(...HANDOFF_TIMESTAMP_FIELDS.map((field) => Number(row[field] || 0)));
+    if (at < latest) return { ok: false, status: 400, error: "This step cannot be dated before the step it follows.", code: "invalid_date" };
+    if (to === "service_started" && at < Number(row.case_created_at || 0)) return { ok: false, status: 400, error: "The service start cannot be before the referral was made.", code: "invalid_date" };
+    if (to === "lost_contact") {
+      // Suggested once a follow-up is overdue; never set automatically, never before a timer is breached.
+      const [overdue] = await db.query<RowDataPacket[]>("SELECT id FROM work_items WHERE source_type = 'handoff' AND source_id = ? AND state = 'open' AND kind <> 'directory_report' AND due_at IS NOT NULL AND due_at < ? LIMIT 1", [row.id, timestamp]);
+      if (!overdue[0]) return { ok: false, status: 409, error: "Lost contact can be recorded only after a follow-up for this handoff is overdue.", code: "lost_contact_too_early" };
+    }
+    let current = from;
+    let working: HandoffRow = { ...row };
+    try {
+      await withMySqlTransaction(db, async (connection) => {
+        for (let index = 0; index < steps.length; index += 1) {
+          const step = steps[index];
+          const column = STATE_TIMESTAMP_COLUMN[step];
+          const sets = ["state = ?", `${column} = ?`, "updated_at = ?", "version = version + 1"];
+          const values: Array<string | number | null> = [step, at, timestamp];
+          const stepReason = step === to ? input.reason : null;
+          if (step === "declined") { sets.push("decline_reason = ?"); values.push(stepReason); }
+          if (step === "dead_end") { sets.push("dead_end_reason = ?"); values.push(stepReason); }
+          if (step === "withdrawn") { sets.push("withdrawn_by = ?"); values.push(stepReason); }
+          if (step === "closed") { sets.push("close_reason = ?", "closed_from = ?"); values.push(stepReason ?? current, current); }
+          const [result] = await connection.execute(`UPDATE handoffs SET ${sets.join(", ")} WHERE id = ? AND state = ? AND ${column} IS NULL`, [...values, row.id, current]);
+          if (!(result as { affectedRows?: number }).affectedRows) throw new HandoffConflictError();
+          working = { ...working, state: step, [column]: at, ...(step === "declined" ? { decline_reason: stepReason } : {}), ...(step === "dead_end" ? { dead_end_reason: stepReason } : {}), ...(step === "withdrawn" ? { withdrawn_by: stepReason } : {}), ...(step === "closed" ? { close_reason: stepReason ?? current, closed_from: current } : {}) };
+          const mapping = mapStoredHandoff({ state: step, closedFrom: step === "closed" ? current : null, withdrawnBy: working.withdrawn_by ?? null });
+          await connection.execute(
+            "INSERT INTO handoff_events (id, handoff_id, case_id, from_state, to_state, reason, confirmation, actor_user_id, actor_role, actor_kind, occurred_at, recorded_at, build_id, idempotency_key, mapping_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [randomUUID(), row.id, row.case_id, current, step, stepReason, actorKind === "sender_confirmed" || actorKind === "client" ? input.confirmation : null, actorUserId, actorRole, actorKind, at, timestamp, currentBuildId(), index === steps.length - 1 ? input.idempotencyKey : null, JSON.stringify({ ...mapping, reliabilityStatus: HANDOFF_CODE_RELIABILITY })]
+          );
+          const [openItems] = await connection.query<RowDataPacket[]>("SELECT id, kind FROM work_items WHERE source_type = 'handoff' AND source_id = ? AND state = 'open'", [row.id]);
+          for (const item of openItems) if (completesWorkItem(String(item.kind), step)) await connection.execute("UPDATE work_items SET state = 'done', completed_at = ?, completed_by = ? WHERE id = ? AND state = 'open'", [timestamp, actorUserId, item.id]);
+          for (const item of workItemsForState(working, step, at, { receivingAgency })) await insertWorkItem(connection, working, item, timestamp);
+          current = step;
+        }
+      });
+    } catch (error) {
+      if (error instanceof HandoffConflictError) return { ok: false, status: 409, error: "This handoff changed while you were working on it. Reload it and try again.", code: "stale_state" };
+      if (input.idempotencyKey && (error as { code?: string })?.code === "ER_DUP_ENTRY") return { ok: true, replayed: true, row: (await loadHandoffRow(row.id)) ?? row };
+      throw error;
+    }
+
+    // Downstream writes, so nobody enters them twice (spec §4).
+    const caseId = String(row.case_id);
+    const final = steps[steps.length - 1];
+    const mapping = mapStoredHandoff({ state: final, closedFrom: final === "closed" ? (working.closed_from as HandoffState) : null, withdrawnBy: working.withdrawn_by ?? null });
+    // The code lookup reads referral_cases: open steps move a new case to in progress; it never sees the agency or the reason.
+    if (mapping.lookup === "in_progress") await db.execute("UPDATE referral_cases SET status = 'in_progress', updated_at = ? WHERE id = ? AND status = 'new'", [timestamp, caseId]);
+    if (final !== "closed" && mapping.ledger) {
+      const barrier = ledgerBarrierFor(final, input.reason, input.barrier);
+      await recordAccessOutcome({
+        caseId,
+        value: { outcome: mapping.ledger, barriers: barrier ? [barrier] : [], connectedAt: final === "service_started" ? at : null },
+        source: "staff",
+        actorUserId,
+        actorRole,
+        housingStatus: row.case_sdoh_consent ? row.case_housing_status || null : null,
+        milestoneUserId: String(row.created_by),
+      });
+    } else {
+      await db.execute("UPDATE referral_cases SET updated_at = ? WHERE id = ?", [timestamp, caseId]);
+    }
+    await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, build_id, created_at) VALUES (?, ?, ?, 'HANDOFF_UPDATED', ?, ?, ?, ?)", [randomUUID(), caseId, actorUserId, JSON.stringify({ handoffId: row.id, state: final }), "Referral update recorded.", currentBuildId(), timestamp]);
+    await syncCaseMilestone({
+      caseId,
+      actorUserId: actorUserId ?? String(row.created_by),
+      actorRole,
+      milestoneType: "handoff",
+      assignedTeam: (isSpecialistRole(row.to_team) ? row.to_team : "care_coordinator") as SpecialistRole,
+      title: `Handoff ${HANDOFF_STATE_LABELS[final].toLowerCase()}`,
+      summary: `${HANDOFF_TYPE_LABELS[(isHandoffType(row.handoff_type) ? row.handoff_type : "cold") as HandoffType].label}: ${HANDOFF_STATE_LABELS[final].toLowerCase()}.`,
+      status: final === "service_started" || final === "closed" ? "completed" : OUTCOME_HANDOFF_STATES.includes(final) ? "blocked" : "in_progress",
+      source: { handoffId: row.id, state: final },
+    });
+    return { ok: true, replayed: false, row: (await loadHandoffRow(row.id)) ?? working };
+  };
+
+  app.get("/api/staff/cases/:caseId/handoffs", async (req, res) => {
+    const session = await requireSession(req, res); if (!session?.staff) return;
+    if (!isSafeId(req.params.caseId)) return res.status(404).json({ error: "Case not found." });
+    const [rows] = await db.query<RowDataPacket[]>(`${HANDOFF_SELECT} WHERE h.case_id = ? ORDER BY h.sequence_no ASC, h.created_at ASC`, [req.params.caseId]);
+    const visible: VisibleHandoff[] = [];
+    for (const row of rows) { const entry = await handoffVisibility(session, row as HandoffRow); if (entry) visible.push(entry); }
+    if (!visible.length && !(await findScopedCase(session, req.params.caseId, "case.view"))) return res.status(404).json({ error: "Case not found." });
+    res.json({ handoffs: visible.map(presentVisible), reliability: { status: HANDOFF_CODE_RELIABILITY, note: PROVISIONAL_CODE_LABEL, gate: RELIABILITY_GATE } });
+  });
+
+  app.post("/api/staff/cases/:caseId/handoffs", async (req, res) => {
+    const session = await requireSession(req, res); if (!session?.staff) return;
+    const staff = session.staff;
+    if (!(await requireScopedCase(session, res, req.params.caseId, "handoff.create", "Case not found."))) return;
+    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+    if (!isHandoffType(body.type)) return res.status(400).json({ error: "Choose the handoff type: self, cold, warm, accompanied, or closed loop." });
+    const [caseRows] = await db.query<RowDataPacket[]>("SELECT id, provider_id, service_category, priority FROM referral_cases WHERE id = ? LIMIT 1", [req.params.caseId]);
+    const caseRow = caseRows[0];
+    if (!caseRow) return res.status(404).json({ error: "Case not found." });
+    const requestedProvider = typeof body.providerId === "string" && body.providerId.trim() ? body.providerId.trim() : null;
+    const provider = requestedProvider ? providerIndex.get(requestedProvider) ?? null : null;
+    if (requestedProvider && !provider) return res.status(400).json({ error: "Choose a listing from the directory." });
+    let receivingAgency: AgencyInfo = null;
+    if (body.toAgencyId !== undefined && body.toAgencyId !== null && body.toAgencyId !== "") {
+      if (!isSafeId(body.toAgencyId)) return res.status(400).json({ error: "Choose a receiving agency." });
+      const [agencyRows] = await db.query<RowDataPacket[]>("SELECT id, name, agency_type, dsa_status, ack_mode FROM agencies WHERE id = ? AND is_active = TRUE LIMIT 1", [body.toAgencyId]);
+      if (!agencyRows[0]) return res.status(400).json({ error: "Choose an active receiving agency." });
+      receivingAgency = { id: String(agencyRows[0].id), name: String(agencyRows[0].name), agencyType: String(agencyRows[0].agency_type), dsaStatus: String(agencyRows[0].dsa_status), ackMode: String(agencyRows[0].ack_mode) };
+    }
+    if (!receivingAgency && !provider) return res.status(400).json({ error: "Choose a receiving agency or a directory listing." });
+    const toTeam = body.toTeam === undefined || body.toTeam === null || body.toTeam === "" ? null : isStaffTeam(body.toTeam) ? body.toTeam : undefined;
+    if (toTeam === undefined) return res.status(400).json({ error: "Unsupported receiving team." });
+    if (toTeam && !receivingAgency) return res.status(400).json({ error: "A receiving team needs a receiving agency." });
+    const nextStep = body.nextStep === undefined || body.nextStep === null || body.nextStep === "" ? null : isNextStep(body.nextStep) ? body.nextStep : undefined;
+    if (nextStep === undefined) return res.status(400).json({ error: "Choose a next step from the list." });
+    const onboardedPartner = Boolean(receivingAgency) && receivingAgency!.agencyType === "partner" && receivingAgency!.ackMode === "on_platform";
+    if (body.type === "closed_loop" && !onboardedPartner) return res.status(400).json({ error: "A closed-loop referral goes to an onboarded partner agency with a status-return process." });
+    let previousHandoffId: string | null = null;
+    if (body.previousHandoffId !== undefined && body.previousHandoffId !== null && body.previousHandoffId !== "") {
+      const [previous] = isSafeId(body.previousHandoffId) ? await db.query<RowDataPacket[]>("SELECT id FROM handoffs WHERE id = ? AND case_id = ? LIMIT 1", [body.previousHandoffId, req.params.caseId]) : [[] as RowDataPacket[]];
+      if (!previous[0]) return res.status(400).json({ error: "The earlier handoff is not on this case." });
+      previousHandoffId = String(previous[0].id);
+    }
+    const research = deriveResearchCode(body.type, { eligibilityConfirmed: body.eligibilityConfirmed === true, capacityConfirmed: body.capacityConfirmed === true });
+    const [countRows] = await db.query<RowDataPacket[]>("SELECT COUNT(*) AS count FROM handoffs WHERE case_id = ?", [req.params.caseId]);
+    const id = randomUUID();
+    const timestamp = now();
+    const priority = isCasePriority(body.priority) ? body.priority : isCasePriority(caseRow.priority) ? caseRow.priority : "standard";
+    const serviceCategory = String(provider?.service_category || caseRow.service_category || "").slice(0, 120) || null;
+    // Loop tracking is on for any type sent to an onboarded partner.
+    const loopTracking = onboardedPartner;
+    await db.execute(
+      "INSERT INTO handoffs (id, case_id, sequence_no, previous_handoff_id, handoff_type, research_code, research_subtype, state, priority, service_category, provider_id, from_agency_id, to_agency_id, to_team, loop_tracking, eligibility_confirmed, capacity_confirmed, share_identifiers_consent, next_step, created_by, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+      [id, req.params.caseId, Number(countRows[0]?.count || 0) + 1, previousHandoffId, body.type, research.code, research.subtype, priority, serviceCategory, provider?.record_id ?? null, staff.agencyId, receivingAgency?.id ?? null, toTeam, loopTracking, body.eligibilityConfirmed === true, body.capacityConfirmed === true, body.shareIdentifiersConsent === true, nextStep, session.user.id, timestamp, timestamp]
+    );
+    await db.execute(
+      "INSERT INTO handoff_events (id, handoff_id, case_id, from_state, to_state, reason, confirmation, actor_user_id, actor_role, actor_kind, occurred_at, recorded_at, build_id, idempotency_key, mapping_json) VALUES (?, ?, ?, NULL, 'draft', NULL, NULL, ?, ?, 'sender', ?, ?, ?, NULL, ?)",
+      [randomUUID(), id, req.params.caseId, session.user.id, staff.role, timestamp, timestamp, currentBuildId(), JSON.stringify({ ...mapHandoffState("draft"), reliabilityStatus: HANDOFF_CODE_RELIABILITY })]
+    );
+    let row = await loadHandoffRow(id);
+    if (!row) return res.status(500).json({ error: "The handoff could not be saved." });
+    if (body.send !== false) {
+      const sent = await applyHandoffTransition({ row, input: { to: "sent", reason: null, confirmation: null, barrier: null, occurredAt: null, idempotencyKey: null }, actorKind: "sender", actorUserId: session.user.id, actorRole: staff.role, receivingAgency });
+      if (!sent.ok) return res.status(sent.status).json({ error: sent.error, code: sent.code });
+      row = sent.row;
+    }
+    res.locals.auditTargetId = id;
+    const entry = await handoffVisibility(session, row);
+    res.status(201).json({ handoff: entry ? presentVisible(entry) : presentHandoff(row) });
+  });
+
+  app.get("/api/staff/handoffs/:handoffId", async (req, res) => {
+    const session = await requireSession(req, res); if (!session) return;
+    const entry = await visibleHandoff(session, req.params.handoffId);
+    if (!entry) return res.status(404).json({ error: "Handoff not found." });
+    const [events] = await db.query<RowDataPacket[]>("SELECT from_state, to_state, reason, confirmation, actor_role, actor_kind, occurred_at, recorded_at FROM handoff_events WHERE handoff_id = ? ORDER BY recorded_at ASC, occurred_at ASC", [entry.row.id]);
+    res.json({ handoff: presentVisible(entry), events: events.map((event) => ({ from: event.from_state || null, to: event.to_state, reason: event.reason || null, confirmation: event.confirmation || null, actorRole: event.actor_role || null, actorKind: event.actor_kind, occurredAt: Number(event.occurred_at), recordedAt: Number(event.recorded_at) })) });
+  });
+
+  app.post("/api/staff/handoffs/:handoffId/transitions", async (req, res) => {
+    const session = await requireSession(req, res); if (!session?.staff) return;
+    const entry = await visibleHandoff(session, req.params.handoffId);
+    if (!entry) return res.status(404).json({ error: "Handoff not found." });
+    const parsed = parseTransitionInput(req.body, ACCESS_BARRIERS);
+    if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+    // An offline retry of a step that already landed answers 200 with the current handoff, not 409.
+    if (parsed.value.idempotencyKey) {
+      const [existing] = await db.query<RowDataPacket[]>("SELECT id FROM handoff_events WHERE handoff_id = ? AND idempotency_key = ? LIMIT 1", [entry.row.id, parsed.value.idempotencyKey]);
+      if (existing[0]) return res.status(200).json({ handoff: presentVisible(entry), replayed: true });
+    }
+    const from = entry.row.state as HandoffState;
+    if (!planTransitionSteps(from, parsed.value.to)) return res.status(409).json({ error: `A handoff that is ${HANDOFF_STATE_LABELS[from].toLowerCase()} cannot move to ${HANDOFF_STATE_LABELS[parsed.value.to].toLowerCase()}.`, code: "invalid_transition" });
+    const actor = chooseActor(parsed.value.to, from, entry.kinds, parsed.value.confirmation, entry.offPlatform);
+    if (!actor) {
+      const senderCouldConfirm = entry.kinds.has("sender_confirmed") && senderMayConfirm(parsed.value.to, entry.offPlatform) && !parsed.value.confirmation;
+      return res.status(403).json({ error: senderCouldConfirm ? "Say how you confirmed this step (phone, email, in person, or client report)." : "This step belongs to the other side of the handoff.", code: senderCouldConfirm ? "confirmation_required" : "not_transition_owner" });
+    }
+    const result = await applyHandoffTransition({ row: entry.row, input: parsed.value, actorKind: actor, actorUserId: session.user.id, actorRole: session.staff.role, receivingAgency: entry.receivingAgency });
+    if (!result.ok) return res.status(result.status).json({ error: result.error, code: result.code });
+    res.locals.auditTargetId = entry.row.id;
+    const updated = await handoffVisibility(session, result.row);
+    res.status(result.replayed ? 200 : 201).json({ handoff: updated ? presentVisible(updated) : presentHandoff(result.row), replayed: result.replayed });
+  });
+
+  app.get("/api/staff/handoffs/:handoffId/packet", async (req, res) => {
+    const session = await requireSession(req, res); if (!session) return;
+    const entry = await visibleHandoff(session, req.params.handoffId);
+    if (!entry) return res.status(404).json({ error: "Handoff not found." });
+    const provider = entry.row.provider_id ? providerIndex.get(String(entry.row.provider_id)) ?? null : null;
+    res.locals.auditTargetId = entry.row.id;
+    res.json({ packet: buildHandoffPacket({ row: entry.row, caseNumber: String(entry.row.case_number), contactPreference: entry.row.contact_preference, intake: parseJson<Record<string, unknown>>(entry.row.intake_json, {}), provider, receivingAgency: entry.receivingAgency, sendingAgencyName: entry.row.from_agency_name ?? null }) });
+  });
+
+  app.get("/api/staff/handoffs/:handoffId/try-next", async (req, res) => {
+    const session = await requireSession(req, res); if (!session) return;
+    const entry = await visibleHandoff(session, req.params.handoffId);
+    if (!entry || !entry.kinds.has("sender")) return res.status(404).json({ error: "Handoff not found." });
+    res.json({ alternates: tryNextAlternates(withoutSensitiveLocations(providersData as ProviderRecord[]) as ProviderRecord[], { providerId: entry.row.provider_id ?? null, serviceCategory: entry.row.service_category ?? null }), order: "alphabetical; never ranked" });
+  });
+
+  app.post("/api/staff/handoffs/:handoffId/ack-link", async (req, res) => {
+    const session = await requireSession(req, res); if (!session) return;
+    const entry = await visibleHandoff(session, req.params.handoffId);
+    if (!entry || !entry.kinds.has("sender")) return res.status(404).json({ error: "Handoff not found." });
+    if (!entry.offPlatform) return res.status(409).json({ error: "This agency acknowledges handoffs in ZipShift, so it does not need a link.", code: "on_platform_agency" });
+    if (!["sent", "received"].includes(String(entry.row.state))) return res.status(409).json({ error: "A link can be sent only while the handoff waits for acknowledgement or a decision.", code: "invalid_transition" });
+    const token = newOpaqueToken();
+    const timestamp = now();
+    await db.execute("UPDATE handoff_ack_links SET revoked_at = ? WHERE handoff_id = ? AND used_at IS NULL AND revoked_at IS NULL", [timestamp, entry.row.id]);
+    await db.execute("INSERT INTO handoff_ack_links (id, handoff_id, token_hash, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)", [randomUUID(), entry.row.id, hashToken(token), session.user.id, timestamp, timestamp + ACK_LINK_TTL_MS]);
+    res.locals.auditTargetId = entry.row.id;
+    res.status(201).json({ url: `${publicOrigin(req)}/?ack=${encodeURIComponent(token)}`, expiresAt: timestamp + ACK_LINK_TTL_MS, singleUse: true });
+  });
+
+  /** Public acknowledgement link: referral code, service and sending agency only. No client identifiers. */
+  const loadAckLink = async (token: unknown) => {
+    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return null;
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT l.id AS link_id, l.expires_at AS link_expires_at, l.used_at AS link_used_at, l.revoked_at AS link_revoked_at, h.*, c.case_number, c.created_at AS case_created_at, c.housing_status AS case_housing_status, c.sdoh_consent AS case_sdoh_consent,
+         fa.name AS from_agency_name, ta.name AS to_agency_name, ta.agency_type AS to_agency_type, ta.dsa_status AS to_dsa_status, ta.ack_mode AS to_ack_mode
+       FROM handoff_ack_links l JOIN handoffs h ON h.id = l.handoff_id JOIN referral_cases c ON c.id = h.case_id LEFT JOIN agencies fa ON fa.id = h.from_agency_id LEFT JOIN agencies ta ON ta.id = h.to_agency_id
+       WHERE l.token_hash = ? LIMIT 1`,
+      [hashToken(token)]
+    );
+    return (rows[0] as HandoffRow | undefined) ?? null;
+  };
+  const ackLinkUsable = (row: HandoffRow, nowMs: number) => !row.link_used_at && !row.link_revoked_at && Number(row.link_expires_at) > nowMs;
+  const presentAckLink = (row: HandoffRow) => ({
+    referralCode: String(row.case_number),
+    serviceRequested: row.service_category ?? null,
+    sendingAgency: row.from_agency_name ?? null,
+    state: HANDOFF_STATE_LABELS[(isHandoffState(row.state) ? row.state : "sent") as HandoffState],
+    expiresAt: Number(row.link_expires_at),
+    actions: (["acknowledge", "accept", "decline"] as AckLinkAction[]).filter((action) => Boolean(planTransitionSteps(row.state as HandoffState, ACK_ACTION_TARGET[action]))),
+    declineReasons: DECLINE_REASONS,
+    note: "Sign in to ZipShift to open the referral packet. This link works once.",
+  });
+
+  app.get("/api/handoff-ack/:token", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const row = await loadAckLink(req.params.token);
+    if (!row) return res.status(404).json({ error: "This link is not valid.", code: "ack_link_invalid" });
+    res.locals.auditTargetId = row.id;
+    if (!ackLinkUsable(row, now())) return res.status(410).json({ error: "This link has already been used or has expired. Ask the sender for a new one.", code: "ack_link_spent" });
+    res.json({ referral: presentAckLink(row) });
+  });
+
+  app.post("/api/handoff-ack/:token", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const row = await loadAckLink(req.params.token);
+    if (!row) return res.status(404).json({ error: "This link is not valid.", code: "ack_link_invalid" });
+    res.locals.auditTargetId = row.id;
+    const timestamp = now();
+    if (!ackLinkUsable(row, timestamp)) return res.status(410).json({ error: "This link has already been used or has expired. Ask the sender for a new one.", code: "ack_link_spent" });
+    const action = (req.body as { action?: unknown })?.action;
+    if (!(ACK_LINK_ACTIONS as readonly unknown[]).includes(action)) return res.status(400).json({ error: "Choose acknowledge, accept, or decline." });
+    const parsed = parseTransitionInput({ to: ACK_ACTION_TARGET[action as AckLinkAction], reason: (req.body as { reason?: unknown }).reason }, ACCESS_BARRIERS);
+    if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+    if (!planTransitionSteps(row.state as HandoffState, parsed.value.to)) return res.status(409).json({ error: "This referral has already moved on. Ask the sender for an update.", code: "invalid_transition" });
+    // Single use: the first action spends the link, whatever it is.
+    const [spent] = await db.execute("UPDATE handoff_ack_links SET used_at = ?, used_action = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?", [timestamp, action, row.link_id, timestamp]);
+    if (!(spent as { affectedRows?: number }).affectedRows) return res.status(410).json({ error: "This link has already been used or has expired. Ask the sender for a new one.", code: "ack_link_spent" });
+    const result = await applyHandoffTransition({ row, input: parsed.value, actorKind: "ack_link", actorUserId: null, actorRole: "partner_ack_link", receivingAgency: agencyFromRow(row) });
+    if (!result.ok) return res.status(result.status).json({ error: result.error, code: result.code });
+    res.json({ referral: { ...presentAckLink({ ...result.row, link_expires_at: row.link_expires_at }), actions: [] }, recorded: HANDOFF_STATE_LABELS[result.row.state as HandoffState] });
+  });
+
+  // Owned work items for "My day" (PR 4 builds the screen): overdue first. Supervisors also get
+  // the team queue of items past 2x their timer. No per-worker rates, ever.
+  app.get("/api/staff/work-items", async (req, res) => {
+    const session = await requireSession(req, res); if (!session?.staff) return;
+    const staff = session.staff;
+    const timestamp = now();
+    const respond = capabilityScope(staff.role, "handoff.respond");
+    const ownerClauses = ["w.owner_user_id = ?"];
+    const params: Array<string | number> = [staff.userId];
+    if (respond) {
+      ownerClauses.push(respond === "own_team" ? "(w.owner_user_id IS NULL AND w.owner_role IS NULL AND w.owner_agency_id = ? AND w.owner_team = ?)" : "(w.owner_user_id IS NULL AND w.owner_role IS NULL AND w.owner_agency_id = ?)");
+      params.push(staff.agencyId);
+      if (respond === "own_team") params.push(staff.team || "");
+    }
+    const ITEM_SELECT = "SELECT w.id, w.kind, w.case_id, w.source_id, w.due_at, w.escalate_at, w.owner_user_id, w.owner_agency_id, c.case_number, h.state AS handoff_state, h.priority FROM work_items w LEFT JOIN referral_cases c ON c.id = w.case_id LEFT JOIN handoffs h ON h.id = w.source_id";
+    const [mine] = await db.query<RowDataPacket[]>(`${ITEM_SELECT} WHERE w.state = 'open' AND w.kind <> 'directory_report' AND (${ownerClauses.join(" OR ")}) ORDER BY w.due_at ASC LIMIT 200`, params);
+    const present = (row: RowDataPacket, withCase: boolean) => ({
+      id: row.id, kind: row.kind, label: WORK_ITEM_LABELS[String(row.kind) as WorkItemKind] ?? String(row.kind), handoffId: row.source_id, caseId: row.case_id ?? null,
+      caseNumber: withCase ? row.case_number ?? null : null, handoffState: row.handoff_state ?? null, priority: row.priority ?? null,
+      dueAt: row.due_at === null ? null : Number(row.due_at), overdue: row.due_at !== null && Number(row.due_at) <= timestamp,
+      escalated: row.escalate_at !== null && Number(row.escalate_at) <= timestamp,
+    });
+    const items = mine.map((row) => present(row, true)).sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity));
+    let teamQueue: ReturnType<typeof present>[] = [];
+    const teamScope = capabilityScope(staff.role, "team.view");
+    if (teamScope) {
+      const [rows] = await db.query<RowDataPacket[]>(`${ITEM_SELECT} WHERE w.state = 'open' AND w.kind <> 'directory_report' AND w.escalate_at IS NOT NULL AND w.escalate_at <= ?${teamScope === "team" ? " AND w.owner_agency_id = ?" : ""} ORDER BY w.escalate_at ASC LIMIT 200`, teamScope === "team" ? [timestamp, staff.agencyId] : [timestamp]);
+      // Team queue rows carry no case number: the supervisor opens the case through their own scope.
+      teamQueue = rows.map((row) => present(row, false));
+    }
+    res.json({ items, teamQueue, timers: "Spec defaults (business time, Mon–Fri 8:00–17:00 Pacific). Agency-configurable timers are not available yet." });
+  });
+
+  // CE/HMIS closure codes, suppressed aggregate shaped for a Stanislaus CSA (CA-510) comparison (addendum M-2).
+  const loadHandoffClosureReport = async (session: SessionContext, query: Record<string, unknown>) => {
+    const period = parseReportPeriod(query, now());
+    if (!period.ok) return period;
+    // Supervisors see their own agency's handoffs; researchers and org admins see the program.
+    const teamOnly = capabilityScope(session.staff?.role, "reports.aggregate") === "team";
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT state, closed_from, withdrawn_by, research_code, service_category, sent_at, accepted_at, service_started_at FROM handoffs WHERE sent_at IS NOT NULL AND sent_at >= ? AND sent_at < ?${teamOnly ? " AND from_agency_id = ?" : ""}`,
+      teamOnly ? [period.startMs, period.endMs, session.staff?.agencyId ?? ""] : [period.startMs, period.endMs]
+    );
+    const reportRows: HandoffReportRow[] = rows.map((row) => ({
+      state: (isHandoffState(row.state) ? row.state : "sent") as HandoffState,
+      closedFrom: isHandoffState(row.closed_from) ? row.closed_from : null,
+      withdrawnBy: row.withdrawn_by ?? null,
+      researchCode: (["passive", "unverified", "warm", "closed_loop"].includes(String(row.research_code)) ? row.research_code : "unverified") as HandoffReportRow["researchCode"],
+      serviceCategory: row.service_category ?? null,
+      sentAt: row.sent_at === null ? null : Number(row.sent_at),
+      acceptedAt: row.accepted_at === null ? null : Number(row.accepted_at),
+      serviceStartedAt: row.service_started_at === null ? null : Number(row.service_started_at),
+    }));
+    return { ok: true as const, scope: teamOnly ? "agency" : "program", report: buildHandoffClosureReport(reportRows, { from: period.from, to: period.to }, MIN_CELL_SIZE) };
+  };
+
+  app.get("/api/research/handoff-closure", async (req, res) => {
+    const session = await requireSession(req, res); if (!session) return;
+    const result = await loadHandoffClosureReport(session, req.query as Record<string, unknown>);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    res.json({ scope: result.scope, report: result.report, methodology: `Handoffs sent in ${result.report.period.from} to ${result.report.period.to}, counted once by the furthest CE stage reached and by final closure code. Counts from 1 to ${MIN_CELL_SIZE - 1} are suppressed with complementary suppression, and a value shown in two tables is hidden in both when either hides it. Handoff codes are provisional until the reliability gate is met. No individual-level records are returned.` });
+  });
+
+  app.get("/api/research/handoff-closure.csv", async (req, res) => {
+    const session = await requireSession(req, res); if (!session) return;
+    const result = await loadHandoffClosureReport(session, req.query as Record<string, unknown>);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    await recordExportAudit(session, "handoff-closure-ca510-csv", { identified: false, rowCount: 0, filters: { from: result.report.period.from, to: result.report.period.to, scope: result.scope } });
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename=zipshift-handoff-closure-${result.report.cocCode}-${result.report.period.from}-to-${result.report.period.to}.csv`);
+    res.send(handoffClosureReportToCsv(result.report));
   });
 
   app.post("/api/staff/navigator-events", async (req, res) => {
@@ -1847,7 +2289,18 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const validation = validateAccessOutcome(req.body, { caseCreatedAt: Number(rows[0].created_at), now: now() });
     if (!validation.ok) return res.status(400).json({ error: validation.error });
     await recordAccessOutcome({ caseId: req.params.caseId, value: validation.value, source: "client", actorUserId: session.user.id, actorRole: "client", housingStatus: rows[0].sdoh_consent ? rows[0].housing_status || null : null });
-    res.status(201).json({ success: true });
+    // Client self-report (spec §2): "I got the help" records contact made on the newest accepted handoff.
+    // Service started and dead end stay with the receiver or the sender on confirmation.
+    let handoffUpdated = false;
+    if (validation.value.outcome === "connected") {
+      const [accepted] = await db.query<RowDataPacket[]>(`${HANDOFF_SELECT} WHERE h.case_id = ? AND h.state = 'accepted' ORDER BY h.sequence_no DESC, h.created_at DESC LIMIT 1`, [req.params.caseId]);
+      const row = accepted[0] as HandoffRow | undefined;
+      if (row) {
+        const result = await applyHandoffTransition({ row, input: { to: "contact_made", reason: null, confirmation: "client_report", barrier: null, occurredAt: null, idempotencyKey: null }, actorKind: "client", actorUserId: session.user.id, actorRole: "client", receivingAgency: agencyFromRow(row) });
+        handoffUpdated = result.ok && !result.replayed;
+      }
+    }
+    res.status(201).json({ success: true, handoffUpdated });
   });
 
   const loadAccessOutcomeReport = async (periodDays: number) => {

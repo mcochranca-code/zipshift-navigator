@@ -77,3 +77,14 @@ Writes are limited to administrators and staff with a care-team `specialist_role
 - Stored `brandColor` `#159d92` (3.35:1) is rewritten to `#0d8077` (4.80:1).
 
 See `docs/staff-roles-and-access.md` for the matrix, the routes, and first-admin setup.
+
+## 20261210 — Handoff state machine (staff workflow PR 3)
+
+`20261210_handoff_state_machine.sql` (MySQL 8 / TiDB / MariaDB; `CREATE TABLE IF NOT EXISTS` only; translated to `db/cockroach-migrations/20261210_handoff_state_machine.cockroach.sql`):
+
+- `handoffs`: one row per handoff on a case (several in sequence via `sequence_no` / `previous_handoff_id`). The worker's type (`self`, `cold`, `warm`, `accompanied`, `closed_loop`), the derived research code (provisional), the state, and **one timestamp column per state** (`sent_at` … `closed_at`), each written once (the `UPDATE` requires the column to be empty and the state to be the expected one). Reasons are codes (decline, TE10 dead end, who withdrew, close reason). There is no free-text column, so no new PHI.
+- `handoff_events`: append-only, one row per transition, with actor user, role and kind (`sender`, `receiver`, `sender_confirmed`, `client`, `ack_link`), occurred/recorded times, `build_id`, an idempotency key (unique per handoff) and the derived mappings. Application code only inserts (test-enforced).
+- `work_items`: owned work (owner user, or agency/team, or role), `due_at` and `escalate_at` (2× the timer) for each step a state waits on, the 30-day closure prompt, the sender's "close the loop" item, and a directory report after a dead end. PR 4 builds "My day" on it.
+- `handoff_ack_links`: single-use acknowledgement links for off-platform agencies. Only the SHA-256 of the token is stored; links expire after 7 days; issuing a new link revokes the old one.
+
+Partner intake's case scope (`agency_handoffs`) now also covers cases with a sent (non-draft) handoff addressed to their agency. See `docs/handoffs.md` for the states, owners, timers, mappings (code lookup, FHIR SDOHCC Task, HUD 4.20, outcome ledger, CE/HMIS closure codes) and the CA-510 closure-code report.
