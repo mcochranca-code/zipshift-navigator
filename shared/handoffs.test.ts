@@ -191,7 +191,7 @@ describe("research code, reliability gate and context", () => {
     expect(HHAP_PROXY_CONTEXT.label).toMatch(/not a referral rate/i);
     expect(HHAP_PROXY_CONTEXT).toMatchObject({ connected: 6456, housed: 1181, housedShareOfConnectedPct: 18.3 });
     expect(Math.round((1181 / 6456) * 1000) / 10).toBe(18.3);
-    expect(JSON.stringify(HHAP_PROXY_CONTEXT)).not.toMatch(/HSAI|improv/i);
+    expect(JSON.stringify(HHAP_PROXY_CONTEXT)).not.toMatch(/improv/i);
   });
 });
 

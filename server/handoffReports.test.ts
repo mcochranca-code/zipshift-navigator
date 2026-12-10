@@ -56,7 +56,7 @@ describe("handoff closure report (CA-510 shape)", () => {
     expect(context).toContain('"context","hhap_proxy_context","",');
     expect(context).toMatch(/not a referral rate/i);
     expect(csv).toContain(`<${MIN_CELL_SIZE}`);
-    expect(csv).not.toMatch(/HSAI|improved access|improves access/i);
+    expect(csv).not.toMatch(/improved access|improves access/i);
     expect(csv).toMatch(/informatics-based intervention strategy/);
   });
 

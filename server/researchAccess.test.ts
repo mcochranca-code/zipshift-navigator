@@ -24,6 +24,7 @@ const EXPECTED_RESEARCHER_ROUTES = new Set([
   "POST /api/analytics/zip-search", "POST /api/analytics/field-event", "POST /api/feedback",
   "GET /api/staff/reports/summary", "GET /api/staff/reports/zip-demand", "GET /api/staff/reports/field-test",
   "GET /api/research/access-outcomes", "GET /api/research/access-outcomes.csv",
+  "GET /api/research/handoff-closure", "GET /api/research/handoff-closure.csv",
   "GET /api/research/studies", "GET /api/research/studies/:studyId/research-config", "GET /api/research/studies/:studyId/participant-controls", "GET /api/research/studies/:studyId/export.csv",
   "GET /api/exports/requests", "POST /api/exports/requests",
   "PATCH /api/research/participant-controls/:controlId/retention", "POST /api/research/participant-controls/:controlId/withdraw",
