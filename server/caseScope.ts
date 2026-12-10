@@ -14,7 +14,8 @@ export type StaffContext = {
 /**
  * SQL that limits `referral_cases` (aliased `alias`) to what a staff member may
  * reach with `capability`: their own caseload, their agency's team (supervisor),
- * handoffs addressed to their agency (partner intake), or cases opened by an
+ * handoffs addressed to their agency (partner intake; care-team handoffs and sent
+ * state-machine handoffs, never drafts), or cases opened by an
  * unexpired break-glass grant (org admin). Anything else matches nothing.
  */
 export function caseScopeClause(staff: StaffContext | null, capability: Capability, alias = "c", nowMs = Date.now()): { sql: string; params: Array<string | number> } {
@@ -26,7 +27,11 @@ export function caseScopeClause(staff: StaffContext | null, capability: Capabili
     case "team":
       return { sql: `${alias}.agency_id = ?`, params: [staff.agencyId] };
     case "agency_handoffs":
-      return { sql: `EXISTS (SELECT 1 FROM care_team_handoffs scope_h WHERE scope_h.case_id = ${alias}.id AND scope_h.to_agency_id = ?)`, params: [staff.agencyId] };
+      // Care-team handoffs (PR 2) and state-machine handoffs (PR 3) addressed to their agency. A draft has not been sent, so it grants nothing.
+      return {
+        sql: `(EXISTS (SELECT 1 FROM care_team_handoffs scope_h WHERE scope_h.case_id = ${alias}.id AND scope_h.to_agency_id = ?) OR EXISTS (SELECT 1 FROM handoffs scope_nh WHERE scope_nh.case_id = ${alias}.id AND scope_nh.to_agency_id = ? AND scope_nh.state <> 'draft'))`,
+        params: [staff.agencyId, staff.agencyId],
+      };
     case "break_glass":
       return { sql: `EXISTS (SELECT 1 FROM break_glass_grants scope_bg WHERE scope_bg.case_id = ${alias}.id AND scope_bg.user_id = ? AND scope_bg.revoked_at IS NULL AND scope_bg.expires_at > ?)`, params: [staff.userId, nowMs] };
     default:

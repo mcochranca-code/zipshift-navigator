@@ -67,7 +67,7 @@ describe("retired score and adaptive branch stay retired (spec §6, PR 1)", () =
 
 describe("every report and export goes through the shared small-cell helper or an approval", () => {
   const routes = Array.from(indexSource.matchAll(/app\.(get|post)\("(\/api\/[^"]+)"/g)).map(([, method, route]) => ({ method, route }));
-  const reportRoutes = routes.filter(({ method, route }) => method === "get" && (/\/reports\//.test(route) || /\/export(\.[a-z]+)?$/.test(route) || /\.csv$/.test(route) || /^\/api\/research\/access-outcomes/.test(route)));
+  const reportRoutes = routes.filter(({ method, route }) => method === "get" && (/\/reports\//.test(route) || /\/export(\.[a-z]+)?$/.test(route) || /\.csv$/.test(route) || /^\/api\/research\/(access-outcomes|handoff-closure)/.test(route)));
 
   it("finds the report and export routes", () => {
     expect(reportRoutes.map(({ route }) => route)).toEqual(expect.arrayContaining([
@@ -78,11 +78,13 @@ describe("every report and export goes through the shared small-cell helper or a
       "/api/research/access-outcomes",
       "/api/research/access-outcomes.csv",
       "/api/research/studies/:studyId/export.csv",
+      "/api/research/handoff-closure",
+      "/api/research/handoff-closure.csv",
     ]));
   });
 
   it("aggregate routes call a suppression builder; row-level exports require a second approver", () => {
-    const SUPPRESSED = /build(Summary|FieldTest|ZipDemand)Report\(|loadAccessOutcomeReport\(/;
+    const SUPPRESSED = /build(Summary|FieldTest|ZipDemand)Report\(|loadAccessOutcomeReport\(|loadHandoffClosureReport\(/;
     const ROW_LEVEL_APPROVED = /consumeExportApproval\(/;
     // A single identified encounter PDF used in care, audited per download; it is not a report.
     const SINGLE_RECORD = new Set(["/api/staff/yellowbook/:encounterId/export.pdf"]);
@@ -92,6 +94,9 @@ describe("every report and export goes through the shared small-cell helper or a
       expect(SUPPRESSED.test(body) || ROW_LEVEL_APPROVED.test(body), `${route} must use suppressCells (via a report builder) or a second approver`).toBe(true);
     }
     expect(indexSource).toMatch(/buildAccessOutcomeReport\([\s\S]{0,300}?, MIN_CELL_SIZE\)/);
+    // The CA-510 closure-code report (PR 3, addendum M-2) suppresses through the shared helper too.
+    expect(indexSource).toMatch(/loadHandoffClosureReport = async[\s\S]{0,2500}?buildHandoffClosureReport\([\s\S]{0,200}?, MIN_CELL_SIZE\)/);
+    expect(readFileSync(path.join(here, "handoffReports.ts"), "utf8")).toMatch(/suppressCells\(/);
   });
 
   it("no report keeps its own threshold", () => {
@@ -107,5 +112,23 @@ describe("access_audit is append-only", () => {
       const text = readFileSync(path.join(root, file), "utf8");
       expect(text, file).not.toMatch(/(UPDATE|DELETE\s+FROM|TRUNCATE(\s+TABLE)?|DROP\s+TABLE)\s+`?access_audit\b/i);
     }
+  });
+});
+
+describe("handoff_events is append-only (PR 3)", () => {
+  it("is never updated or deleted by application code, and only inserted", () => {
+    let inserts = 0;
+    for (const file of repoFiles()) {
+      if (!/^(server|shared|client\/src|scripts|api)\//.test(file) || !/\.(ts|tsx|mjs)$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
+      const text = readFileSync(path.join(root, file), "utf8");
+      expect(text, file).not.toMatch(/(UPDATE|DELETE\s+FROM|TRUNCATE(\s+TABLE)?|DROP\s+TABLE|REPLACE\s+INTO)\s+`?handoff_events\b/i);
+      inserts += (text.match(/INSERT INTO handoff_events\b/g) || []).length;
+    }
+    expect(inserts).toBeGreaterThan(0);
+  });
+
+  it("the migration keeps no free-text column on handoffs or their events", () => {
+    const sql = readFileSync(path.join(here, "migrations/20261210_handoff_state_machine.sql"), "utf8");
+    expect(sql).not.toMatch(/\b(note|notes|comment|free_text|client_name|phone|dob)\b\s+(TEXT|VARCHAR)/i);
   });
 });

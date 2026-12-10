@@ -30,6 +30,13 @@ export const ACCESS_AUDIT_ACTIONS = [
   "MFA_CHANGED",
   "MFA_FAILED",
   "INVITE_CHANGED",
+  "HANDOFF_VIEWED",
+  "HANDOFF_PACKET_VIEWED",
+  "HANDOFF_CHANGED",
+  "HANDOFF_ACK_LINK_ISSUED",
+  "HANDOFF_ACK_LINK_VIEWED",
+  "HANDOFF_ACK_LINK_USED",
+  "HANDOFF_ACK_LINK_REFUSED",
 ] as const;
 
 export type AccessAuditAction = (typeof ACCESS_AUDIT_ACTIONS)[number];
@@ -56,6 +63,20 @@ export function classifyAuditedRequest(method: string, rawPath: string, status: 
   if (verb === "POST" && path === "/api/auth/login") return ok(status) ? hit("LOGIN_SUCCEEDED", "session") : refused(status) ? hit("LOGIN_FAILED", "session") : null;
   if (verb === "POST" && path === "/api/auth/logout") return ok(status) ? hit("LOGOUT", "session") : null;
 
+  // Partner acknowledgement link (public). Checked first, and the target is never taken from the path:
+  // the segment is the link's secret token. The handler names the handoff in res.locals.auditTargetId.
+  if (/^\/api\/handoff-ack\/[^/]+$/.test(path)) {
+    if (ok(status)) return hit(read ? "HANDOFF_ACK_LINK_VIEWED" : "HANDOFF_ACK_LINK_USED", "handoff", null);
+    return refused(status) ? hit("HANDOFF_ACK_LINK_REFUSED", "handoff", null) : null;
+  }
+
+  // Handoff changes by staff: create (the handler names the new handoff), transitions, acknowledgement links.
+  if (!read) {
+    if (verb === "POST" && (match = /^\/api\/staff\/cases\/([^/]+)\/handoffs$/.exec(path))) return ok(status) ? hit("HANDOFF_CHANGED", "handoff", null, true) : null;
+    if (verb === "POST" && (match = /^\/api\/staff\/handoffs\/([^/]+)\/transitions$/.exec(path))) return ok(status) ? hit("HANDOFF_CHANGED", "handoff", match[1], true) : null;
+    if (verb === "POST" && (match = /^\/api\/staff\/handoffs\/([^/]+)\/ack-link$/.exec(path))) return ok(status) ? hit("HANDOFF_ACK_LINK_ISSUED", "handoff", match[1], true) : null;
+  }
+
   // Account, MFA, invite and break-glass changes (any route shape, so new routes are covered).
   if (!read) {
     if (/break-?glass/i.test(path)) {
@@ -77,7 +98,9 @@ export function classifyAuditedRequest(method: string, rawPath: string, status: 
   if (/\/export(\.[a-z]+)?$/i.test(path) || /\.csv$/i.test(path)) return hit("EXPORT_DOWNLOADED", "export", path, false);
 
   // Identified case views by staff.
-  if (path === "/api/staff/cases" || /^\/api\/care-portal\/(queue|dashboard|milestones|tasks)$/.test(path)) return hit("CASE_LIST_VIEWED", "case_list", null, true);
+  if (path === "/api/staff/cases" || path === "/api/staff/handoffs/incoming" || path === "/api/staff/work-items" || /^\/api\/care-portal\/(queue|dashboard|milestones|tasks)$/.test(path)) return hit("CASE_LIST_VIEWED", "case_list", null, true);
+  if ((match = /^\/api\/staff\/handoffs\/([^/]+)\/packet$/.exec(path))) return hit("HANDOFF_PACKET_VIEWED", "handoff", match[1], true);
+  if ((match = /^\/api\/staff\/handoffs\/([^/]+)$/.exec(path))) return hit("HANDOFF_VIEWED", "handoff", match[1], true);
   if ((match = /^\/api\/care-portal\/files\/([^/]+)\/download$/.exec(path))) return hit("CASE_FILE_VIEWED", "case_file", match[1], true);
   if ((match = /^\/api\/staff\/yellowbook\/([^/]+)\/events$/.exec(path))) return hit("ENCOUNTER_VIEWED", "encounter", match[1], true);
   if ((match = /^\/api\/(?:staff\/cases|care-portal\/cases|staff\/yellowbook\/cases|cases)\/([^/]+)(\/.*)?$/.exec(path)) && match[1] !== "mine") return hit("CASE_VIEWED", "case", match[1], true);

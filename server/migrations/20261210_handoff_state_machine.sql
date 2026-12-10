@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS handoffs (
   state VARCHAR(20) NOT NULL DEFAULT 'draft',
   priority VARCHAR(12) NOT NULL DEFAULT 'standard',
   service_category VARCHAR(120) NULL,
-  provider_id VARCHAR(64) NULL,
+  provider_id VARCHAR(180) NULL,
   from_agency_id CHAR(36) NOT NULL,
   to_agency_id CHAR(36) NULL,
   to_team VARCHAR(40) NULL,
