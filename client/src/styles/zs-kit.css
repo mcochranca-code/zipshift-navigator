@@ -261,6 +261,8 @@ div.zs-list-row, article.zs-list-row { cursor: default; }
 .zs-app-header__end { gap: 4px; padding: 0 8px; font-size: 12px; font-weight: 800; }
 .zs-app-header [data-saved] { color: var(--zs-color-danger-text); }
 @media (max-width: 380px) { .zs-app-header__end span { display: none; } }
+/* At phone widths the session pill squeezed the title to one letter per line. */
+@media (max-width: 520px) { .zs-app-header .zs-session-pill { display: none !important; } }
 @media (min-width: 960px) { .zs-app-header__menu { display: none; } }
 
 /* ── Shared motion system ─────────────────────────────────────────────────
@@ -369,6 +371,7 @@ div.zs-list-row, article.zs-list-row { cursor: default; }
 .zs-directory-controls .zs-chip { min-height: 44px; }
 .zs-directory-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--zs-theme-muted); }
 .zs-directory-meta p { margin: 0; }
+.zs-directory-meta .zs-btn-row > .zs-btn { flex: 0 0 auto; }
 .zs-directory-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
 @media (min-width: 720px) { .zs-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1200px) { .zs-directory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

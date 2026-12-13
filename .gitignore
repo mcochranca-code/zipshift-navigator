@@ -114,3 +114,7 @@ client/public/__manus__/version.json
 
 # Vercel local build output
 .vercel/
+
+# Python bytecode
+__pycache__/
+*.pyc

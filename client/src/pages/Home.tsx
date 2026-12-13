@@ -991,7 +991,7 @@ export default function Home() {
   // Keep the authenticated identity visible while an authorized user moves
   // between the public client experience and protected workspaces.
   const SessionSwitcher = ({ compact = false }: { compact?: boolean }) => sessionUser ? (
-    <div className={compact ? "flex items-center gap-2" : "flex flex-wrap items-center gap-2"} aria-label={`Signed in as ${sessionUser.displayName}`}>
+    <div className={compact ? "zs-session-pill flex items-center gap-2" : "flex flex-wrap items-center gap-2"} aria-label={`Signed in as ${sessionUser.displayName}`}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 999, background: "var(--zs-color-brand-soft)", color: "var(--zs-color-brand-strong)", padding: compact ? "5px 8px" : "6px 10px", fontSize: 11, fontWeight: 800, maxWidth: compact ? 150 : 220 }} title={`${sessionUser.displayName} · ${sessionUser.email}`}>
         <ShieldCheck size={13} aria-hidden="true" /> <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sessionUser.displayName} · {sessionUser.role === "admin" ? "Admin" : sessionUser.role === "researcher" ? "Research" : "Client"}</span>
       </span>
