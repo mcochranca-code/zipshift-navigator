@@ -8,6 +8,7 @@ import Home from "./Home";
 import ReferralDestinationFlow from "../components/ReferralDestinationFlow";
 import { LiveAnnouncer, SkipLink } from "../lib/a11y";
 import type { Provider } from "../components/ZipShiftMap";
+import demoProviders from "../data/providers.json";
 
 const AXE_OPTIONS: axe.RunOptions = { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } };
 
@@ -50,7 +51,8 @@ beforeEach(() => {
   container.id = "root";
   document.body.appendChild(container);
   root = createRoot(container);
-  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({}), { status: 401, headers: { "content-type": "application/json" } }))));
+  // The public finder loads its listings from /api/providers; these tests use the bundled demo records.
+  vi.stubGlobal("fetch", vi.fn((url: string) => String(url) === "/api/providers" ? Promise.resolve(new Response(JSON.stringify(demoProviders), { status: 200, headers: { "content-type": "application/json" } })) : Promise.resolve(new Response(JSON.stringify({}), { status: 401, headers: { "content-type": "application/json" } }))));
   if (!window.matchMedia) {
     Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) });
   }

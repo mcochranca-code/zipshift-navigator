@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T18:04:37.381Z",
+  "generatedAt": "2026-12-10T19:19:29.883Z",
   "inputDir": "server/migrations",
   "outputDir": "db/cockroach-migrations",
   "files": [
@@ -168,6 +168,12 @@
       "warnings": [
         "20261210_handoff_state_machine.sql: CHAR(36) identifiers are preserved for compatibility; native UUID conversion is deferred"
       ]
+    },
+    {
+      "source": "20261211_directory_listing_fields.sql",
+      "output": "20261211_directory_listing_fields.cockroach.sql",
+      "sha256": "60860202dcf6e8db45c1f5c096d6331bcf9ec20b6e6db41d9b16a2804b02ab1d",
+      "warnings": []
     }
   ]
 }

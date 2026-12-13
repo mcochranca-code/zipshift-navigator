@@ -1,0 +1,440 @@
+[
+{
+"id": "csv-0001",
+"name": "Chemo Crew",
+"phone": "(209) 216-6271",
+"address": "United Way, 422 McHenry Ave. Modesto CA"
+},
+{
+"id": "csv-0002",
+"name": "Turlock Aspiranet",
+"phone": "(209) 273-2240; (209) 549-8193; (209) 668-6118",
+"address": "West Modesto Parent Resource Center (209) 549-8193"
+},
+{
+"id": "csv-0003",
+"name": "Utility Bill Assistance",
+"phone": "(209) 338-0004; (209) 523-7577; (866)743-2273",
+"address": "Salvation Army Utility Program: (209) 523-7577 Location: 630 Janopaul Lane, Modesto, CA 95351 (social services)"
+},
+{
+"id": "csv-0004",
+"name": "TheBridge",
+"phone": "(209)338-0257; (209)549-8823; (209)571-8430",
+"address": "Modesto,CA 95351"
+},
+{
+"id": "csv-0005",
+"name": "Newman FamilyResource Center Hughson Family Resource Center The Drop-In Center",
+"phone": "(209) 338-0283; (209) 492-9174; (209) 492-9785; (209) 874-8453; (209) 883-2027; (209) 883-2028; (209)541-0909; (209)862-0295; (209)862-3754",
+"address": "Newman,CA95360 Hughson, Ca 95326 Modesto, CA 95351"
+},
+{
+"id": "csv-0006",
+"name": "Catholic Charities",
+"phone": "(209) 396-6947",
+"address": "1506 H Street, Modesto CA"
+},
+{
+"id": "csv-0007",
+"name": "The Well",
+"phone": "(209) 424-8474",
+"address": "GAP Modesto, CA, (209) 424-8474"
+},
+{
+"id": "csv-0008",
+"name": "Newman FamilyResource Center Hughson Family Resource Center The Drop-In Center",
+"phone": "(209) 492-9174; (209) 492-9785; (209) 883-2027; (209) 883-2028; (209)862-0295; (209)862-3754",
+"address": "Newman,CA95360 Hughson, Ca 95326 Modesto, CA 95351"
+},
+{
+"id": "csv-0009",
+"name": "Families Anonymous",
+"phone": "(209) 521-1222",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0010",
+"name": "Modesto Independent Living Center",
+"phone": "(209)521-7260",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0011",
+"name": "Stanislaus County Economic Development Corporation (SCEDCO)",
+"phone": "(209) 521-9333",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0012",
+"name": "Friends Outside",
+"phone": "(209) 522-2209",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0013",
+"name": "Big Brothers/Big Sisters",
+"phone": "(209)523-7166",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0014",
+"name": "Salvation Army",
+"phone": "(209) 523-7577; (209) 577-4068",
+"address": "Modesto, CA 95353"
+},
+{
+"id": "csv-0015",
+"name": "Extended Hands From Calvary",
+"phone": "(209)523-8534",
+"address": ""
+},
+{
+"id": "csv-0016",
+"name": "Family Service Agency",
+"phone": "(209) 524-6371",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0017",
+"name": "Legal Services",
+"phone": "(209) 525-4592; (209) 577-3811; (209) 577-3814",
+"address": "1pm), Friday 8:30am - 12:30pm Location: 821 13th Street, Modesto, CA 95354"
+},
+{
+"id": "csv-0018",
+"name": "Public Safety Senior Program",
+"phone": "(209) 525-5625",
+"address": "Modesto, CA 95358"
+},
+{
+"id": "csv-0019",
+"name": "Hutton House",
+"phone": "(209) 526-5544",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0020",
+"name": "Manic Depressive Support Group",
+"phone": "(209) 529-2203",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0021",
+"name": "Valley Mountain Regional Center",
+"phone": "(209)529-2626",
+"address": "Modesto, CA 95358"
+},
+{
+"id": "csv-0022",
+"name": "Community Business School",
+"phone": "(209) 529-3684",
+"address": "Modesto, CA 95356"
+},
+{
+"id": "csv-0023",
+"name": "Catholic Charities Senior Services Ombudsman",
+"phone": "(209) 529-3784",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0024",
+"name": "United Christian Ministries Emmanuelle",
+"phone": "(209) 531-1700",
+"address": "Ceres, CA 95307"
+},
+{
+"id": "csv-0025",
+"name": "Faith Home Teen Ranch",
+"phone": "(209) 537-0606",
+"address": "Ceres, CA 95307"
+},
+{
+"id": "csv-0026",
+"name": "Law Enforcement Non-Emergency Numbers",
+"phone": "209-538-5712; 209-552-2468; 209-552-2470; 209-552-2472; 209-572-9500; 209-838-7093; 209-854-1010; 209-883-4052; 800-273-4911",
+"address": "Patterson 800-273-4911 Gustine Police Department 209-854-1010"
+},
+{
+"id": "csv-0027",
+"name": "Oakdale FamilyResource Center Parent Resource Center",
+"phone": "(209) 549-8193; (209) 576-8718; (209)847-0420; (209)847-0439",
+"address": "Oakdale,CA95361 Modesto, CA 95351"
+},
+{
+"id": "csv-0028",
+"name": "Patterson FamilyResource Center Parent Resource Center",
+"phone": "(209)549-8822; (209)549-8823; (209)690-3100; (209)892-6949",
+"address": "Phone (209)690-3100 Modesto,CA 95354"
+},
+{
+"id": "csv-0029",
+"name": "Sheriff 209-552-2468 Modesto Police Department 209-572-9500",
+"phone": "209-552-2468; 209-552-2472; 209-572-9500; 209-668-1200; 209-838-7093; 209-854-1010; 209-869-7162; 209-883-4052; 800-273-4911",
+"address": "Waterford 209-552-2472 Riverbank Sheriff\u2019s Substation 209-869-7162"
+},
+{
+"id": "csv-0030",
+"name": "Central Valley Homeless Veterans",
+"phone": "(209)552-4355",
+"address": "Modesto, CA 95351"
+},
+{
+"id": "csv-0031",
+"name": "West Modesto/King Kennedy Neighborhood Collaborative",
+"phone": "(209) 552-6902",
+"address": "Modesto, CA 95351"
+},
+{
+"id": "csv-0032",
+"name": "Multi-Purpose Senior Services Program",
+"phone": "(209) 558-2233; (209) 558-2346",
+"address": "Modesto, CA 95353"
+},
+{
+"id": "csv-0033",
+"name": "Attn: Adult Services",
+"phone": "(209) 558-3974",
+"address": "Modesto, CA 95353"
+},
+{
+"id": "csv-0034",
+"name": "Alternative Payment Program",
+"phone": "(209) 558-4040",
+"address": "Modesto, CA 95355"
+},
+{
+"id": "csv-0035",
+"name": "AIDS Drug Assistance Program",
+"phone": "(209)558-4600",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0036",
+"name": "HSA-Tobacco Education Program",
+"phone": "(209)558-6053",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0037",
+"name": "Stanislaus County Health Services Agency",
+"phone": "(209) 558-7000; (209) 664-8000",
+"address": "Turlock, CA 95382"
+},
+{
+"id": "csv-0038",
+"name": "Medivan Public Transportation",
+"phone": "(209) 558-7383",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0039",
+"name": "Sunshine Place",
+"phone": "(209)558-7450",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0040",
+"name": "Modesto Counseling Center",
+"phone": "(209) 558-7475",
+"address": "Modesto, CA 95351"
+},
+{
+"id": "csv-0041",
+"name": "Empire Medical Center",
+"phone": "(209) 558-7504",
+"address": ""
+},
+{
+"id": "csv-0042",
+"name": "HSA- STD Program",
+"phone": "(209)558-8866",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0043",
+"name": "HSA-Immigration Physical Program",
+"phone": "(209)558-8868",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0044",
+"name": "Shelter Cove Community Church",
+"phone": "(209) 567-3200",
+"address": "4242 Coffee Road, Modesto"
+},
+{
+"id": "csv-0045",
+"name": "Modesto City Schools Healthy Start",
+"phone": "(209) 569-2804",
+"address": "Modesto, CA 95351"
+},
+{
+"id": "csv-0046",
+"name": "Clark Foster Care Foster Family Agency",
+"phone": "(209) 571-1408",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0047",
+"name": "Modesto Kumon Center",
+"phone": "(209) 574-9550",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0048",
+"name": "Soroptimist Youth Literacy Program",
+"phone": "(209) 575-6763",
+"address": ""
+},
+{
+"id": "csv-0049",
+"name": "Modesto, CA",
+"phone": "(209) 575-7902",
+"address": ""
+},
+{
+"id": "csv-0050",
+"name": "Counseling/Support Services",
+"phone": "(209) 576-1750",
+"address": "Aspiranet: (Modesto) (209) 576-1750; (Turlock) 209) 669-2583 Individual, group and family counseling. Culturally sensitive"
+},
+{
+"id": "csv-0051",
+"name": "Robertson Road Healthy Start",
+"phone": "(209) 576-4490",
+"address": "Modesto, CA 95351"
+},
+{
+"id": "csv-0052",
+"name": "Modesto City Schools - Children Care Office",
+"phone": "(209) 576-4600",
+"address": "Modesto, Ca 95351"
+},
+{
+"id": "csv-0053",
+"name": "Elliot Alternative Education Center",
+"phone": "(209) 576-4621",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0054",
+"name": "Airport Neighbors United, Inc",
+"phone": "(209) 576-4821",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0055",
+"name": "Hanshaw Middle School Healthy Start",
+"phone": "(209) 576-4847",
+"address": "Modesto, CA 95358"
+},
+{
+"id": "csv-0056",
+"name": "Community Medication Assisted Treatment (MAT) Providers",
+"phone": "(209) 576-6766; (209) 809-4267; 866-400-1559; 866-682-4842",
+"address": "Golden Valley Health Centers: (209) 576-6766: 2101 Tenaya Drive Modesto, CA 95354 Mon-Fri., 8am-5pm 1-866-682-4842"
+},
+{
+"id": "csv-0057",
+"name": "Patterson FamilyResource Center Parent Resource Center",
+"phone": "(209) 576-8718; (209)549-8822; (209)549-8823; (209)690-3100; (209)847-0439; (209)892-6949",
+"address": "Phone (209)690-3100 Modesto,CA 95354"
+},
+{
+"id": "csv-0058",
+"name": "Modesto Hearing Aid Center",
+"phone": "(209) 577-1014",
+"address": "Modesto, CA 95350"
+},
+{
+"id": "csv-0059",
+"name": "Central Valley Opportunity Center",
+"phone": "(209) 577-3210",
+"address": "Modesto, CA 95354"
+},
+{
+"id": "csv-0060",
+"name": "King Kennedy Memorial Center",
+"phone": "(209) 577-5355",
+"address": "Modesto, CA 95351"
+},
+{
+"id": "csv-0061",
+"name": "Tything Place",
+"phone": "(209) 634-9941",
+"address": "Turlock, CA 95382"
+},
+{
+"id": "csv-0062",
+"name": "Immigration Legal Services & Citizenship",
+"phone": "(209) 644-2606",
+"address": ""
+},
+{
+"id": "csv-0063",
+"name": "Salvation Army - Turlock Community Center",
+"phone": "(209) 667-6091",
+"address": "Turlock, CA 95381"
+},
+{
+"id": "csv-0064",
+"name": "United Samaritans Foundation Daily Bread Ministries",
+"phone": "(209) 668-4853",
+"address": "Turlock, Ca 95380"
+},
+{
+"id": "csv-0065",
+"name": "Medic-Alert Foundation",
+"phone": "(209) 669-2478",
+"address": "Turlock, CA 95382"
+},
+{
+"id": "csv-0066",
+"name": "Love Feast Ministries",
+"phone": "(209) 847-1916",
+"address": "Oakdale, CA 95361"
+},
+{
+"id": "csv-0067",
+"name": "Oak Valley Hospital Family Support Network",
+"phone": "(209) 848-5306",
+"address": "Oakdale, CA 95361"
+},
+{
+"id": "csv-0068",
+"name": "Westside Community Alliance Resource Center",
+"phone": "(209) 892-3792",
+"address": "Patterson, CA 95363"
+},
+{
+"id": "csv-0069",
+"name": "Salvation Army Services Extension - Patterson",
+"phone": "(209) 892-7450; (209) 894-3762",
+"address": "Patterson, CA 95363"
+},
+{
+"id": "csv-0070",
+"name": "Grayson School Family Resource Center",
+"phone": "(209) 894-3188",
+"address": ""
+},
+{
+"id": "csv-0071",
+"name": "American Cancer Society",
+"phone": "800-227-2345",
+"address": ""
+},
+{
+"id": "csv-0072",
+"name": "COMMUNITY PROVIDER RESOURCE LIST",
+"phone": "(800) 336-4316; 888-376-6246",
+"address": "bilingual staff or translators are available. Location: 1904 Richland Drive, Ceres, CA 95307. Stanislaus County Residents only"
+},
+{
+"id": "csv-0073",
+"name": "Lighthouse SHARE",
+"phone": "800-499-2506",
+"address": ""
+}
+]
