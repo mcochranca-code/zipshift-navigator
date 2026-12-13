@@ -20,7 +20,6 @@ import ReferralsDispatch from "../components/ReferralsDispatch";
 import CareCoordinationPortal from "../components/CareCoordinationPortal";
 import SpecialistDashboard from "../components/SpecialistDashboard";
 import GuidedAccess from "../components/GuidedAccess";
-import providersData from "../data/providers.json";
 import { announce, useDialogA11y, useScreenChangeFocus } from "../lib/a11y";
 import { BrandedSplash } from "../components/motion/Loaders";
 import Breadcrumbs from "../components/Breadcrumbs";
@@ -338,7 +337,9 @@ export default function Home() {
   const [clientUser, setClientUser] = useState<ClientSessionUser | null>(null);
   const [sessionUser, setSessionUser] = useState<ClientSessionUser | null>(null);
   // Privacy 5: domestic-violence and other sensitive-location listings never enter the public finder.
-  const [providers, setProviders] = useState<Provider[]>(() => withoutSensitiveLocations(providersData as Provider[]));
+  // Listings come from /api/providers (public sources, not staff-verified). The bundled sample
+  // records are demo-only (DEMO_SEED=1 on the server) and are never shown as the public directory.
+  const [providers, setProviders] = useState<Provider[]>([]);
   const online = useOnlineStatus();
   const [guideProviders, setGuideProviders] = useState<QuickGuideProvider[]>([]);
   const [navigatorLoading, setNavigatorLoading] = useState(true);

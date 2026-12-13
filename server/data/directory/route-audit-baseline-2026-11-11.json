@@ -1,0 +1,2283 @@
+[
+ {
+  "listingId": "L01",
+  "domain": "SHEL",
+  "organization": "We Care Program - Turlock",
+  "service": "Emergency shelter (adult men)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.wecareturlock.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=12822508",
+   "provider": "https://www.wecareturlock.org/",
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [],
+  "documentsDisclosure": "listed",
+  "alternativesStated": true,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L02",
+  "domain": "SHEL",
+  "organization": "Turlock Gospel Mission",
+  "service": "Emergency overnight shelter",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://turlockgospelmission.org/how-we-serve/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=13351638",
+   "provider": "https://turlockgospelmission.org/how-we-serve/",
+   "other": null
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [],
+  "documentsDisclosure": "none stated",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L03",
+  "domain": "SHEL",
+  "organization": "HAVEN (Healthy Alternatives to Violent Environments)",
+  "service": "Domestic-violence emergency shelter",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.havenstan.org/shelter-1",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4607107",
+   "provider": "https://www.havenstan.org/shelter-1",
+   "other": "https://www.stancounty.com/living-visiting/emergency-shelter.shtm"
+  },
+  "languages": "English; Spanish; AT&T Language Line",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "yes",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": true,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L04",
+  "domain": "SHEL",
+  "organization": "Center for Human Services (YNC)",
+  "service": "Hutton House youth shelter (13-17)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.yncstanislaus.org/get-help/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4606213",
+   "provider": "https://www.yncstanislaus.org/get-help/",
+   "other": null
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [],
+  "documentsDisclosure": "none stated",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L05",
+  "domain": "SHEL",
+  "organization": "Center for Human Services (YNC)",
+  "service": "Low Barrier Youth Shelter (18-24)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.yncstanislaus.org/get-help/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=74805188",
+   "provider": "https://www.yncstanislaus.org/get-help/",
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [],
+  "documentsDisclosure": "none stated",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L06",
+  "domain": "SHEL",
+  "organization": "Modesto Gospel Mission",
+  "service": "Men's overnight shelter",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://modestogospelmission.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=62388377",
+   "provider": "https://modestogospelmission.org/",
+   "other": "https://csocstan.com/more-help-in-stanislaus-county/ | https://www.stancounty.com/bhrs/PDF/QS/CommunityProviderResourceList_Eng.pdf"
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 0,
+  "eligibilityStated": 1,
+  "documents": [],
+  "documentsDisclosure": "none stated",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L07",
+  "domain": "SHEL",
+  "organization": "Children's Crisis Center of Stanislaus County",
+  "service": "Respite childcare and children's shelter",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.childrenscrisiscenter.com/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4606331",
+   "provider": "https://www.childrenscrisiscenter.com/",
+   "other": "https://www.stancounty.com/living-visiting/emergency-shelter.shtm"
+  },
+  "languages": "English; Spanish; other as needed",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "yes",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L08",
+  "domain": "SHEL",
+  "organization": "Oakdale Rescue Mission",
+  "service": "Day services and meals (no shelter)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.oakdalerescuemission.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=42524554 | https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=57209785",
+   "provider": "https://www.oakdalerescuemission.org/",
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [],
+  "documentsDisclosure": "none stated",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L09",
+  "domain": "SHEL",
+  "organization": "Center for Human Services",
+  "service": "Youth Navigation Center (13-24) drop-in/navigation",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.yncstanislaus.org/get-help/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=73440079",
+   "provider": "https://www.yncstanislaus.org/get-help/",
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L10",
+  "domain": "SHEL",
+  "organization": "Turlock Gospel Mission",
+  "service": "Day Center (incl. ID vouchers, case management)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://turlockgospelmission.org/how-we-serve/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=42524497",
+   "provider": "https://turlockgospelmission.org/how-we-serve/",
+   "other": null
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [],
+  "documentsDisclosure": "none stated",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L11",
+  "domain": "SHEL",
+  "organization": "Family Promise of Greater Modesto",
+  "service": "Family shelter / transitional living",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.modestofamilypromise.org/emergency-services",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4606841",
+   "provider": "https://www.modestofamilypromise.org/emergency-services",
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L12",
+  "domain": "SHEL",
+  "organization": "The Salvation Army Modesto",
+  "service": "Berberian Shelter (adults)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.salvationarmyusa.org/ca/modesto/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4605184",
+   "provider": "https://www.salvationarmyusa.org/ca/modesto/",
+   "other": "https://csocstan.com/more-help-in-stanislaus-county/ | https://www.stancounty.com/living-visiting/emergency-shelter.shtm"
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L13",
+  "domain": "SHEL",
+  "organization": "The Salvation Army (county-funded)",
+  "service": "Access Center Emergency Shelter (ACES), low-barrier",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.modestogov.com/2784/Housing-Continuum",
+  "sources": {
+   "211": null,
+   "provider": "https://www.modestogov.com/2784/Housing-Continuum",
+   "other": "https://www.csustan.edu/basic-needs/stanislaus-county-housing-resources | https://www.stancounty.com/bos/agenda/2026/20260623/B28.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 0,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L14",
+  "domain": "SHEL",
+  "organization": "Community Housing and Shelter Services (CHSS)",
+  "service": "Family emergency shelter (motel vouchers)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.communityhousingandshelterservices.org/services",
+  "sources": {
+   "211": null,
+   "provider": "https://www.communityhousingandshelterservices.org/services",
+   "other": "https://csocstan.com/more-help-in-stanislaus-county/"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L15",
+  "domain": "CES",
+  "organization": "Stanislaus Housing Assessment Team / Access Center (Turning Point; county CSA)",
+  "service": "Coordinated-entry access point (housing assessment & navigation)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.tpcp.org/program/hat/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=52704189",
+   "provider": "https://www.tpcp.org/program/hat/",
+   "other": "https://csocstan.com/get-help/"
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L16",
+  "domain": "ELIG",
+  "organization": "Stanislaus County Community Services Agency",
+  "service": "Medi-Cal application/eligibility",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.csa-stanislaus.com/medi-cal/index.html",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=15756538",
+   "provider": "https://www.csa-stanislaus.com/medi-cal/index.html",
+   "other": null
+  },
+  "languages": "English; Spanish; other as needed",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "yes",
+  "intake": {
+   "walkIn": 1,
+   "phone": 1,
+   "online": 1,
+   "mail": 1,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "ssn_card",
+    "label": "Social Security number or card",
+    "level": "required"
+   },
+   {
+    "type": "income_proof",
+    "label": "Income verification",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   },
+   {
+    "type": "other",
+    "label": "citizenship/immigration status; property (some programs); household/tax information",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L17",
+  "domain": "ELIG",
+  "organization": "Stanislaus County Community Services Agency",
+  "service": "CalFresh application/eligibility",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.csa-stanislaus.com/cal-fresh/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=15756299",
+   "provider": "https://www.csa-stanislaus.com/cal-fresh/",
+   "other": null
+  },
+  "languages": "English; Spanish; other as needed",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "yes",
+  "intake": {
+   "walkIn": 1,
+   "phone": 1,
+   "online": 1,
+   "mail": 1,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "ssn_card",
+    "label": "Social Security number or card",
+    "level": "required"
+   },
+   {
+    "type": "income_proof",
+    "label": "Income verification",
+    "level": "required"
+   },
+   {
+    "type": "other",
+    "label": "Assessment, screening or interview",
+    "level": "required"
+   },
+   {
+    "type": "other",
+    "label": "naturalization / alien registration documents (non-citizens)",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": true,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L18",
+  "domain": "ELIG",
+  "organization": "Stanislaus County Community Services Agency",
+  "service": "General Assistance (county cash aid)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.csa-stanislaus.com/ga/index.html",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=15756529",
+   "provider": "https://www.csa-stanislaus.com/ga/index.html",
+   "other": null
+  },
+  "languages": "English; Spanish; other as needed",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "yes",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "ssn_card",
+    "label": "Social Security number or card",
+    "level": "required"
+   },
+   {
+    "type": "income_proof",
+    "label": "Income verification",
+    "level": "required"
+   },
+   {
+    "type": "other",
+    "label": "Assessment, screening or interview",
+    "level": "required"
+   },
+   {
+    "type": "other",
+    "label": "property proof (bank statement, vehicle registration); citizenship/legal residence",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": true,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L19",
+  "domain": "ELIG",
+  "organization": "Health Plan of San Joaquin (HPSJ)",
+  "service": "Free Medi-Cal application assistance",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.hpsj.com/medi-cal-eligibility/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=44882452",
+   "provider": "https://www.hpsj.com/medi-cal-eligibility/",
+   "other": null
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 1,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L20",
+  "domain": "ELIG",
+  "organization": "Parent Resource Center",
+  "service": "Child health (Medi-Cal) enrollment assistance",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.prcfamilies.org/services/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4604940",
+   "provider": "https://www.prcfamilies.org/services/",
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 1
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "birth_cert",
+    "label": "Birth certificate",
+    "level": "required"
+   },
+   {
+    "type": "income_proof",
+    "label": "Income verification",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L21",
+  "domain": "ELIG",
+  "organization": "Parent Resource Center",
+  "service": "CalFresh outreach and enrollment assistance",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.prcfamilies.org/services/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=39620334",
+   "provider": "https://www.prcfamilies.org/services/",
+   "other": null
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 1
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "birth_cert",
+    "label": "Birth certificate",
+    "level": "required"
+   },
+   {
+    "type": "income_proof",
+    "label": "Income verification",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L22",
+  "domain": "ELIG",
+  "organization": "Center for Human Services",
+  "service": "Family Resource Center - Ceres (CalFresh/Medi-Cal application help)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.centerforhumanservices.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=8365895",
+   "provider": "https://www.centerforhumanservices.org/",
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L23",
+  "domain": "ELIG",
+  "organization": "Center for Human Services",
+  "service": "Newman Family Resource Center (CalFresh/Medi-Cal application help)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.centerforhumanservices.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4606221",
+   "provider": "https://www.centerforhumanservices.org/",
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 1
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L24",
+  "domain": "ELIG",
+  "organization": "BenefitsCal (CalSAWS/CDSS/DHCS)",
+  "service": "Online application portal for CalFresh, CalWORKs, Medi-Cal, GA",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://benefitscal.com/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=83149048",
+   "provider": "https://benefitscal.com/",
+   "other": null
+  },
+  "languages": "Spanish; English (portal: 20+ languages)",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "yes",
+  "intake": {
+   "walkIn": 0,
+   "phone": 0,
+   "online": 1,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L25",
+  "domain": "ECMCS",
+  "organization": "Turning Point Community Programs",
+  "service": "Enhanced Care Management",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.tpcp.org/program/ecm/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=93872401",
+   "provider": "https://www.tpcp.org/program/ecm/",
+   "other": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf | https://www.hpsj.com/wp-content/uploads/2026/11/HPSJ-MVHP-ECM-Provider-Contact-List-2026.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 1,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": true,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L26",
+  "domain": "ECMCS",
+  "organization": "Golden Valley Health Centers (Tenaya)",
+  "service": "Enhanced Care Management (adults experiencing homelessness)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf | https://www.hpsj.com/wp-content/uploads/2026/11/HPSJ-MVHP-ECM-Provider-Contact-List-2026.pdf",
+  "sources": {
+   "211": null,
+   "provider": null,
+   "other": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf | https://www.hpsj.com/wp-content/uploads/2026/11/HPSJ-MVHP-ECM-Provider-Contact-List-2026.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L27",
+  "domain": "ECMCS",
+  "organization": "Independent Living Systems (ILS)",
+  "service": "Enhanced Care Management (adults experiencing homelessness)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf",
+  "sources": {
+   "211": null,
+   "provider": null,
+   "other": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L28",
+  "domain": "ECMCS",
+  "organization": "Lutheran Social Services of Northern California",
+  "service": "Enhanced Care Management (adults experiencing homelessness)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.lssnorcal.org/",
+  "sources": {
+   "211": null,
+   "provider": "https://www.lssnorcal.org/",
+   "other": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L29",
+  "domain": "ECMCS",
+  "organization": "MedZed",
+  "service": "Enhanced Care Management (adults experiencing homelessness)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf",
+  "sources": {
+   "211": null,
+   "provider": null,
+   "other": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L30",
+  "domain": "ECMCS",
+  "organization": "La Familia (Turlock)",
+  "service": "Enhanced Care Management (adults experiencing homelessness)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.lafamiliacounseling.org/",
+  "sources": {
+   "211": null,
+   "provider": "https://www.lafamiliacounseling.org/",
+   "other": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf | https://www.hpsj.com/wp-content/uploads/2026/11/HPSJ-MVHP-ECM-Provider-Contact-List-2026.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L31",
+  "domain": "ECMCS",
+  "organization": "Modesto Gospel Mission",
+  "service": "Community Supports: Recuperative Care (medical respite)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://modestogospelmission.org/",
+  "sources": {
+   "211": null,
+   "provider": "https://modestogospelmission.org/",
+   "other": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf | https://www.hpsj.com/wp-content/uploads/2026/11/HPSJ-MVHP-CS-Provider-Contact-List-2026.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 1,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "other",
+    "label": "Referral form or plan authorization",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L32",
+  "domain": "ECMCS",
+  "organization": "The Salvation Army (Modesto)",
+  "service": "Community Supports: Short-term post-hospitalization housing",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf",
+  "sources": {
+   "211": null,
+   "provider": null,
+   "other": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 1,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "other",
+    "label": "Referral form or plan authorization",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L33",
+  "domain": "ECMCS",
+  "organization": "Modesto Gospel Mission",
+  "service": "Community Supports: Sobering center",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf",
+  "sources": {
+   "211": null,
+   "provider": null,
+   "other": "https://www.healthnet.com/content/dam/centene/healthnet/pdfs/medi-cal/cs-ecm-medi-cal-provider-directory-stanislaus.pdf"
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 1,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "other",
+    "label": "Referral form or plan authorization",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L34",
+  "domain": "ECMCS",
+  "organization": "Health Plan of San Joaquin (HPSJ)",
+  "service": "ECM / Community Supports member referral route",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.hpsj.com/enhanced-care-management/",
+  "sources": {
+   "211": null,
+   "provider": "https://www.hpsj.com/enhanced-care-management/",
+   "other": null
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 0,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L35",
+  "domain": "ECMCS",
+  "organization": "Health Net",
+  "service": "ECM member referral route",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.healthnet.com/content/healthnet/en_us/members/medi-cal/calaim-resources/enhanced-care-mgmt.html",
+  "sources": {
+   "211": null,
+   "provider": "https://www.healthnet.com/content/healthnet/en_us/members/medi-cal/calaim-resources/enhanced-care-mgmt.html",
+   "other": null
+  },
+  "languages": "Spanish (member guide)",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 1,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L36",
+  "domain": "BHSUD",
+  "organization": "Stanislaus County Behavioral Health and Recovery Services (BHRS)",
+  "service": "24/7 access line: MH/SUD screening and referral",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.stancounty.com/bhrs/services-alcohol-drug.shtm",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4605503",
+   "provider": "https://www.stancounty.com/bhrs/services-alcohol-drug.shtm",
+   "other": "https://www.stancounty.com/bhrs/"
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L37",
+  "domain": "BHSUD",
+  "organization": "Telecare Corporation",
+  "service": "Recovery Access Center (adult SMI)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.telecarecorp.com/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=15570357",
+   "provider": "https://www.telecarecorp.com/",
+   "other": null
+  },
+  "languages": "Armenian; Assyrian; Hindi; Spanish; English; Cambodian",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "ssn_card",
+    "label": "Social Security number or card",
+    "level": "required"
+   },
+   {
+    "type": "income_proof",
+    "label": "Income verification",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L38",
+  "domain": "BHSUD",
+  "organization": "New Hope Recovery",
+  "service": "Residential SUD treatment incl. detox",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.newhope-recovery.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4607599",
+   "provider": "https://www.newhope-recovery.org/",
+   "other": null
+  },
+  "languages": "English",
+  "spanishIntake": "no",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L39",
+  "domain": "BHSUD",
+  "organization": "New Hope Recovery",
+  "service": "Adult outpatient recovery program",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.newhope-recovery.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=43804105",
+   "provider": "https://www.newhope-recovery.org/",
+   "other": null
+  },
+  "languages": "English",
+  "spanishIntake": "no",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L40",
+  "domain": "BHSUD",
+  "organization": "Center for Human Services",
+  "service": "Adolescent SUD treatment (Oakdale)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.stancounty.com/bhrs/directory.shtm",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4606227",
+   "provider": "https://www.stancounty.com/bhrs/directory.shtm",
+   "other": null
+  },
+  "languages": "English",
+  "spanishIntake": "no",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L41",
+  "domain": "BHSUD",
+  "organization": "Faith Home Adult & Teen Challenge",
+  "service": "Faith-based residential recovery program",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.fhtc.life/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4605313",
+   "provider": "https://www.fhtc.life/",
+   "other": null
+  },
+  "languages": "English",
+  "spanishIntake": "no",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 1,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 0,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L42",
+  "domain": "BHSUD",
+  "organization": "Golden Valley Health Centers",
+  "service": "Behavioral health and medical services for people experiencing homelessness",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4606993",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4606993",
+   "provider": null,
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 1
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L43",
+  "domain": "BHSUD",
+  "organization": "Doctors Medical Center",
+  "service": "Doctors Behavioral Health Center (adult inpatient psychiatric)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.dmc-modesto.com/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4606641",
+   "provider": "https://www.dmc-modesto.com/",
+   "other": null
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L44",
+  "domain": "BHSUD",
+  "organization": "Addiction Free Recovery Services",
+  "service": "Outpatient SUD counseling",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=57668047",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=57668047",
+   "provider": null,
+   "other": null
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L45",
+  "domain": "BHSUD",
+  "organization": "Turning Point Community Programs",
+  "service": "Garden Gate Respite (short-term crisis shelter, MH)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.tpcp.org/program/garden-gate-respite/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=50051216",
+   "provider": "https://www.tpcp.org/program/garden-gate-respite/",
+   "other": null
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 1,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "other",
+    "label": "Referral form or plan authorization",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L46",
+  "domain": "ID",
+  "organization": "California DMV",
+  "service": "Reduced-fee / no-fee ID card",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.dmv.ca.gov/portal/driver-licenses-identification-cards/identification-id-cards/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=73919505",
+   "provider": "https://www.dmv.ca.gov/portal/driver-licenses-identification-cards/identification-id-cards/",
+   "other": null
+  },
+  "languages": "English (211); DMV site Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "ssn_card",
+    "label": "Social Security number or card",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   },
+   {
+    "type": "other",
+    "label": "Referral form or plan authorization",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L47",
+  "domain": "ID",
+  "organization": "California DMV",
+  "service": "Standard California ID card",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.dmv.ca.gov/portal/driver-licenses-identification-cards/identification-id-cards/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=43329306",
+   "provider": "https://www.dmv.ca.gov/portal/driver-licenses-identification-cards/identification-id-cards/",
+   "other": null
+  },
+  "languages": "English (211); DMV site Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 1,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "ssn_card",
+    "label": "Social Security number or card",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L48",
+  "domain": "ID",
+  "organization": "Stanislaus County Clerk-Recorder",
+  "service": "Certified birth certificate copies",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.stancounty.com/clerkrecorder/vital-records/birth-certificate.shtm",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=38024802",
+   "provider": "https://www.stancounty.com/clerkrecorder/vital-records/birth-certificate.shtm",
+   "other": "https://www.stancounty.com/clerkrecorder/vital-records/ | http://www.stancounty.com/clerkrecorder/pdf/OfficeRelocation.pdf"
+  },
+  "languages": "Spanish; English (Spanish phone line and forms)",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 1,
+   "mail": 1,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "other",
+    "label": "application form; fee $34 cash/check/money order; notarized sworn statement (mail/online)",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L49",
+  "domain": "FOOD",
+  "organization": "The Food Initiative of Greater Stanislaus",
+  "service": "Mobile emergency food pantry",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://foodinitiative.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4607249",
+   "provider": "https://foodinitiative.org/",
+   "other": "https://foodinitiative.org/schedule/"
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [],
+  "documentsDisclosure": "listed",
+  "alternativesStated": true,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L50",
+  "domain": "FOOD",
+  "organization": "United Samaritans Foundation",
+  "service": "Emergency food box (Turlock)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.unitedsamaritans.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4605971",
+   "provider": "https://www.unitedsamaritans.org/",
+   "other": null
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "income_proof",
+    "label": "Income verification",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   },
+   {
+    "type": "other",
+    "label": "Medi-Cal or insurance card",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L51",
+  "domain": "FOOD",
+  "organization": "Davis Park Church of Christ",
+  "service": "Emergency food pantry",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.davisparkchurchmodesto.com/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=17486291",
+   "provider": "https://www.davisparkchurchmodesto.com/",
+   "other": null
+  },
+  "languages": "English",
+  "spanishIntake": "no",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L52",
+  "domain": "FOOD",
+  "organization": "Trinity United Presbyterian Church",
+  "service": "Monthly food basket distribution",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=95128051",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=95128051",
+   "provider": null,
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L53",
+  "domain": "FOOD",
+  "organization": "Grace is the key",
+  "service": "Weekly grocery and meal distribution",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=96763292",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=96763292",
+   "provider": null,
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [],
+  "documentsDisclosure": "none stated",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L54",
+  "domain": "FOOD",
+  "organization": "Sacred Heart Church (Turlock)",
+  "service": "Food pantry",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=94637202",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=94637202",
+   "provider": null,
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L55",
+  "domain": "FOOD",
+  "organization": "Calvary Baptist Church (Turlock)",
+  "service": "Weekly food pantry",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=96683626",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=96683626",
+   "provider": null,
+   "other": null
+  },
+  "languages": null,
+  "spanishIntake": "not stated",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L56",
+  "domain": "FOOD",
+  "organization": "American Legion (Ceres)",
+  "service": "Food pantry",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=96374383",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=96374383",
+   "provider": null,
+   "other": null
+  },
+  "languages": "English",
+  "spanishIntake": "no",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 0,
+  "eligibilityStated": 0,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L57",
+  "domain": "FOOD",
+  "organization": "Westside Food Pantry (Patterson)",
+  "service": "Weekly food pantry",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=13048694",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=13048694",
+   "provider": null,
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "income_proof",
+    "label": "Income verification",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": true,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L58",
+  "domain": "FOOD",
+  "organization": "Connecting Point Nazarene Church (Denair)",
+  "service": "Food pantry",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://cpnaz.com/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4606877",
+   "provider": "https://cpnaz.com/",
+   "other": null
+  },
+  "languages": "English",
+  "spanishIntake": "no",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   },
+   {
+    "type": "other",
+    "label": "short registration on arrival",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": true,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L59",
+  "domain": "FOOD",
+  "organization": "The Salvation Army Turlock Corps",
+  "service": "Food pantry",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.salvationarmyusa.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4605281",
+   "provider": "https://www.salvationarmyusa.org/",
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   },
+   {
+    "type": "address_proof",
+    "label": "Proof of residence/address",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": true,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L60",
+  "domain": "FOOD",
+  "organization": "St. Joseph's Catholic Church (Modesto)",
+  "service": "Food pantry",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4605441",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4605441",
+   "provider": null,
+   "other": null
+  },
+  "languages": "English; Spanish",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 0,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": [
+   {
+    "type": "photo_id",
+    "label": "Identity document",
+    "level": "required"
+   }
+  ],
+  "documentsDisclosure": "listed",
+  "alternativesStated": false,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L61",
+  "domain": "LEGAL",
+  "organization": "California Rural Legal Assistance (Modesto)",
+  "service": "Free civil legal services incl. public benefits",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://crla.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=4605803",
+   "provider": "https://crla.org/",
+   "other": null
+  },
+  "languages": "Spanish; English; AT&T Language Line",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "yes",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L62",
+  "domain": "LEGAL",
+  "organization": "DRAIL - Disability Resource Agency for Independent Living",
+  "service": "Individual advocacy on public benefits (SSI/SSDI/Medi-Cal)",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.drail.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=9778646",
+   "provider": "https://www.drail.org/",
+   "other": null
+  },
+  "languages": "English",
+  "spanishIntake": "no",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L63",
+  "domain": "LEGAL",
+  "organization": "Stanislaus Family Justice Center",
+  "service": "Advocacy for victims of DV/sexual assault/abuse",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.stanislausfamilyjustice.org/",
+  "sources": {
+   "211": "https://na0.icarol.info/resourceview2.aspx?org=2289&agencynum=6471570",
+   "provider": "https://www.stanislausfamilyjustice.org/",
+   "other": null
+  },
+  "languages": "Spanish; English",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 1,
+   "phone": 1,
+   "online": 0,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 0
+  },
+  "hoursStated": 1,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": true,
+  "verificationStatus": "public source, not staff-verified"
+ },
+ {
+  "listingId": "L64",
+  "domain": "LEGAL",
+  "organization": "Superior Court of California, County of Stanislaus",
+  "service": "Self-Help Center",
+  "accessDate": "2026-11-11",
+  "sourceUrl": "https://www.stanct.org/self-help",
+  "sources": {
+   "211": null,
+   "provider": "https://www.stanct.org/self-help",
+   "other": null
+  },
+  "languages": "Spanish (some family-law pages)",
+  "spanishIntake": "yes",
+  "interpreterOnRequest": "not stated",
+  "intake": {
+   "walkIn": 0,
+   "phone": 0,
+   "online": 1,
+   "mail": 0,
+   "referralOnly": 0,
+   "appointmentRequired": 1
+  },
+  "hoursStated": 0,
+  "eligibilityStated": 1,
+  "documents": "withheld for safety",
+  "documentsDisclosure": "withheld for safety",
+  "alternativesStated": null,
+  "sensitive": false,
+  "verificationStatus": "public source, not staff-verified"
+ }
+]

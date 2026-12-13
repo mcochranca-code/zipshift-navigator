@@ -1,76 +1,235 @@
 import { useEffect, useMemo, useState } from "react";
+import { ExternalLink, Heart, MapPin, Phone, Search } from "lucide-react";
 import { readSession, writeSession } from "../lib/sessionStore";
-import { ExternalLink, Heart, Map as MapIcon, MapPin, Phone, Search, ShieldCheck, List, X } from "lucide-react";
 import { SkeletonCards } from "./motion/Loaders";
-import ZipShiftMap, { type Provider } from "./ZipShiftMap";
+import {
+  DIRECTORY_CATEGORIES,
+  DIRECTORY_CITIES,
+  LISTING_PROBLEM_REASONS,
+  NOT_STATED,
+  QUICK_FILTER_KEYS,
+  filterListings,
+  openState,
+  whatToBring,
+  type DirectoryCategory,
+  type DirectoryListing,
+  type ListingProblemReason,
+  type QuickFilterKey,
+} from "../../../shared/directory";
+import { DIRECTORY_CATEGORY_LABELS, DIRECTORY_COPY, DOCUMENT_TYPE_LABELS, OPEN_STATE_LABELS, PROBLEM_REASON_LABELS, QUICK_FILTER_LABELS, type DirectoryLanguage } from "../../../shared/directoryText";
 
-type CountyResource = { id: string; name: string; category: string; description: string; phone: string; email: string; website: string; address: string; serviceArea: string; eligibility: string; hours: string; sourceUrl: string; sourceDocument: string; recordType: string; extractionNote: string; lat: number; lng: number; locationPrecision?: string };
-type Mode = "list" | "map";
+/*
+ * Public resource directory. Functional only: the shared UI component set restyles
+ * these cards and controls. Data comes from /api/directory/listings (public sources,
+ * not staff-verified); safety listings never reach this screen.
+ */
 
-const LOGOS = {
-  county: "/manus-storage/01-stanislaus-county-oes_b879595d.png",
-  directory: "/manus-storage/02-211-stanislaus_acf1341e.png",
-  csa: "/manus-storage/03-stanislaus-csa_bce1b650.png",
-  calFresh: "/manus-storage/04-calfresh-stanislaus_44517767.jpg",
-  mission: "/manus-storage/05-modesto-gospel-mission_198ce3e7.png",
-  salvation: "/manus-storage/06-salvation-army-modesto_9887aca5.png",
-  samaritan: "/manus-storage/07-united-samaritans_e3d1c66b.png",
-  humanServices: "/manus-storage/08-center-human-services_e84b379f.png",
-  turlockMission: "/manus-storage/09-turlock-gospel-mission_2e3f3532.png",
-  health: "/manus-storage/11-stanislaus-health-services_fff30c5a.png",
-  behavioral: "/manus-storage/12-stanislaus-behavioral-health_5fb3c96b.png",
-};
+type Copy = (typeof DIRECTORY_COPY)[DirectoryLanguage];
 
-const CITY_POINTS = [
-  { name: "Modesto", x: 54, y: 45, color: "var(--zs-color-brand)" },
-  { name: "Turlock", x: 68, y: 68, color: "#7c3aed" },
-  { name: "Ceres", x: 39, y: 59, color: "#d97706" },
-  { name: "Oakdale", x: 78, y: 29, color: "#2563eb" },
-  { name: "Countywide", x: 23, y: 28, color: "#475569" },
-];
-
-function resourceCity(resource: CountyResource) {
-  const text = `${resource.address} ${resource.serviceArea}`.toLowerCase();
-  return ["modesto", "turlock", "ceres", "oakdale"].find((city) => text.includes(city)) || "Countywide";
-}
-function logoFor(resource: CountyResource) {
-  const text = `${resource.name} ${resource.description} ${resource.category}`.toLowerCase();
-  if (text.includes("211") || resource.sourceDocument.toLowerCase().includes("211")) return LOGOS.directory;
-  if (text.includes("calfresh")) return LOGOS.calFresh;
-  if (text.includes("salvation army")) return LOGOS.salvation;
-  if (text.includes("gospel mission") && text.includes("turlock")) return LOGOS.turlockMission;
-  if (text.includes("gospel mission")) return LOGOS.mission;
-  if (text.includes("united samaritan")) return LOGOS.samaritan;
-  if (text.includes("center for human") || text.includes("youth navigation")) return LOGOS.humanServices;
-  if (text.includes("behavioral health") || text.includes("bhrs")) return LOGOS.behavioral;
-  if (text.includes("health services") || text.includes("public health")) return LOGOS.health;
-  if (text.includes("community services agency") || text.includes("csa")) return LOGOS.csa;
-  return resource.recordType === "website_taxonomy" ? LOGOS.directory : LOGOS.county;
+function shown(value: string | null | undefined, copy: Copy) {
+  const text = (value || "").trim();
+  return !text || text.toLowerCase() === NOT_STATED ? copy.notStated : text;
 }
 
-function ResourceCard({ resource, favorite, onToggleFavorite }: { resource: CountyResource; favorite: boolean; onToggleFavorite: (id: string) => void }) {
-  const map = resource.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${resource.address}, ${resource.serviceArea}`)}` : null;
-  return <article className="rounded-xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between gap-3"><div className="flex h-11 w-16 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-white p-1"><img src={logoFor(resource)} alt="" className="max-h-full max-w-full object-contain" onError={(event) => { event.currentTarget.style.display = "none"; }} /></div><div className="flex items-center gap-2"><button onClick={() => onToggleFavorite(resource.id)} className={`rounded-full border p-2 ${favorite ? "border-rose-200 bg-rose-50 text-rose-600" : "border-slate-200 bg-white text-slate-500"}`} aria-label={favorite ? `Remove ${resource.name} from favorites` : `Save ${resource.name} to favorites`} aria-pressed={favorite}><Heart size={15} fill={favorite ? "currentColor" : "none"} /></button><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-slate-500">{resource.recordType.replaceAll("_", " ")}</span></div></div><h2 className="mt-4 text-lg font-black">{resource.name}</h2><p className="mt-1 text-xs font-bold text-[#148d84]">{resource.category || "Community resource"}</p>{resource.description && <p className="mt-3 text-sm leading-6 text-slate-600">{resource.description}</p>}<div className="mt-4 space-y-2 text-sm text-slate-600">{resource.phone && <a className="flex items-center gap-2 font-bold text-[#148d84]" href={`tel:${resource.phone.replace(/[^0-9+]/g, "")}`}><Phone size={14} />{resource.phone}</a>}{resource.address && <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 shrink-0" />{resource.address}</div>}<div className="text-xs text-slate-500">{resource.hours || resource.serviceArea}</div>{resource.eligibility && <div className="text-xs text-slate-500"><strong>Eligibility:</strong> {resource.eligibility}</div>}</div><div className="mt-5 flex flex-wrap gap-2">{map && <a href={map} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white"><MapPin size={13} />Map</a>}{resource.website && <a href={resource.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600"><ExternalLink size={13} />Source</a>}</div><p className="mt-4 border-t border-slate-100 pt-3 text-[10px] leading-4 text-slate-500">{resource.extractionNote || resource.sourceDocument || "Imported county record"}</p></article>;
+function yesNo(value: string, copy: Copy) {
+  return value === "yes" ? copy.yes : value === "no" ? copy.no : copy.notStated;
 }
 
-export default function CountyResourceDirectory({ onBack, language = "en" }: { onBack: () => void; language?: "en" | "es" }) {
-  const [resources, setResources] = useState<CountyResource[]>([]);
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All categories");
-  const [mode, setMode] = useState<Mode>("list");
-  const copy = language === "es" ? { title: "Directorio de recursos del condado de Stanislaus", subtitle: "Inventario con búsqueda del CSV de recursos del condado y un mapa interactivo por ciudad.", back: "Atrás", search: "Buscar nombres, servicios, teléfono, dirección o elegibilidad", all: "Todas las categorías", locations: "Todas las ubicaciones", export: "Exportar CSV", print: "Imprimir", list: "Lista", map: "Mapa", showing: "Mostrando", saved: "guardados", mapActive: "Los filtros del mapa están activos.", mapResults: "Resultados del mapa", matching: "recursos coincidentes", source: "Fuente: directorio de recursos y logotipos del condado de Stanislaus." } : { title: "{copy.title}", subtitle: "Searchable inventory from the supplied county-resource CSV with an interactive city-level map.", back: "Back", search: "Search names, services, phone, address, or eligibility", all: "All categories", locations: "All locations", export: "Export CSV", print: "Print", list: "List", map: "Map", showing: "Showing", saved: "saved", mapActive: "Map filters are active.", mapResults: "{copy.mapResults}", matching: "{copy.matching}", source: "Source: supplied Stanislaus County resource and logo directory." };
-  const [selectedCity, setSelectedCity] = useState("All locations");
-  const [selectedResource, setSelectedResource] = useState<CountyResource | null>(null);
-  const [favorites, setFavorites] = useState<string[]>(() => { const parsed = readSession<unknown>("zipshift-county-favorites", []); return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []; });
+export function WhatToBringPanel({ listing, language }: { listing: DirectoryListing; language: DirectoryLanguage }) {
+  const copy = DIRECTORY_COPY[language];
+  const bring = whatToBring(listing);
+  const label = (doc: { type: keyof typeof DOCUMENT_TYPE_LABELS; label: string }) => (doc.type === "other" || language === "en" ? doc.label : DOCUMENT_TYPE_LABELS[doc.type][language]);
+  return (
+    <section aria-label={`${copy.whatToBring}: ${listing.name}`} data-what-to-bring={bring.state} className="zs-directory-bring mt-3 rounded-lg border border-slate-200 p-3 text-xs">
+      <h3 className="font-bold">{copy.whatToBring}</h3>
+      {bring.state === "withheld for safety" && <p>{copy.documentsWithheld}</p>}
+      {bring.state === "not stated" && <p>{copy.documentsNotStated}</p>}
+      {bring.state === "none listed" && <p>{copy.documentsNoneListed}</p>}
+      {bring.state === "listed" && (
+        <>
+          {bring.required.length > 0 && <p><strong>{copy.required}:</strong> {bring.required.map(label).join("; ")}</p>}
+          {bring.encouraged.length > 0 && <p><strong>{copy.encouraged}:</strong> {bring.encouraged.map(label).join("; ")}</p>}
+          <p>{copy.disclosedBeforeVisit}: {yesNo(bring.disclosedBeforeVisit, copy)}</p>
+        </>
+      )}
+      {(bring.state === "listed" || bring.state === "none listed") && bring.alternatives && <p><strong>{copy.alternatives}:</strong> {bring.alternatives}</p>}
+    </section>
+  );
+}
+
+function ReportProblem({ listing, language }: { listing: DirectoryListing; language: DirectoryLanguage }) {
+  const copy = DIRECTORY_COPY[language];
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<ListingProblemReason>("phone");
+  const [status, setStatus] = useState<"idle" | "sent" | "failed">("idle");
+  const send = async () => {
+    try {
+      const response = await fetch(`/api/directory/listings/${encodeURIComponent(listing.id)}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) });
+      setStatus(response.ok ? "sent" : "failed");
+      if (response.ok) setOpen(false);
+    } catch {
+      setStatus("failed");
+    }
+  };
+  if (status === "sent") return <p role="status" className="mt-2 text-xs">{copy.reportThanks}</p>;
+  return (
+    <div className="mt-2 text-xs">
+      {!open ? (
+        <button type="button" className="underline" onClick={() => setOpen(true)}>{copy.reportProblem}</button>
+      ) : (
+        <div role="group" aria-label={copy.reportProblem} className="flex flex-wrap items-center gap-2">
+          <label>
+            <span className="zs-sr-only">{copy.reportReason}</span>
+            <select value={reason} onChange={(event) => setReason(event.target.value as ListingProblemReason)} aria-label={copy.reportReason} className="rounded border border-slate-200 px-2 py-1">
+              {LISTING_PROBLEM_REASONS.map((item) => <option key={item} value={item}>{PROBLEM_REASON_LABELS[item][language]}</option>)}
+            </select>
+          </label>
+          <button type="button" className="rounded border border-slate-200 px-2 py-1 font-bold" onClick={() => void send()}>{copy.reportSend}</button>
+          <button type="button" className="px-2 py-1" onClick={() => setOpen(false)}>{copy.reportCancel}</button>
+        </div>
+      )}
+      {status === "failed" && <p role="alert">{copy.reportFailed}</p>}
+    </div>
+  );
+}
+
+export function ListingCard({ listing, language, favorite, onToggleFavorite, now }: { listing: DirectoryListing; language: DirectoryLanguage; favorite: boolean; onToggleFavorite: (id: string) => void; now: Date }) {
+  const copy = DIRECTORY_COPY[language];
+  const state = openState(listing.hours, now);
+  const hasAddress = listing.address && listing.address !== NOT_STATED && !/^no fixed site/i.test(listing.address);
+  const map = hasAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(listing.address)}` : null;
+  const phoneDigits = listing.phone.replace(/[^0-9+]/g, "");
+  return (
+    <article className="zs-directory-card rounded-xl border border-slate-200 bg-white p-5" data-listing-id={listing.id}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-black">{listing.name}</h2>
+          <p className="mt-1 text-xs font-bold">{DIRECTORY_CATEGORY_LABELS[listing.category][language]}{listing.subcategories.length ? ` · ${listing.subcategories.join(", ")}` : ""}</p>
+        </div>
+        <button type="button" onClick={() => onToggleFavorite(listing.id)} aria-pressed={favorite} aria-label={`${favorite ? copy.removeFavorite : copy.saveFavorite}: ${listing.name}`} className="rounded-full border border-slate-200 p-2">
+          <Heart size={15} fill={favorite ? "currentColor" : "none"} aria-hidden="true" />
+        </button>
+      </div>
+      {listing.description && <p className="mt-2 text-sm">{listing.description}</p>}
+      <dl className="mt-3 grid gap-1 text-sm">
+        <div><dt className="inline font-bold">{copy.phone}: </dt><dd className="inline">{phoneDigits.length >= 3 ? <a href={`tel:${phoneDigits}`} className="inline-flex items-center gap-1"><Phone size={13} aria-hidden="true" />{listing.phone}</a> : shown(listing.phone, copy)}</dd></div>
+        <div><dt className="inline font-bold">{copy.address}: </dt><dd className="inline">{/^no fixed site/i.test(listing.address) ? copy.noFixedSite : shown(listing.address, copy)}</dd></div>
+        <div><dt className="inline font-bold">{copy.hours}: </dt><dd className="inline">{shown(listing.hours, copy)}{listing.hours !== NOT_STATED ? ` (${copy.hoursPerSource})` : ""} · <span data-open-state={state}>{OPEN_STATE_LABELS[state][language]}</span></dd></div>
+        <div><dt className="inline font-bold">{copy.eligibility}: </dt><dd className="inline">{shown(listing.eligibility, copy)}</dd></div>
+        <div><dt className="inline font-bold">{copy.walkIn}: </dt><dd className="inline">{listing.walkIn === "yes" ? copy.walkInYes : listing.walkIn === "appointment" ? copy.walkInAppointment : listing.walkIn === "walk-in or appointment" ? copy.walkInBoth : copy.notStated}</dd></div>
+        <div><dt className="inline font-bold">{copy.cost}: </dt><dd className="inline">{shown(listing.cost, copy)}</dd></div>
+        <div><dt className="inline font-bold">{copy.spanishIntake}: </dt><dd className="inline">{yesNo(listing.spanishIntake, copy)}</dd> · <dt className="inline font-bold">{copy.interpreter}: </dt><dd className="inline">{yesNo(listing.interpreterOnRequest, copy)}</dd></div>
+        <div><dt className="inline font-bold">{copy.transit}: </dt><dd className="inline">{shown(listing.transitRoute, copy)}</dd></div>
+      </dl>
+      <WhatToBringPanel listing={listing} language={language} />
+      <div className="mt-3 flex flex-wrap gap-2 text-xs">
+        {map && <a href={map} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold"><MapPin size={13} aria-hidden="true" />{copy.map}<span className="zs-sr-only"> {copy.opensNewTab}</span></a>}
+        <a href={listing.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold"><ExternalLink size={13} aria-hidden="true" />{copy.source}<span className="zs-sr-only"> {copy.opensNewTab}</span></a>
+      </div>
+      <p className="zs-directory-provenance mt-3 border-t border-slate-100 pt-2 text-[11px]" data-provenance="public-source">
+        {copy.provenance} · {copy.checked} {listing.accessDate} · <strong>{copy.mayBeOutOfDate}</strong>
+        {listing.baselineListingId ? ` · ${copy.baseline} (${listing.baselineListingId})` : ""}
+      </p>
+      <ReportProblem listing={listing} language={language} />
+    </article>
+  );
+}
+
+export default function CountyResourceDirectory({ onBack, language = "en" }: { onBack: () => void; language?: DirectoryLanguage }) {
+  const copy = DIRECTORY_COPY[language];
+  const [listings, setListings] = useState<DirectoryListing[]>([]);
   const [loading, setLoading] = useState(true);
-  useEffect(() => { fetch("/api/county-resources").then((response) => response.json()).then((body) => setResources(body.resources || [])).finally(() => setLoading(false)); }, []);
-  const categories = useMemo(() => ["All categories", ...Array.from(new Set(resources.map((item) => item.category).filter(Boolean))).sort()], [resources]);
-  const filtered = useMemo(() => resources.filter((item) => { const haystack = `${item.name} ${item.category} ${item.description} ${item.phone} ${item.address} ${item.serviceArea} ${item.eligibility}`.toLowerCase(); return (category === "All categories" || item.category === category) && (selectedCity === "All locations" || resourceCity(item) === selectedCity) && haystack.includes(query.trim().toLowerCase()); }), [resources, query, category, selectedCity]);
-  const resourcePins = useMemo(() => filtered.filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng)), [filtered]);
-  // Only public directory fields are mapped; nothing client-specific reaches the map.
-  const mapProviders = useMemo<Provider[]>(() => filtered.map((item) => ({ record_id: item.id, org_name: item.name, program_name: item.category, city: resourceCity(item), service_category: item.category || "Community resource", phone: item.phone, website: item.website, address: item.address, hours: item.hours, walk_in_allowed: "", referral_required: "", documents_required: [], document_alternatives: [], language_access: "", ada_access: "", pets_policy: "", partners_policy: "", capacity_status: "", waitlist_status: "", verification_status: "", verification_date: "", qr_record_id: "", transit_feasibility: "", service_node_cluster: "", referral_sources: "", lat: Number(item.lat), lng: Number(item.lng) })), [filtered]);
+  const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<DirectoryCategory | "">("");
+  const [city, setCity] = useState("");
+  const [quick, setQuick] = useState<Record<QuickFilterKey, boolean>>({ openNow: false, walkIn: false, noIdNeeded: false, spanish: false, free: false, nearBus: false });
+  const [favorites, setFavorites] = useState<string[]>(() => { const parsed = readSession<unknown>("zipshift-county-favorites", []); return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []; });
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    fetch("/api/directory/listings")
+      .then((response) => { if (!response.ok) throw new Error(String(response.status)); return response.json(); })
+      .then((body: { listings?: DirectoryListing[] }) => setListings(body.listings || []))
+      .catch(() => setLoadError(true))
+      .finally(() => setLoading(false));
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const filtered = useMemo(() => filterListings(listings, { ...quick, city, category, query }, now), [listings, quick, city, category, query, now]);
   const toggleFavorite = (id: string) => setFavorites((current) => { const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]; writeSession("zipshift-county-favorites", next); return next; });
-  const exportFilteredCsv = () => { const headers = ["Name", "Category", "Phone", "Address", "Service Area", "Hours", "Eligibility", "Source"]; const rows = filtered.map((item) => [item.name, item.category, item.phone, item.address, item.serviceArea, item.hours, item.eligibility, item.website || item.sourceUrl]); const csv = [headers, ...rows].map((row) => row.map((cell) => `"${String(cell || "").replaceAll('"', '""')}"`).join(",")).join("\n"); const blob = new Blob([csv], { type: "text/csv;charset=utf-8" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `stanislaus-resources-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(url); };
-  const printDirectory = () => window.print();
-  return <main className="zipshift-county-directory min-h-screen bg-[#f7f9fc] px-4 py-6 text-[#142846] md:px-8 lg:px-12"><div className="mx-auto max-w-7xl"><header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5"><div><p className="text-xs font-black uppercase tracking-[.16em] text-[#148d84]">{resources.length || 73} imported records · {resourcePins.length} mapped</p><h1 className="mt-2 text-3xl font-black tracking-tight">{copy.title}</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{copy.subtitle}</p></div><button onClick={onBack} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">{copy.back}</button></header><section className="zipshift-directory-controls rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex flex-col gap-3 md:flex-row"><label className="relative flex-1"><Search size={17} className="absolute left-3 top-3 text-slate-500" aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-brand" placeholder={copy.search} aria-label="Search county resources" /></label><select value={category} onChange={(event) => setCategory(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold" aria-label="Filter by category">{categories.map((item) => <option key={item}>{item}</option>)}</select><select value={selectedCity} onChange={(event) => setSelectedCity(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold" aria-label="Filter by location"><option>{copy.locations}</option>{CITY_POINTS.map((point) => <option key={point.name}>{point.name}</option>)}</select></div><div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="basis-full text-xs font-bold text-[#0f766e]">{mode === "map" ? copy.mapActive : "Bookmark providers with the heart button, then export or print the filtered list."}</p><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-semibold text-slate-500">{copy.showing} {filtered.length} / {resources.length}</p><span className="rounded-full bg-rose-50 px-2 py-1 text-[10px] font-black text-rose-600">{favorites.length} {copy.saved}</span></div><div className="flex flex-wrap items-center gap-2"><button onClick={exportFilteredCsv} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-brand hover:text-[#0f766e]">{copy.export}</button><button onClick={printDirectory} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-brand hover:text-[#0f766e]">{copy.print}</button><div className="flex rounded-lg border border-slate-200 bg-slate-50 p-1" role="group" aria-label="Directory view"><button onClick={() => setMode("list")} aria-pressed={mode === "list"} className={`inline-flex items-center gap-1 rounded-md px-3 py-2 text-xs font-bold ${mode === "list" ? "bg-white text-[#0f766e] shadow-sm" : "text-slate-500"}`}><List size={14} aria-hidden="true" />{copy.list}</button><button onClick={() => setMode("map")} aria-pressed={mode === "map"} className={`inline-flex items-center gap-1 rounded-md px-3 py-2 text-xs font-bold ${mode === "map" ? "bg-white text-[#0f766e] shadow-sm" : "text-slate-500"}`}><MapIcon size={14} aria-hidden="true" />{copy.map}</button></div></div></div></section>{loading ? <SkeletonCards className="mt-6" count={6} label="Loading county resources…" /> : mode === "map" ? <section className="mt-6" aria-label={copy.mapResults}><div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ height: "min(78vh, 680px)" }}><ZipShiftMap providers={mapProviders} selectedCity={["Modesto", "Turlock", "Ceres"].includes(selectedCity) ? selectedCity : "all"} onProviderSelect={(provider) => setSelectedResource(filtered.find((item) => item.id === provider.record_id) || null)} scrollWheelZoom={false} label="Map of Stanislaus County resource locations" /></div>{selectedResource && <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-4" role="region" aria-label={`Selected resource: ${selectedResource.name}`}><div className="flex items-start justify-between gap-3"><div><h2 className="text-base font-black text-[#0f766e]">{selectedResource.name}</h2><p className="mt-1 text-sm text-slate-600">{selectedResource.address || selectedResource.serviceArea}</p>{selectedResource.locationPrecision && selectedResource.locationPrecision !== "exact" && <p className="mt-1 text-xs text-slate-500">Map position is approximate ({selectedResource.locationPrecision}).</p>}</div><button onClick={() => setSelectedResource(null)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500" aria-label="Close selected resource"><X size={15} aria-hidden="true" /></button></div>{selectedResource.address && <a className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-[#0f766e]" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedResource.address}, ${selectedResource.serviceArea}`)}`}><MapPin size={13} aria-hidden="true" />Open exact address<span className="zs-sr-only"> (opens in a new tab)</span></a>}</div>}</section> : <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{filtered.map((resource) => <ResourceCard key={resource.id} resource={resource} favorite={favorites.includes(resource.id)} onToggleFavorite={toggleFavorite} />)}{!filtered.length && <div className="col-span-full rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">No county records match your search.</div>}</div>}<p className="mt-6 text-xs leading-5 text-slate-500">Source: supplied Stanislaus County resource and logo directory ZIP. Records are an inventory and should be verified with the source/provider before referral.</p></div></main>;
+  const clearFilters = () => { setQuery(""); setCategory(""); setCity(""); setQuick({ openNow: false, walkIn: false, noIdNeeded: false, spanish: false, free: false, nearBus: false }); };
+  const exportFilteredCsv = () => {
+    const headers = ["ID", "Name", "Category", "Phone", "Address", "City", "Hours", "Eligibility", "Spanish intake", "Walk-in", "Cost", "Source", "Accessed", "Verification"];
+    const rows = filtered.map((item) => [item.id, item.name, item.category, item.phone, item.address, item.city, item.hours, item.eligibility, item.spanishIntake, item.walkIn, item.cost, item.sourceUrl, item.accessDate, item.verificationStatus]);
+    const csv = [headers, ...rows].map((row) => row.map((cell) => `"${String(cell || "").replaceAll('"', '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `stanislaus-resources-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <main className="zipshift-county-directory min-h-screen px-4 py-6 md:px-8 lg:px-12">
+      <div className="mx-auto max-w-7xl">
+        <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[.16em]">{listings.length} {copy.sourceCount}</p>
+            <h1 className="mt-2 text-3xl font-black tracking-tight">{copy.title}</h1>
+            <p className="mt-2 max-w-3xl text-sm leading-6">{copy.subtitle}</p>
+          </div>
+          <button type="button" onClick={onBack} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold">{copy.back}</button>
+        </header>
+        <section className="zipshift-directory-controls rounded-xl border border-slate-200 p-4">
+          <div className="flex flex-col gap-3 md:flex-row">
+            <label className="relative flex-1">
+              <Search size={17} className="absolute left-3 top-3" aria-hidden="true" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm" placeholder={copy.search} aria-label={copy.searchLabel} />
+            </label>
+            <select value={category} onChange={(event) => setCategory(event.target.value as DirectoryCategory | "")} aria-label={copy.categoryLabel} className="rounded-lg border border-slate-200 px-3 py-2.5 text-sm">
+              <option value="">{copy.allCategories}</option>
+              {DIRECTORY_CATEGORIES.filter((item) => item !== "dv").map((item) => <option key={item} value={item}>{DIRECTORY_CATEGORY_LABELS[item][language]}</option>)}
+            </select>
+            <select value={city} onChange={(event) => setCity(event.target.value)} aria-label={copy.cityLabel} className="rounded-lg border border-slate-200 px-3 py-2.5 text-sm">
+              <option value="">{copy.allCities}</option>
+              {DIRECTORY_CITIES.map((item) => <option key={item} value={item}>{item === "Countywide" ? copy.countywide : item}</option>)}
+            </select>
+          </div>
+          <div role="group" aria-label={copy.quickFilters} className="mt-3 flex flex-wrap gap-2">
+            {QUICK_FILTER_KEYS.map((key) => (
+              <button key={key} type="button" aria-pressed={quick[key]} data-quick-filter={key} onClick={() => setQuick((current) => ({ ...current, [key]: !current[key] }))} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${quick[key] ? "border-current" : "border-slate-200"}`}>
+                {QUICK_FILTER_LABELS[key][language]}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <p role="status" aria-live="polite">{copy.showing} {filtered.length} {copy.of} {listings.length} {copy.listings}</p>
+            <span>{favorites.length} {copy.saved}</span>
+            <button type="button" onClick={exportFilteredCsv} className="rounded-lg border border-slate-200 px-3 py-2 font-bold">{copy.exportCsv}</button>
+            <button type="button" onClick={() => window.print()} className="rounded-lg border border-slate-200 px-3 py-2 font-bold">{copy.print}</button>
+          </div>
+          <p className="mt-2 text-xs">{copy.safetyNote}</p>
+        </section>
+        {loading ? (
+          <SkeletonCards className="mt-6" count={6} label={copy.loading} />
+        ) : loadError ? (
+          <p role="alert" className="mt-6 text-sm">{copy.loadError}</p>
+        ) : (
+          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((listing) => <ListingCard key={listing.id} listing={listing} language={language} favorite={favorites.includes(listing.id)} onToggleFavorite={toggleFavorite} now={now} />)}
+            {!filtered.length && (
+              <div className="col-span-full rounded-xl border border-slate-200 p-10 text-center text-sm">
+                <p>{copy.noResults}</p>
+                <button type="button" onClick={clearFilters} className="mt-3 rounded-lg border border-slate-200 px-3 py-2 font-bold">{copy.clearFilters}</button>
+              </div>
+            )}
+          </div>
+        )}
+        <p className="mt-6 text-xs leading-5">{copy.footer}</p>
+      </div>
+    </main>
+  );
 }
