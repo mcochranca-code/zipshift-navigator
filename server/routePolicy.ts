@@ -46,6 +46,10 @@ const TABLE: Array<[string, string, RoutePolicy]> = [
   ["POST", "/api/auth/logout", PUBLIC],
   ["GET", "/api/auth/me", PUBLIC],
   ["GET", "/api/auth/verify", PUBLIC],
+  // Client sign-in with Google or Microsoft (client accounts only; the callback refuses staff).
+  ["GET", "/api/auth/oauth/providers", PUBLIC],
+  ["GET", "/api/auth/oauth/:provider/start", PUBLIC],
+  ["GET", "/api/auth/oauth/:provider/callback", PUBLIC],
   ["GET", "/api/invites/:token", PUBLIC],
   ["POST", "/api/invites/accept", PUBLIC],
   ["GET", "/api/directory", PUBLIC],

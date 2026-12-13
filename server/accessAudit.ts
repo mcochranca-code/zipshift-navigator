@@ -37,6 +37,14 @@ export const ACCESS_AUDIT_ACTIONS = [
   "HANDOFF_ACK_LINK_VIEWED",
   "HANDOFF_ACK_LINK_USED",
   "HANDOFF_ACK_LINK_REFUSED",
+  // Client sign-in with Google or Microsoft. Written by the callback handler itself (it answers
+  // with a redirect, which classifyAuditedRequest does not classify). Details name the provider
+  // and, on failure, the error code; never the provider's subject or the email.
+  "OAUTH_LOGIN_SUCCEEDED",
+  "OAUTH_LOGIN_FAILED",
+  "OAUTH_ACCOUNT_CREATED",
+  "OAUTH_IDENTITY_LINKED",
+  "OAUTH_STAFF_REFUSED",
 ] as const;
 
 export type AccessAuditAction = (typeof ACCESS_AUDIT_ACTIONS)[number];

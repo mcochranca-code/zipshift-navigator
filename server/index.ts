@@ -31,7 +31,8 @@ import { DatabaseUnavailableError, getMySqlPool, isDatabaseConfigured, isDatabas
 import { loadMigrationFiles, runMigrations } from "./db/migrate";
 import { databaseReadiness, ensureDatabaseReady } from "./db/readiness";
 import { applyDemoSeed, isDemoSeedEnabled } from "./demoSeed";
-import { DatabaseWindowLimiter, createReferralStatusHandler, type LookupDb } from "./referralStatus";
+import { DatabaseWindowLimiter, clientAddress, createReferralStatusHandler, type LookupDb } from "./referralStatus";
+import { OAUTH_RATE_LIMIT_MAX, OAUTH_RATE_LIMIT_WINDOW_MS, OAUTH_STATE_COOKIE, OAUTH_STATE_TTL_MS, OAuthFlowError, buildAuthorizationUrl, configuredOAuthProviders, createPkcePair, decideOAuthAccount, displayNameFor, exchangeAuthorizationCode, hashOAuthState, isOAuthProviderId, newOAuthToken, oauthBucketKey, oauthProviderConfig, oauthReturnUrl, oauthStateMatches, storedStateUsable, unusablePasswordHash, verifyIdToken, type OAuthAccountCandidate, type OAuthErrorCode, type OAuthIdentity, type OAuthProviderId } from "./oauth";
 import { isSensitiveLocation, withoutSensitiveLocations } from "../shared/sensitiveLocations";
 import { containsLikelyIdentifier } from "../shared/privacyText";
 import { BREAK_GLASS_TTL_MS, INVITE_TTL_MS, LOGIN_LOCKOUT_MS, LOGIN_LOCKOUT_THRESHOLD, PERMISSION_MATRIX, STAFF_ROLE_LABELS, STAFF_SESSION_ABSOLUTE_MS, STAFF_SESSION_IDLE_MS, can, canUseClinicalForm, capabilityScope, isClinicalTeam, isStaffRole, isStaffTeam, legacyAccountFor, legacyStaffRole, validateRoleTeam, type Capability, type StaffRole, type StaffTeam } from "../shared/permissions";
@@ -789,7 +790,7 @@ async function recordAccessOutcome({ caseId, value, source, actorUserId, actorRo
  * failed with "Cannot read properties of undefined (reading 'has')".
  */
 function isDatabaseFreeRoute(path: string) {
-  return path === "/api/health" || path === "/api/providers" || path === "/api/directory/listings" || path === "/api/coverage/zips" || path === "/api/emergency-resources" || path === "/api/county-resources";
+  return path === "/api/health" || path === "/api/auth/oauth/providers" || path === "/api/providers" || path === "/api/directory/listings" || path === "/api/coverage/zips" || path === "/api/emergency-resources" || path === "/api/county-resources";
 }
 
 /** Set as the last step of module start-up; stays false/undefined if start-up threw part-way. */
@@ -1304,11 +1305,147 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     res.json({ user: session.user });
   });
 
+  // ── Client sign-in with Google or Microsoft (server/oauth.ts) ─────────────────────────────
+  // Client accounts only: the callback refuses any staff account, which keeps password + MFA.
+  const oauthLimiter = new DatabaseWindowLimiter(db as unknown as LookupDb, OAUTH_RATE_LIMIT_MAX, OAUTH_RATE_LIMIT_WINDOW_MS);
+  const oauthCookieOptions = () => ({ path: "/api/auth/oauth", httpOnly: true, sameSite: "lax" as const, secure: useSecureCookies() });
+
+  const oauthAccount = async (where: "id" | "email", value: string): Promise<OAuthAccountCandidate | null> => {
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT u.id, u.role, u.is_active, u.locked_until, (SELECT COUNT(*) FROM staff_memberships m WHERE m.user_id = u.id AND m.is_active = TRUE) AS staff_membership_count FROM app_users u WHERE u.${where === "id" ? "id" : "email"} = ? LIMIT 1`,
+      [value]
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return { id: String(row.id), isStaff: row.role !== "client" || Number(row.staff_membership_count || 0) > 0, isActive: Boolean(row.is_active), lockedUntil: row.locked_until === null || row.locked_until === undefined ? null : Number(row.locked_until) };
+  };
+
+  const auditOAuth = async (action: "OAUTH_LOGIN_SUCCEEDED" | "OAUTH_LOGIN_FAILED" | "OAUTH_ACCOUNT_CREATED" | "OAUTH_IDENTITY_LINKED" | "OAUTH_STAFF_REFUSED", entry: { provider: string; userId?: string | null; error?: OAuthErrorCode }) => {
+    const client = entry.userId && action !== "OAUTH_STAFF_REFUSED";
+    await recordAccessAudit(db, {
+      action,
+      actorUserId: client ? entry.userId! : null,
+      actorRole: client ? "client" : null,
+      accessTier: client ? "client" : null,
+      targetType: action === "OAUTH_LOGIN_SUCCEEDED" || action === "OAUTH_LOGIN_FAILED" ? "session" : "account",
+      targetId: entry.userId ?? null,
+      httpMethod: "GET",
+      httpStatus: 302,
+      details: { provider: entry.provider, ...(entry.error ? { error: entry.error } : {}) },
+    }, now()).catch((error) => console.error("ZipShift OAuth audit write failed", error instanceof Error ? error.message : error));
+  };
+
+  const oauthRateLimited = async (req: Request, res: Response, kind: "start" | "callback") => {
+    const nowMs = now();
+    const limit = await oauthLimiter.take(oauthBucketKey(kind, clientAddress(req), nowMs), nowMs);
+    if (limit.allowed) return false;
+    res.setHeader("Retry-After", String(limit.retryAfterSeconds));
+    return true;
+  };
+
+  app.get("/api/auth/oauth/providers", (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ providers: configuredOAuthProviders() });
+  });
+
+  app.get("/api/auth/oauth/:provider/start", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const provider = req.params.provider;
+    const config = isOAuthProviderId(provider) ? oauthProviderConfig(provider) : null;
+    if (!config) return res.redirect(302, oauthReturnUrl(process.env, { ok: false, error: "unavailable" }));
+    if (await oauthRateLimited(req, res, "start")) return res.redirect(302, oauthReturnUrl(process.env, { ok: false, error: "rate_limited" }));
+    const state = newOAuthToken();
+    const nonce = newOAuthToken();
+    const pkce = createPkcePair();
+    const timestamp = now();
+    await db.execute(
+      "INSERT INTO oauth_login_states (state_hash, provider, code_verifier, nonce, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, ?, NULL)",
+      [hashOAuthState(state), config.id, pkce.verifier, nonce, timestamp, timestamp + OAUTH_STATE_TTL_MS]
+    );
+    if (Math.random() < 0.05) void db.execute("DELETE FROM oauth_login_states WHERE expires_at < ?", [timestamp - 24 * 60 * 60 * 1000]).catch(() => undefined);
+    res.cookie(OAUTH_STATE_COOKIE, state, { ...oauthCookieOptions(), maxAge: OAUTH_STATE_TTL_MS });
+    res.redirect(302, buildAuthorizationUrl(config, { state, nonce, codeChallenge: pkce.challenge }));
+  });
+
+  app.get("/api/auth/oauth/:provider/callback", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const providerParam = req.params.provider;
+    const config = isOAuthProviderId(providerParam) ? oauthProviderConfig(providerParam) : null;
+    const cookieState = parseCookies(req.headers.cookie)[OAUTH_STATE_COOKIE];
+    // The state cookie is single use whatever happens next.
+    res.clearCookie(OAUTH_STATE_COOKIE, oauthCookieOptions());
+    const fail = async (error: OAuthErrorCode, userId: string | null = null) => {
+      await auditOAuth(error === "staff_account" ? "OAUTH_STAFF_REFUSED" : "OAUTH_LOGIN_FAILED", { provider: isOAuthProviderId(providerParam) ? providerParam : "unknown", userId, error });
+      return res.redirect(302, oauthReturnUrl(process.env, { ok: false, error }));
+    };
+    if (!config) return fail("unavailable");
+    const provider: OAuthProviderId = config.id;
+    if (await oauthRateLimited(req, res, "callback")) return fail("rate_limited");
+    const query = req.query as Record<string, unknown>;
+    if (typeof query.error === "string") return fail(query.error === "access_denied" ? "cancelled" : "provider_error");
+    if (!oauthStateMatches(cookieState, query.state) || typeof query.code !== "string" || !query.code || query.code.length > 4096) return fail("expired");
+    const stateHash = hashOAuthState(query.state as string);
+    const [stateRows] = await db.query<RowDataPacket[]>("SELECT provider, code_verifier, nonce, expires_at, used_at FROM oauth_login_states WHERE state_hash = ? LIMIT 1", [stateHash]);
+    const stored = stateRows[0] ? { provider: String(stateRows[0].provider), codeVerifier: String(stateRows[0].code_verifier), nonce: String(stateRows[0].nonce), expiresAt: Number(stateRows[0].expires_at), usedAt: stateRows[0].used_at === null || stateRows[0].used_at === undefined ? null : Number(stateRows[0].used_at) } : null;
+    const timestamp = now();
+    if (!stored || !storedStateUsable(stored, provider, timestamp)) return fail("expired");
+    const [consumed] = await db.execute("UPDATE oauth_login_states SET used_at = ? WHERE state_hash = ? AND used_at IS NULL", [timestamp, stateHash]);
+    if (!(consumed as any).affectedRows) return fail("expired");
+
+    let identity: OAuthIdentity;
+    try {
+      const idToken = await exchangeAuthorizationCode(config, query.code, stored.codeVerifier);
+      identity = await verifyIdToken(config, idToken, stored.nonce, timestamp);
+    } catch (error) {
+      if (!(error instanceof OAuthFlowError)) console.error("ZipShift OAuth callback failed", error instanceof Error ? error.message : error);
+      else console.warn(`ZipShift OAuth ${provider}: ${error.message}`);
+      return fail(error instanceof OAuthFlowError ? error.code : "provider_error");
+    }
+
+    const [linkRows] = await db.query<RowDataPacket[]>("SELECT user_id FROM user_oauth_identities WHERE provider = ? AND provider_subject = ? LIMIT 1", [provider, identity.subject]);
+    const linked = linkRows[0] ? await oauthAccount("id", String(linkRows[0].user_id)) : null;
+    const byEmail = !linked && identity.email ? await oauthAccount("email", identity.email) : null;
+    const decision = decideOAuthAccount({ identity, linked, byEmail, nowMs: timestamp });
+    if (decision.action === "refuse") return fail(decision.reason, decision.reason === "email_missing" || decision.reason === "email_unverified" ? null : (linked ?? byEmail)?.id ?? null);
+
+    let userId: string;
+    let created = false;
+    try {
+      if (decision.action === "sign_in") {
+        userId = decision.userId;
+        await db.execute("UPDATE user_oauth_identities SET last_used_at = ? WHERE provider = ? AND provider_subject = ?", [timestamp, provider, identity.subject]);
+      } else if (decision.action === "link") {
+        userId = decision.userId;
+        await db.execute("INSERT INTO user_oauth_identities (id, user_id, provider, provider_subject, email, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), userId, provider, identity.subject, identity.email, timestamp, timestamp]);
+        await auditOAuth("OAUTH_IDENTITY_LINKED", { provider, userId });
+      } else {
+        userId = randomUUID();
+        const newUserId = userId;
+        // Date of birth is not asked here; the profile asks for it once after sign-up (needsDateOfBirth).
+        await withMySqlTransaction(db, async (connection) => {
+          await connection.execute("INSERT INTO app_users (id, email, display_name, password_hash, role, created_at, updated_at) VALUES (?, ?, ?, ?, 'client', ?, ?)", [newUserId, identity.email, displayNameFor(identity), unusablePasswordHash(), timestamp, timestamp]);
+          await connection.execute("INSERT INTO client_profiles (user_id, updated_at) VALUES (?, ?)", [newUserId, timestamp]);
+          await connection.execute("INSERT INTO user_oauth_identities (id, user_id, provider, provider_subject, email, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), newUserId, provider, identity.subject, identity.email, timestamp, timestamp]);
+        });
+        created = true;
+        await auditOAuth("OAUTH_ACCOUNT_CREATED", { provider, userId });
+      }
+    } catch (error: any) {
+      // A race (the same identity or email finished a moment earlier) lands here; signing in again works.
+      console.error("ZipShift OAuth account step failed", error?.code || (error instanceof Error ? error.message : error));
+      return fail(error?.code === "ER_DUP_ENTRY" ? "expired" : "provider_error");
+    }
+    await startSession(res, userId);
+    await auditOAuth("OAUTH_LOGIN_SUCCEEDED", { provider, userId });
+    res.redirect(302, oauthReturnUrl(process.env, { ok: true, created }));
+  });
+
   app.get("/api/profile", async (req, res) => {
     const session = await requireSession(req, res);
     if (!session) return;
     const row = await clientProfileRepository.getByUserId(session.user.id);
-    res.json({ user: session.user, profile: row ? { phone: row.phone, city: row.city, language: row.language, accessibility: parseJson(row.accessibility_json, []) } : null });
+    // Accounts made with Google or Microsoft have no date of birth yet; the profile asks once.
+    const needsDateOfBirth = session.user.role === "client" && !row?.date_of_birth;
+    res.json({ user: session.user, profile: row ? { phone: row.phone, city: row.city, language: row.language, accessibility: parseJson(row.accessibility_json, []) } : null, needsDateOfBirth });
   });
 
   app.put("/api/profile", async (req, res) => {
@@ -1316,6 +1453,13 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!session) return;
     if (session.user.role !== "client") return res.status(403).json({ error: "Only client profiles can be updated here." });
     const profile = normalizeClientProfile(req.body as Record<string, unknown>, session.user.displayName);
+    // Optional: a date of birth for accounts that signed up with Google or Microsoft. Set once, here.
+    const dateOfBirth = (req.body as { dateOfBirth?: unknown })?.dateOfBirth;
+    const hasDateOfBirth = typeof dateOfBirth === "string" && dateOfBirth.trim() !== "";
+    if (hasDateOfBirth) {
+      const ageCheck = validateLogicalAge(dateOfBirth.trim());
+      if (!ageCheck.valid) return res.status(400).json({ error: ageCheck.error });
+    }
     const timestamp = now();
     await db.execute("UPDATE app_users SET display_name = ?, updated_at = ? WHERE id = ?", [profile.displayName, timestamp, session.user.id]);
     await db.execute(
@@ -1331,6 +1475,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
         timestamp,
       ]
     );
+    if (hasDateOfBirth) await db.execute("UPDATE client_profiles SET date_of_birth = ? WHERE user_id = ? AND date_of_birth IS NULL", [(dateOfBirth as string).trim(), session.user.id]);
     res.json({ success: true });
   });
 

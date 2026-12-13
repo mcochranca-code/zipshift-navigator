@@ -31,6 +31,7 @@ type ClientProfileRow = {
   city: string | null;
   language: string | null;
   accessibility_json: string | null;
+  date_of_birth?: string | Date | null;
 };
 
 export type DirectoryRow = {
@@ -112,7 +113,7 @@ export class ClientProfileRepository {
   private get database() { return getDualDatabase(); }
 
   async getByUserId(userId: string): Promise<ClientProfileRow | undefined> {
-    const rows = await this.database.query<ClientProfileRow>("SELECT phone, city, language, accessibility_json FROM client_profiles WHERE user_id = ?", [userId], "profile:get");
+    const rows = await this.database.query<ClientProfileRow>("SELECT phone, city, language, accessibility_json, date_of_birth FROM client_profiles WHERE user_id = ?", [userId], "profile:get");
     return rows[0];
   }
 }

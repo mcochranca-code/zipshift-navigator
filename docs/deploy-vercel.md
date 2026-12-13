@@ -44,6 +44,10 @@ Set these in **Vercel → Project → Settings → Environment Variables** (Prod
 | `DEMO_SEED` | no | `1` loads clearly fictional "DEMO" directory resources for the public demo. Any other value removes them. |
 | `DB_POOL_SIZE` | no | Connections per warm instance (default 2 on Vercel). |
 | `DB_AUTO_MIGRATE` | no | `0` disables automatic migrations (then run `pnpm db:migrate` yourself). |
+| `APP_BASE_URL` | for Google/Microsoft sign-in | Public origin, no trailing slash: `https://zipshift-navigator.vercel.app`. Redirect URIs are built from it. |
+| `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | no | Shows "Continue with Google" for client accounts. See `docs/client-oauth.md`. |
+| `MICROSOFT_OAUTH_CLIENT_ID` / `MICROSOFT_OAUTH_CLIENT_SECRET` | no | Shows "Continue with Microsoft" for client accounts. |
+| `MICROSOFT_OAUTH_TENANT` | no | `common` (default: personal + work/school), `organizations`, `consumers`, or a tenant GUID. |
 
 \* Use either `DATABASE_URL` or the four `DB_HOST`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` values.
 

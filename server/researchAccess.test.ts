@@ -16,7 +16,7 @@ function registeredApiRoutes() {
 /** The routes a research-only account is meant to reach, by name. Changing this list is a privacy decision. */
 const EXPECTED_RESEARCHER_ROUTES = new Set([
   "GET /api/health", "GET /api/setup/status",
-  "POST /api/auth/login", "POST /api/auth/logout", "POST /api/auth/forgot-password", "POST /api/auth/reset-password", "GET /api/auth/me", "GET /api/auth/verify",
+  "POST /api/auth/login", "POST /api/auth/logout", "POST /api/auth/forgot-password", "POST /api/auth/reset-password", "GET /api/auth/me", "GET /api/auth/verify", "GET /api/auth/oauth/providers",
   "POST /api/auth/mfa/verify", "POST /api/auth/mfa/enroll", "POST /api/auth/mfa/activate", "GET /api/invites/:token", "POST /api/invites/accept",
   "GET /api/profile", "GET /api/saved-resources", "PUT /api/saved-resources/:providerId", "DELETE /api/saved-resources/:providerId",
   "GET /api/cases/mine", "GET /api/notifications",
