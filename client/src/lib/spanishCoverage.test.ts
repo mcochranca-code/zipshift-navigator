@@ -7,6 +7,7 @@ import { REFERRAL_STATUS_COPY } from "../../../shared/referralStatus";
 import { DV_HOTLINE_COPY } from "../../../shared/sensitiveLocations";
 import { FLOW_COPY } from "./flowCopy";
 import { DIRECTORY_COPY } from "../components/ClientDirectory";
+import { PROFILE_COPY } from "../components/ClientProfile";
 
 // Brief (c)8: full Spanish for IntakeFormFlow and every client string on the public path.
 const ROOT = path.resolve(__dirname, "../../..");
@@ -61,11 +62,18 @@ describe("Spanish coverage", () => {
   });
 
   it("every copy table has the same keys in English and Spanish, with no empty Spanish values", () => {
-    for (const [name, table] of Object.entries({ INTAKE_COPY, STEP_COPY, REFERRAL_STATUS_COPY, DV_HOTLINE_COPY, FLOW_COPY, DIRECTORY_COPY })) {
+    for (const [name, table] of Object.entries({ INTAKE_COPY, STEP_COPY, REFERRAL_STATUS_COPY, DV_HOTLINE_COPY, FLOW_COPY, DIRECTORY_COPY, PROFILE_COPY })) {
       expect(keyShape(table.es), name).toEqual(keyShape(table.en));
       const flat = JSON.stringify(table.es);
       expect(flat, name).not.toMatch(/""/);
     }
+  });
+
+  it("client sign-in with Google and Microsoft has Spanish for every button and error", () => {
+    expect(Object.keys(PROFILE_COPY.es.oauthErrors).sort()).toEqual(Object.keys(PROFILE_COPY.en.oauthErrors).sort());
+    for (const [key, value] of Object.entries(PROFILE_COPY.en.oauthErrors)) expect((PROFILE_COPY.es.oauthErrors as Record<string, string>)[key], key).not.toBe(value);
+    expect(PROFILE_COPY.es.continueWith.google).toBe("Continuar con Google");
+    expect(PROFILE_COPY.es.continueWith.microsoft).toBe("Continuar con Microsoft");
   });
 
   it("the intake flow's Spanish differs from its English (no copy left untranslated)", () => {

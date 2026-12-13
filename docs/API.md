@@ -90,6 +90,9 @@ The admin-only runtime diagnostics are documented below with the administrative 
 | `POST` | `/auth/logout` | Deletes the current server session when present and clears the session cookie. Safe to call without a session. |
 | `GET` | `/auth/me` | Requires a valid session; returns `{ user, expiresAt }`. |
 | `GET` | `/auth/verify` | Requires a valid session; returns `{ user }`. |
+| `GET` | `/auth/oauth/providers` | Public. `{ providers: ("google" \| "microsoft")[] }`: only providers whose settings are all present (`APP_BASE_URL` plus the provider's client ID and secret). |
+| `GET` | `/auth/oauth/:provider/start` | Public, browser navigation. Stores a hashed state with the PKCE verifier and nonce (10 min, single use), sets the httpOnly `zipshift_oauth_state` cookie and redirects `302` to Google or Microsoft (scopes `openid email profile`). Rate limited per client address. |
+| `GET` | `/auth/oauth/:provider/callback` | Public, browser navigation. Checks state (cookie must equal the query value), exchanges the code with the PKCE verifier, verifies the ID token (signature, audience, issuer, expiry, nonce), then signs in, links or creates a **client** account and redirects to `/?screen=client-profile&oauth=signed_in\|created`, or `&oauth_error=<code>`. Staff accounts are refused (`staff_account`). See `docs/client-oauth.md`. |
 | `GET` | `/profile` | Requires a session; returns current user data and normalized client profile fields. |
 | `PUT` | `/profile` | Client-only profile update. Normalizes display name, phone, city, language, and accessibility preferences. |
 | `GET` | `/profile/consents` | Client-only list of active consent documents and the latest decision for the current user. |
@@ -374,6 +377,9 @@ The following table is generated from the `app.get/post/put/patch/delete` declar
 | `POST` | `/auth/logout` | Identity / profile | Public / validated |
 | `GET` | `/auth/me` | Identity / profile | Session |
 | `GET` | `/auth/verify` | Identity / profile | Session |
+| `GET` | `/auth/oauth/providers` | Identity / profile | Public |
+| `GET` | `/auth/oauth/:provider/start` | Identity / profile | Public / rate limited |
+| `GET` | `/auth/oauth/:provider/callback` | Identity / profile | Public / state + PKCE + nonce |
 | `GET` | `/profile` | Identity / profile | Session |
 | `PUT` | `/profile` | Identity / profile | Session |
 | `GET` | `/saved-resources` | Identity / profile | Session |

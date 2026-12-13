@@ -38,6 +38,10 @@ interface ClientCase {
 }
 
 type Lang = "en" | "es";
+type OAuthProvider = "google" | "microsoft";
+const OAUTH_PROVIDER_ORDER: OAuthProvider[] = ["google", "microsoft"];
+const OAUTH_ERROR_KEYS = ["cancelled", "expired", "unavailable", "provider_error", "email_missing", "email_unverified", "staff_account", "account_inactive", "locked", "rate_limited"] as const;
+type OAuthErrorKey = (typeof OAUTH_ERROR_KEYS)[number];
 
 interface ClientProfileProps {
   providers: ProviderSummary[];
@@ -86,6 +90,23 @@ export const PROFILE_COPY = {
     serviceConsentBody: "You choose what we share to connect you with help. You can change your mind at any time. Sharing for services and taking part in research are separate choices.",
     readPrivacy: "Read the privacy notice",
     referrals: "My referrals", referralsEmpty: "Requests you send while signed in show here.", viewStatus: "View status", sent: "Sent",
+    continueWith: { google: "Continue with Google", microsoft: "Continue with Microsoft" } as Record<OAuthProvider, string>,
+    orEmail: "or use your email",
+    oauthOptions: "Other ways to sign in",
+    oauthCreated: "Your account is ready. You signed in with your Google or Microsoft account.",
+    dobNeeded: "Please add your date of birth once. We did not ask for it when you signed up.",
+    oauthErrors: {
+      cancelled: "Sign-in was cancelled. You can try again or use your email.",
+      expired: "That sign-in took too long or was started in another window. Please try again.",
+      unavailable: "That sign-in option is not available right now. Use your email instead.",
+      provider_error: "We could not finish signing you in with that account. Please try again, or use your email.",
+      email_missing: "That account did not share an email address with us, so we could not sign you in. Use your email instead.",
+      email_unverified: "We could not confirm the email on that account. Sign in with your email and password instead.",
+      staff_account: "This email belongs to a staff account. Staff sign in with a password and two-step sign-in, from Staff sign-in.",
+      account_inactive: "This account is turned off. Contact the program if you think this is a mistake.",
+      locked: "Too many failed sign-in attempts. Try again in 15 minutes.",
+      rate_limited: "Too many sign-in attempts from this device. Please wait a few minutes and try again.",
+    } as Record<OAuthErrorKey, string>,
   },
   es: {
     introIn: "Sus lugares guardados, sus decisiones y sus referencias.",
@@ -117,8 +138,44 @@ export const PROFILE_COPY = {
     serviceConsentBody: "Usted decide qué compartimos para conectarle con ayuda. Puede cambiar de opinión cuando quiera. Compartir para recibir servicios y participar en investigación son decisiones separadas.",
     readPrivacy: "Leer el aviso de privacidad",
     referrals: "Mis referencias", referralsEmpty: "Aquí verá las solicitudes que envíe con su sesión iniciada.", viewStatus: "Ver estado", sent: "Enviada",
+    continueWith: { google: "Continuar con Google", microsoft: "Continuar con Microsoft" } as Record<OAuthProvider, string>,
+    orEmail: "o use su correo",
+    oauthOptions: "Otras formas de iniciar sesión",
+    oauthCreated: "Su cuenta está lista. Inició sesión con su cuenta de Google o Microsoft.",
+    dobNeeded: "Agregue su fecha de nacimiento una sola vez. No se la pedimos al crear la cuenta.",
+    oauthErrors: {
+      cancelled: "Se canceló el inicio de sesión. Puede intentarlo otra vez o usar su correo.",
+      expired: "El inicio de sesión tardó mucho o empezó en otra ventana. Inténtelo otra vez.",
+      unavailable: "Esa forma de iniciar sesión no está disponible ahora. Use su correo.",
+      provider_error: "No pudimos terminar de iniciar su sesión con esa cuenta. Inténtelo otra vez o use su correo.",
+      email_missing: "Esa cuenta no compartió un correo con nosotros, así que no pudimos iniciar su sesión. Use su correo.",
+      email_unverified: "No pudimos confirmar el correo de esa cuenta. Inicie sesión con su correo y contraseña.",
+      staff_account: "Este correo es de una cuenta del personal. El personal entra con contraseña y verificación en dos pasos, desde el acceso para el personal.",
+      account_inactive: "Esta cuenta está desactivada. Comuníquese con el programa si cree que es un error.",
+      locked: "Demasiados intentos fallidos. Inténtelo otra vez en 15 minutos.",
+      rate_limited: "Demasiados intentos desde este dispositivo. Espere unos minutos e inténtelo otra vez.",
+    } as Record<OAuthErrorKey, string>,
   },
 };
+
+/** Reads and removes ?oauth= / ?oauth_error= that the sign-in callback adds, keeping the rest of the URL. */
+export function takeOAuthResult(): { created: boolean; signedIn: boolean; error: OAuthErrorKey | "unknown" | null } {
+  if (typeof window === "undefined") return { created: false, signedIn: false, error: null };
+  const url = new URL(window.location.href);
+  const result = url.searchParams.get("oauth");
+  const errorCode = url.searchParams.get("oauth_error");
+  if (!result && !errorCode) return { created: false, signedIn: false, error: null };
+  url.searchParams.delete("oauth");
+  url.searchParams.delete("oauth_error");
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  const error = errorCode ? ((OAUTH_ERROR_KEYS as readonly string[]).includes(errorCode) ? errorCode as OAuthErrorKey : "unknown") : null;
+  return { created: result === "created", signedIn: result === "signed_in", error };
+}
+
+/** Brand marks from /brand (official colours live in the SVG files, outside the token-only screens). */
+function ProviderMark({ provider }: { provider: OAuthProvider }) {
+  return <img src={provider === "google" ? "/brand/google-g.svg" : "/brand/microsoft.svg"} alt="" aria-hidden="true" width={18} height={18} />;
+}
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { credentials: "include", ...init });
@@ -140,6 +197,9 @@ export default function ClientProfile({ providers, onSessionChange, language = "
   const [form, setForm] = useState({ displayName: "", email: "", password: "", dateOfBirth: "" });
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [oauthProviders, setOauthProviders] = useState<OAuthProvider[]>([]);
+  const [needsDateOfBirth, setNeedsDateOfBirth] = useState(false);
+  const [dateOfBirth, setDateOfBirth] = useState("");
 
   const savedProviders = useMemo(() => providers.filter((provider) => saved.includes(provider.record_id)), [providers, saved]);
 
@@ -155,12 +215,13 @@ export default function ClientProfile({ providers, onSessionChange, language = "
         return;
       }
       const [profileResult, savedResult, caseResult] = await Promise.all([
-        requestJson<{ user: ClientUser; profile: ProfileData | null }>("/api/profile"),
+        requestJson<{ user: ClientUser; profile: ProfileData | null; needsDateOfBirth?: boolean }>("/api/profile"),
         requestJson<{ saved: Array<{ providerId: string }> }>("/api/saved-resources"),
         requestJson<{ cases: ClientCase[] }>("/api/cases/mine"),
       ]);
       setUser(profileResult.user);
       setProfile(profileResult.profile || { phone: "", city: "", language: "en", accessibility: [] });
+      setNeedsDateOfBirth(Boolean(profileResult.needsDateOfBirth));
       const savedIds = savedResult.saved.map((item) => item.providerId);
       setSaved(savedIds);
       setCases(caseResult.cases);
@@ -172,7 +233,18 @@ export default function ClientProfile({ providers, onSessionChange, language = "
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { void loadProfile(); }, []);
+  useEffect(() => {
+    // Back from "Continue with Google/Microsoft": show the result in plain language.
+    const oauth = takeOAuthResult();
+    if (oauth.error) setError(oauth.error === "unknown" ? copy.oauthErrors.provider_error : copy.oauthErrors[oauth.error]);
+    else if (oauth.created) setNotice(copy.oauthCreated);
+    else if (oauth.signedIn) setNotice(copy.welcome);
+    void loadProfile();
+    // Only configured providers get a button; a failed lookup just shows email sign-in.
+    requestJson<{ providers?: string[] }>("/api/auth/oauth/providers")
+      .then((result) => setOauthProviders(OAUTH_PROVIDER_ORDER.filter((provider) => result.providers?.includes(provider))))
+      .catch(() => setOauthProviders([]));
+  }, []);
   useEffect(() => {
     if (focus !== "consents" || loading || !user) return;
     document.getElementById("zs-profile-consents")?.scrollIntoView?.({ block: "start" });
@@ -205,9 +277,10 @@ export default function ClientProfile({ providers, onSessionChange, language = "
   const saveProfile = async () => {
     setError(null);
     try {
-      await requestJson("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ displayName: user?.displayName, ...profile }) });
+      await requestJson("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ displayName: user?.displayName, ...profile, ...(needsDateOfBirth && dateOfBirth ? { dateOfBirth } : {}) }) });
+      if (needsDateOfBirth && dateOfBirth) setNeedsDateOfBirth(false);
       setNotice(copy.saved);
-    } catch { setError(copy.saveError); }
+    } catch (err) { setError(err instanceof Error && err.message !== "failed" && err.message !== "bad response" ? err.message : copy.saveError); }
   };
 
   const removeSaved = async (providerId: string) => {
@@ -252,6 +325,16 @@ export default function ClientProfile({ providers, onSessionChange, language = "
                 <button type="button" aria-pressed={mode === "signin"} onClick={() => setMode("signin")}>{copy.signIn}</button>
                 <button type="button" aria-pressed={mode === "create"} onClick={() => setMode("create")}>{copy.create}</button>
               </div>
+              {oauthProviders.length > 0 && <>
+                <div className="zs-stack" role="group" aria-label={copy.oauthOptions}>
+                  {oauthProviders.map((provider) => (
+                    <a key={provider} className="zs-btn zs-btn--secondary zs-btn--block" href={`/api/auth/oauth/${provider}/start`} data-oauth-provider={provider}>
+                      <ProviderMark provider={provider} /><span>{copy.continueWith[provider]}</span>
+                    </a>
+                  ))}
+                </div>
+                <p className="zs-card__sub" style={{ textAlign: "center", margin: 0 }}>{copy.orEmail}</p>
+              </>}
               {mode === "create" && <>
                 <Field label={copy.name}><input required minLength={2} maxLength={100} autoComplete="name" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} placeholder={copy.namePlaceholder} /></Field>
                 <Field label={copy.dob} hint={copy.dobHint}><input required type="date" value={form.dateOfBirth} onChange={(event) => setForm({ ...form, dateOfBirth: event.target.value })} /></Field>
@@ -285,6 +368,7 @@ export default function ClientProfile({ providers, onSessionChange, language = "
           <SectionHeader title={copy.details} id="zs-profile-details" />
           <Card aria-labelledby="zs-profile-details">
             <div className="zs-stack">
+              {needsDateOfBirth && <Field label={copy.dob} hint={copy.dobNeeded}><input type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} /></Field>}
               <Field label={copy.phone}><input type="tel" autoComplete="tel" value={profile.phone || ""} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} /></Field>
               <Field label={copy.city}><select value={profile.city || ""} onChange={(event) => setProfile({ ...profile, city: event.target.value })}><option value="">{copy.selectCity}</option><option value="Modesto">Modesto</option><option value="Turlock">Turlock</option><option value="Ceres">Ceres</option></select></Field>
               <Field label={copy.language}><select value={profile.language} onChange={(event) => setProfile({ ...profile, language: event.target.value as Lang })}><option value="en">English</option><option value="es">Español</option></select></Field>

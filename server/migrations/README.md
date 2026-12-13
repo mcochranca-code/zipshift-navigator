@@ -88,3 +88,13 @@ See `docs/staff-roles-and-access.md` for the matrix, the routes, and first-admin
 - `handoff_ack_links`: single-use acknowledgement links for off-platform agencies. Only the SHA-256 of the token is stored; links expire after 7 days; issuing a new link revokes the old one.
 
 Partner intake's case scope (`agency_handoffs`) now also covers cases with a sent (non-draft) handoff addressed to their agency. See `docs/handoffs.md` for the states, owners, timers, mappings (code lookup, FHIR SDOHCC Task, HUD 4.20, outcome ledger, CE/HMIS closure codes) and the CA-510 closure-code report.
+
+## 20261213 — Client sign-in with Google and Microsoft
+
+`20261213_add_client_oauth_identities.sql` (MySQL 8 / TiDB / MariaDB; `CREATE TABLE IF NOT EXISTS` only):
+
+- `user_oauth_identities (id, user_id, provider, provider_subject, email, created_at, last_used_at)`, unique on `(provider, provider_subject)`, cascade-deleted with the user. Only client accounts are linked; staff keep password + MFA.
+- `oauth_login_states (state_hash, provider, code_verifier, nonce, created_at, expires_at, used_at)`: sign-ins in flight, keyed by a SHA-256 of the state, 10 minutes, single use, pruned after a day.
+
+Accounts created this way get an unusable `password_hash` (`oauth-only:…`) and a `client_profiles` row without `date_of_birth`; the profile asks for the date of birth once. See `docs/client-oauth.md`.
+

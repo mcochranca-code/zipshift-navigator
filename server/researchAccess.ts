@@ -38,6 +38,7 @@ export const RESEARCHER_ALLOWED_ROUTES: readonly RouteRule[] = [
   rule("POST", "/api/auth/reset-password", "own account"),
   rule("GET", "/api/auth/me", "own session"),
   rule("GET", "/api/auth/verify", "own session"),
+  rule("GET", "/api/auth/oauth/providers", "public list of client sign-in options; no account data"),
   rule("GET", "/api/profile", "own profile"),
   rule("GET", "/api/saved-resources", "own saved list"),
   rule("PUT", "/api/saved-resources/:id", "own saved list"),
