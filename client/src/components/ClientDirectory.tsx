@@ -28,7 +28,10 @@ interface ClientDirectoryProps {
   embedded?: boolean;
 }
 
-const ZIPSHIFT_LOGO = "/manus-storage/zipshift_logo_cleaned_354ed835.png";
+import { BRAND } from "../lib/brand";
+
+const ZIPSHIFT_LOGO = BRAND.zipshiftLogo;
+const ZIPSHIFT_LOGO_ON_DARK = BRAND.zipshiftLogoOnDark;
 const ALL = "__all__";
 
 /** GreenBook directory copy (brief (c)8: every client string in English and Spanish). */
@@ -127,7 +130,10 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
       <div className="zs-page__body zs-page__body--wide">
         <header className="zs-staff-header">
           <div>
-            {!embedded && <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" style={{ height: 32, width: "auto" }} />}
+            {!embedded && <>
+              <img className="zs-brand-light-only" src={ZIPSHIFT_LOGO} alt="ZipShift" style={{ height: 40, width: "auto" }} />
+              <img className="zs-brand-dark-only" src={ZIPSHIFT_LOGO_ON_DARK} alt="ZipShift" style={{ height: 40, width: "auto" }} />
+            </>}
             <Heading className="zs-page-title">{copy.title}</Heading>
             <p>{copy.intro}</p>
             <p className="zs-notice zs-notice--warning" role="note" style={{ marginTop: 8 }}>{copy.noGuarantee}</p>

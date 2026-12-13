@@ -46,6 +46,7 @@ import { AppNavDrawer, AppSidebar } from "../components/nav/AppNav";
 import { routeFromSearch, routeToSearch, type AppRoute, type AppScreen, type NavContext, type RouteParams } from "../lib/routes";
 import { useOptionalFieldOperations } from "../components/field/FieldOperationsContext";
 import { isStaffRole, type StaffRole } from "../../../shared/permissions";
+import { BRAND } from "../lib/brand";
 import { CONTACT_PREFERENCES, CONTACT_PREFERENCE_LABELS, HOUSING_STATUSES, HOUSING_STATUS_LABELS, contactNeedsPhone, type ContactPreference, type HousingStatus } from "../../../shared/accessOutcomes";
 
 interface Provider {
@@ -108,9 +109,11 @@ type GlobalEditorSettings = {
 
 type QuickGuideProvider = { record_id: string; org_name: string; program_name: string; city: string; service_category: string; phone: string; address: string; hours: string; website: string; lastVerified?: string };
 
-const GREENBOOK_LOGO = "/manus-storage/greenbook_logo_cleaned_a29b2032.png";
-const AOR_LOGO = "/manus-storage/aor_logo_cleaned_8ed4cc4a.png";
-const ZIPSHIFT_LOGO = "/manus-storage/zipshift_logo_cleaned_354ed835.png";
+const GREENBOOK_LOGO = BRAND.greenbookLogo;
+const GREENBOOK_LOGO_ON_DARK = BRAND.greenbookLogoOnDark;
+const AOR_LOGO = BRAND.aorLogo;
+const ZIPSHIFT_LOGO = BRAND.zipshiftLogo;
+const ZIPSHIFT_LOGO_ON_DARK = BRAND.zipshiftLogoOnDark;
 const PROMO_VIDEO = "/manus-storage/zipshift-navigator-website-promo-30s_1fd1b365.mp4";
 const RESOURCE_LOGOS = {
   county: "/manus-storage/01-stanislaus-county-oes_b879595d.png",
@@ -1128,12 +1131,12 @@ export default function Home() {
   // ─── HOME ─────────────────────────────────────────────────────────────────
   if (screen === "home") {
     const homeCopy = FLOW_COPY[language].home;
-    const homeTiles = [
+    const homeTiles: Array<{ id: string; dest: Screen; icon: typeof Search; title: string; desc: string; logo?: string }> = [
       { id: "search", dest: "search-results" as Screen, icon: Search, title: homeCopy.search, desc: homeCopy.searchDesc },
       { id: "map", dest: "map" as Screen, icon: Map, title: homeCopy.map, desc: homeCopy.mapDesc },
-      { id: "greenbook", dest: "client-directory" as Screen, icon: BookOpen, title: homeCopy.greenbook, desc: homeCopy.greenbookDesc },
+      { id: "greenbook", dest: "client-directory" as Screen, icon: BookOpen, title: homeCopy.greenbook, desc: homeCopy.greenbookDesc, logo: BRAND.greenbookMark },
       // "AOR Feedback" is the existing ask-for-help / feedback flow (the gethelp screen).
-      { id: "aor", dest: "gethelp" as Screen, icon: MessageSquare, title: homeCopy.aor, desc: homeCopy.aorDesc },
+      { id: "aor", dest: "gethelp" as Screen, icon: MessageSquare, title: homeCopy.aor, desc: homeCopy.aorDesc, logo: BRAND.aorLogo },
       { id: "saved", dest: "favorites" as Screen, icon: Bookmark, title: homeCopy.saved, desc: homeCopy.savedDesc },
     ];
     return (
@@ -1142,12 +1145,8 @@ export default function Home() {
         <header className="zs-home-hero zs-theme-fade" data-home-hero>
           <div className="zs-home-hero__bar">
             <h1 className="zs-home-hero__brand">
-              <svg className="zs-home-hero__pin" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-                <path d="M24 3c-9.4 0-17 7.4-17 16.6C7 32 24 45 24 45s17-13 17-25.4C41 10.4 33.4 3 24 3z" fill="none" stroke="currentColor" strokeWidth="3.2" />
-                <circle cx="24" cy="19.5" r="10.5" fill="currentColor" opacity="0.16" />
-                <path d="M18.5 14h11l-11 11.5h11" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span className="zs-home-hero__wordmark"><strong>ZipShift</strong><span>{homeCopy.navigator}</span></span>
+              <span className="zs-home-hero__mark" aria-hidden="true"><img src={BRAND.zipshiftMark} alt="" width={40} height={40} decoding="async" /></span>
+              <span className="zs-home-hero__wordmark"><strong><img className="zs-home-hero__logotype" src={BRAND.zipshiftWordmarkOnDark} alt="" width={115} height={30} decoding="async" /><span className="zs-sr-only">ZipShift</span></strong><span>{homeCopy.navigator}</span></span>
             </h1>
             <RenderSlot render={SessionSwitcher} compact />
             <button type="button" className="zs-hero-icon-button" onClick={endSession} data-end-session aria-label={FLOW_COPY[language].endSession} title={FLOW_COPY[language].endSession}><LogOut size={19} aria-hidden="true" /></button>
@@ -1166,7 +1165,9 @@ export default function Home() {
                 return (
                   <li key={tile.id}>
                     <button type="button" className="zs-home-tile zs-theme-fade" data-tile={tile.id} onClick={() => navigate(tile.dest)}>
-                      <span className="zs-home-tile__icon" aria-hidden="true"><Icon size={28} strokeWidth={2} /></span>
+                      {tile.logo
+                        ? <span className="zs-home-tile__icon zs-home-tile__icon--logo" aria-hidden="true"><img src={tile.logo} alt="" decoding="async" /></span>
+                        : <span className="zs-home-tile__icon" aria-hidden="true"><Icon size={28} strokeWidth={2} /></span>}
                       <span className="zs-home-tile__text"><span className="zs-home-tile__title">{tile.title}</span><span className="zs-home-tile__desc">{tile.desc}</span></span>
                       <ChevronRight className="zs-home-tile__chevron" size={24} strokeWidth={2.4} aria-hidden="true" />
                     </button>
@@ -2117,7 +2118,8 @@ export default function Home() {
         <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
         <div style={{ padding: "20px 16px" }}>
           <div style={{ textAlign: "center", marginBottom: 24 }}>
-            <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" style={{ height: 60, marginBottom: 12 }} />
+            <img className="zs-brand-light-only" src={ZIPSHIFT_LOGO} alt={language === "es" ? "ZipShift — Busque. Conecte. Actúe." : "ZipShift — Navigate. Connect. Act."} style={{ display: "block", height: 64, width: "auto", maxWidth: "100%", margin: "0 auto 12px" }} />
+            <img className="zs-brand-dark-only" src={ZIPSHIFT_LOGO_ON_DARK} alt={language === "es" ? "ZipShift — Busque. Conecte. Actúe." : "ZipShift — Navigate. Connect. Act."} style={{ display: "block", height: 64, width: "auto", maxWidth: "100%", margin: "0 auto 12px" }} />
             <div style={{ fontSize: 13, color: subFg }}>{language === "es" ? "Versión 1.0.0" : "Version 1.0.0"}</div>
           </div>
           <div style={{ background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 12, padding: "16px", marginBottom: 16 }}>
@@ -2135,11 +2137,12 @@ export default function Home() {
           <div style={{ background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 12, padding: "16px", marginBottom: 16 }}>
             <div style={{ fontWeight: 700, fontSize: 15, color: fg, marginBottom: 12 }}>{language === "es" ? "Con apoyo de" : "Powered by"}</div>
             <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 10 }}>
-              <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={GREENBOOK_LOGO} alt="GreenBook" style={{ height: 32 }} />
+              <img className="zs-brand-light-only" src={GREENBOOK_LOGO} alt="" style={{ height: 44, width: 44, flexShrink: 0 }} />
+              <img className="zs-brand-dark-only" src={GREENBOOK_LOGO_ON_DARK} alt="" style={{ height: 44, width: 44, flexShrink: 0 }} />
               <div style={{ fontSize: 13, color: subFg }}>{language === "es" ? "Directorio comunitario GreenBook" : "GreenBook Community Directory"}</div>
             </div>
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-              <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={AOR_LOGO} alt="AOR" style={{ height: 32 }} />
+              <img src={AOR_LOGO} alt="" style={{ height: 22, width: "auto", flexShrink: 0, margin: "0 2px" }} />
               <div style={{ fontSize: 13, color: subFg }}>{language === "es" ? "Sistema AOR de comentarios y referencias" : "AOR Feedback & Referral System"}</div>
             </div>
           </div>
