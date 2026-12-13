@@ -446,6 +446,7 @@ export default function StaffWorkspace({ role, onBack, onSessionChange, section,
   const title = ({ overview: "Activity overview", outcomes: "Access outcomes", navigator: "My caseload", directory: "Service directory", cases: role === "admin" ? "Cases and outcomes" : "Research cases", research: "Research and studies", yellowbook: "Encounter notes (YellowBook)", reports: "Reports and exports", team: "Team and agencies" } as Record<StaffSection, string>)[activeSection];
   const subtitle = activeSection === "outcomes" ? "Whether people reach referred services, how long it takes, and what blocks them — by housing status, de-identified." : activeSection === "overview" ? "Analyze live case activity, provider coverage, and event signals (small counts suppressed)." : activeSection === "navigator" ? "Coordinate pseudonymized caseloads, referral stages, secure chat, and FHIR previews." : activeSection === "directory" ? "Browse the imported Stanislaus and Turlock resource directory, with provenance retained." : activeSection === "cases" ? "Track secure service requests, assign outcomes, and close the loop on access." : activeSection === "research" ? "Enroll consented participants, collect versioned measures, and preserve retention controls." : activeSection === "yellowbook" ? "Open a Ceramic-style, case-linked encounter record." : activeSection === "reports" ? "Generate audit-ready summaries and export real case activity." : "Invite staff by role and agency, manage agencies, and keep access least-privilege.";
 
+  const MainTag = embedded ? "div" : "main";
   return (
     <div className={embedded ? "zs-staff" : "zs-staff-shell zs-staff zs-scope-blue"}>
       {embedded ? null : <aside className="zs-staff-sidebar" aria-label="Workspace sections">
@@ -456,7 +457,7 @@ export default function StaffWorkspace({ role, onBack, onSessionChange, section,
         <div className="zs-staff-sidebar__foot"><p className="zs-staff-sidebar__who">{user.displayName}</p><button type="button" className="zs-staff-nav-item" onClick={() => void logout()}>Sign out</button></div>
       </aside>}
 
-      <main className={embedded ? "min-w-0" : "zs-staff-main"} aria-labelledby="staff-workspace-title">
+      <MainTag className={embedded ? "min-w-0" : "zs-staff-main"} aria-labelledby="staff-workspace-title">
         <StaffPageHeader id="staff-workspace-title" eyebrow={sectionStage[activeSection]} title={title} subtitle={subtitle} actions={<Button tone="ghost" size="sm" onClick={onBack}>Exit workspace</Button>} />
         {error && <div className="zs-notice zs-notice--error" role="alert" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 16 }}><span>{error}</span><Button tone="ghost" size="sm" onClick={() => setError(null)} aria-label="Dismiss error">Dismiss</Button></div>}
 
@@ -469,7 +470,7 @@ export default function StaffWorkspace({ role, onBack, onSessionChange, section,
         {activeSection === "yellowbook" && (yellowBookCase ? <YellowBookEncounter caseId={yellowBookCase.id} caseNumber={yellowBookCase.caseNumber} clientName={yellowBookCase.clientName} serviceCategory={yellowBookCase.serviceCategory} onBack={() => setActiveSection("cases")} /> : <YellowBookLauncher cases={cases} loading={loadingData} onOpen={(record) => setYellowBookCase(record)} />)}
         {activeSection === "reports" && <ReportsPanel report={report} zipDemand={zipDemand} loading={loadingData} canExportCases={identifiedAccess} />}
         {activeSection === "team" && <div className="space-y-6"><StaffInvitesPanel /><AdminControlCenter /></div>}
-      </main>
+      </MainTag>
 
       {selectedCase && <CaseDetailModal caseRecord={selectedCase} canRecordOutcome={identifiedAccess} onChange={setSelectedCase} onOutcomeRecorded={(update) => { setSelectedCase((current) => current ? { ...current, ...update } : current); setCases((current) => current.map((record) => record.id === selectedCase.id ? { ...record, ...update } : record)); }} onClose={() => setSelectedCase(null)} onSave={() => void updateCase()} />}
       {fhirCase && <FhirPreviewModal record={fhirCase} onClose={() => setFhirCase(null)} />}

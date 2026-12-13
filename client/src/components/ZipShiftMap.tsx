@@ -114,7 +114,26 @@ export function clusterProviders(map: L.Map, providers: Provider[]): Cluster[] {
   });
 }
 
-export default function ZipShiftMap({ providers, selectedCity, onProviderSelect, darkMode, showList = true, label = "Community resource map", scrollWheelZoom = true }: ZipShiftMapProps) {
+/** Map copy in English and Spanish (spanishCoverage.test.ts keeps this file translated). */
+export const MAP_COPY = {
+  en: {
+    onMap: "on map", listOnly: "list only", legend: "Resource types", verified: "ZipShift verified", address: "Address", addressOnRequest: "address on request", hours: "Hours", phone: "Phone",
+    fullProfile: "Full profile", call: "Call", callOrg: (name: string) => `Call ${name}`, closeDetails: (name: string) => `Close details for ${name}`, inView: (n: number) => `Resources in view (${n})`,
+    mapFailed: "The interactive map could not start on this device.", offline: "You appear to be offline, so map tiles can’t load.", tiles: "Map tiles aren’t loading right now.", stillListed: "Every resource is still listed below.",
+    unmapped: (n: number) => n === 1 ? "1 resource has no map location yet and appears only in this list." : `${n} resources have no map location yet and appear only in this list.`,
+    none: "No resources match the current filters.", noLocation: "no map location",
+  },
+  es: {
+    onMap: "en el mapa", listOnly: "solo en la lista", legend: "Tipos de recurso", verified: "Verificado por ZipShift", address: "Dirección", addressOnRequest: "dirección a pedido", hours: "Horario", phone: "Teléfono",
+    fullProfile: "Ver todo", call: "Llamar", callOrg: (name: string) => `Llamar a ${name}`, closeDetails: (name: string) => `Cerrar detalles de ${name}`, inView: (n: number) => `Recursos a la vista (${n})`,
+    mapFailed: "El mapa interactivo no pudo abrir en este dispositivo.", offline: "Parece que no tiene conexión, así que el mapa no carga.", tiles: "El mapa no está cargando ahora.", stillListed: "Todos los recursos siguen en la lista de abajo.",
+    unmapped: (n: number) => n === 1 ? "1 recurso todavía no tiene ubicación en el mapa y solo aparece en esta lista." : `${n} recursos todavía no tienen ubicación en el mapa y solo aparecen en esta lista.`,
+    none: "Ningún recurso coincide con los filtros.", noLocation: "sin ubicación en el mapa",
+  },
+};
+
+export default function ZipShiftMap({ providers, selectedCity, onProviderSelect, darkMode, showList = true, label = "Community resource map", scrollWheelZoom = true, language = "en" }: ZipShiftMapProps & { language?: "en" | "es" }) {
+  const copy = MAP_COPY[language];
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -335,11 +354,11 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
         <div ref={mapRef} className="zs-map-canvas" />
 
         <div className="zs-map-overlay zs-map-count" aria-hidden="true">
-          {mappable.length} on map{unmappedCount > 0 ? ` · ${unmappedCount} list only` : ""}
+          {mappable.length} {copy.onMap}{unmappedCount > 0 ? ` · ${unmappedCount} ${copy.listOnly}` : ""}
         </div>
 
         <div className="zs-map-overlay zs-map-legend">
-          <strong id={`${listId}-legend`} style={{ fontSize: 12 }}>Resource types</strong>
+          <strong id={`${listId}-legend`} style={{ fontSize: 12 }}>{copy.legend}</strong>
           <ul aria-labelledby={`${listId}-legend`}>
             {CATEGORY_STYLES.slice(0, 6).map((style) => (
               <li key={style.match}>
@@ -349,7 +368,7 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
             ))}
             <li>
               <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: "50%", background: "var(--zs-color-success-text)", border: "2px solid var(--zs-theme-surface)", boxShadow: "0 0 0 1px var(--zs-color-success-text)" }} />
-              <span>ZipShift verified</span>
+              <span>{copy.verified}</span>
             </li>
           </ul>
         </div>
@@ -361,23 +380,23 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
                 <p style={{ margin: 0, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{active.service_category.split("/")[0].trim()}</p>
                 <h3 id={`${listId}-preview-title`} ref={previewHeadingRef} tabIndex={-1} style={{ margin: "2px 0 0", fontSize: 14, lineHeight: 1.3 }}>{active.org_name}</h3>
               </div>
-              <button type="button" className="zs-icon-button" onClick={closePreview} aria-label={`Close details for ${active.org_name}`} style={{ minWidth: 32, minHeight: 32, color: "var(--zs-theme-on-primary)", background: "var(--zs-color-on-hero-tint, transparent)", borderRadius: "50%" }}>
+              <button type="button" className="zs-icon-button" onClick={closePreview} aria-label={copy.closeDetails(active.org_name)} style={{ minWidth: 44, minHeight: 44, color: "var(--zs-theme-on-primary)", background: "var(--zs-color-on-hero-tint, transparent)", borderRadius: "50%" }}>
                 <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>×</span>
               </button>
             </div>
             <div style={{ padding: "12px 14px", fontSize: 12 }}>
               {active.program_name && <p style={{ margin: "0 0 6px", color: subtle }}>{active.program_name}</p>}
               <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 8px" }}>
-                <dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>Address</dt>
-                <dd style={{ margin: 0 }}>{active.address || `${active.city} (address on request)`}</dd>
-                {active.hours && <><dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>Hours</dt><dd style={{ margin: 0 }}>{active.hours}</dd></>}
-                {active.phone && <><dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>Phone</dt><dd style={{ margin: 0 }}><a href={`tel:${active.phone}`} style={{ color: "var(--zs-theme-primary)", fontWeight: 700 }}>{active.phone}</a></dd></>}
+                <dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>{copy.address}</dt>
+                <dd style={{ margin: 0 }}>{active.address || `${active.city} (${copy.addressOnRequest})`}</dd>
+                {active.hours && <><dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>{copy.hours}</dt><dd style={{ margin: 0 }}>{active.hours}</dd></>}
+                {active.phone && <><dt style={{ fontWeight: 800, color: "var(--zs-color-brand-strong)" }}>{copy.phone}</dt><dd style={{ margin: 0 }}><a href={`tel:${active.phone}`} style={{ color: "var(--zs-theme-primary)", fontWeight: 700 }}>{active.phone}</a></dd></>}
               </dl>
               <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
-                <button type="button" className="zs-press" onClick={() => { onProviderSelect(active); setPreviewOpen(false); }} style={{ flex: 1, minHeight: 40, border: 0, borderRadius: 8, background: "var(--zs-color-navy)", color: "var(--zs-theme-on-primary)", fontWeight: 800, cursor: "pointer" }}>
-                  Full profile <span aria-hidden="true">→</span>
+                <button type="button" className="zs-press" onClick={() => { onProviderSelect(active); setPreviewOpen(false); }} style={{ flex: 1, minHeight: 44, border: 0, borderRadius: 8, background: "var(--zs-color-navy)", color: "var(--zs-theme-on-primary)", fontWeight: 800, cursor: "pointer" }}>
+                  {copy.fullProfile} <span aria-hidden="true">→</span>
                 </button>
-                {active.phone && <a className="zs-press" href={`tel:${active.phone}`} aria-label={`Call ${active.org_name}`} style={{ display: "inline-flex", alignItems: "center", minHeight: 40, padding: "0 14px", borderRadius: 8, background: "var(--zs-color-success-text)", color: "var(--zs-theme-on-primary)", fontWeight: 800, textDecoration: "none" }}>Call</a>}
+                {active.phone && <a className="zs-press" href={`tel:${active.phone}`} aria-label={copy.callOrg(active.org_name)} style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 14px", borderRadius: 8, background: "var(--zs-color-success-text)", color: "var(--zs-theme-on-primary)", fontWeight: 800, textDecoration: "none" }}>{copy.call}</a>}
               </div>
             </div>
           </section>
@@ -387,20 +406,20 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
       {showList && (
         <div className="zs-map-panel">
           <div className="zs-map-panel-head">
-            <h2 id={`${listId}-title`}>Resources in view ({providers.length})</h2>
+            <h2 id={`${listId}-title`}>{copy.inView(providers.length)}</h2>
           </div>
           {showTileNotice && (
             <p className="zs-map-notice" role="status">
-              {mapFailed ? "The interactive map could not start on this device." : !online ? "You appear to be offline, so map tiles can’t load." : "Map tiles aren’t loading right now."} Every resource is still listed below.
+              {mapFailed ? copy.mapFailed : !online ? copy.offline : copy.tiles} {copy.stillListed}
             </p>
           )}
           {unmappedCount > 0 && (
             <p className="zs-map-notice" style={{ background: "var(--zs-color-surface-muted)", color: "var(--zs-color-text-muted)" }}>
-              {unmappedCount} {unmappedCount === 1 ? "resource has" : "resources have"} no map location yet and {unmappedCount === 1 ? "appears" : "appear"} only in this list.
+              {copy.unmapped(unmappedCount)}
             </p>
           )}
           {providers.length === 0 ? (
-            <p style={{ padding: 16, margin: 0, color: subtle, fontSize: 13 }}>No resources match the current filters.</p>
+            <p style={{ padding: 16, margin: 0, color: subtle, fontSize: 13 }}>{copy.none}</p>
           ) : (
             <ul className="zs-map-list" id={listId} aria-labelledby={`${listId}-title`} onKeyDown={onListKeyDown}>
               {providers.map((provider) => {
@@ -422,7 +441,7 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
                       <span className="zs-map-item-dot" aria-hidden="true" style={{ background: style.color }}>{style.symbol}</span>
                       <span style={{ minWidth: 0 }}>
                         <strong>{provider.org_name}</strong>
-                        <small>{style.label} · {provider.city}{mapped ? "" : " · no map location"}</small>
+                        <small>{style.label} · {provider.city}{mapped ? "" : ` · ${copy.noLocation}`}</small>
                       </span>
                     </button>
                   </li>

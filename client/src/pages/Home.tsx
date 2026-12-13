@@ -1431,6 +1431,7 @@ export default function Home() {
             onProviderSelect={openProvider}
             darkMode={darkMode}
             selectedCity={selectedCity}
+            language={language}
             label={language === "es" ? "Mapa de recursos comunitarios" : "Community resource map"}
           />
         </div>
