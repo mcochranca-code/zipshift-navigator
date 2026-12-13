@@ -41,6 +41,7 @@ import { MFA_KEY_UNAVAILABLE_MESSAGE, decryptSecret, encryptSecret, generateReco
 import { DEFAULT_BRAND_COLOR, MIN_TEXT_CONTRAST, contrastRatio, formatRatio } from "../shared/contrast";
 import { DECLINE_REASONS, HANDOFF_CODE_RELIABILITY, HANDOFF_STATE_LABELS, HANDOFF_TYPE_LABELS, OUTCOME_HANDOFF_STATES, PROVISIONAL_CODE_LABEL, RELIABILITY_GATE, STATE_TIMESTAMP_COLUMN, deriveResearchCode, isHandoffState, isHandoffType, ledgerBarrierFor, mapHandoffState, mapStoredHandoff, parseTransitionInput, planTransitionSteps, type HandoffState, type HandoffType, type TransitionActor, type TransitionInput, type WorkItemKind } from "../shared/handoffs";
 import { ACK_ACTION_TARGET, ACK_LINK_ACTIONS, ACK_LINK_TTL_MS, actorKinds, availableActions, buildHandoffPacket, chooseActor, completesWorkItem, isNextStep, isReceiver, presentHandoff, receivingOnPlatform, senderMayConfirm, tryNextAlternates, workItemsForState, type AckLinkAction, type AgencyInfo, type HandoffRow, type PlannedWorkItem, type ProviderRecord } from "./handoffService";
+import type { LinkedNotification, NotificationLink } from "../shared/notificationLinks";
 import { buildHandoffClosureReport, handoffClosureReportToCsv, parseReportPeriod, type HandoffReportRow } from "./handoffReports";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1541,7 +1542,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireSession(req, res);
     if (!session) return;
     const [rows] = await db.query<RowDataPacket[]>(
-      `SELECT e.id, e.event_type, e.created_at, c.case_number, c.service_category
+      `SELECT e.id, e.event_type, e.created_at, c.id AS case_id, c.case_number, c.service_category
        FROM case_events e
        JOIN referral_cases c ON c.id = e.case_id
        WHERE c.client_id = ?
@@ -1561,10 +1562,10 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       LONGITUDINAL_MILESTONE_COMPLETED: "Your care plan milestone was completed",
     };
     const notices = session.user.role === "client" ? [
-      { id: "privacy-notice-v1", title: "Privacy notice available", message: "Review how ZipShift uses your saved resources, referral history, and accessibility preferences.", createdAt: now() },
-      { id: "consent-agreement-v1", title: "Consent agreement review", message: "Your consent choices remain in your control. Open your profile to review or update them.", createdAt: now() - 1000 },
+      { id: "privacy-notice-v1", title: "Privacy notice available", message: "Review how ZipShift uses your saved resources, referral history, and accessibility preferences.", createdAt: now(), link: { kind: "privacy" } as NotificationLink },
+      { id: "consent-agreement-v1", title: "Consent agreement review", message: "Your consent choices remain in your control. Open your profile to review or update them.", createdAt: now() - 1000, link: { kind: "consent", consentId: "consent-agreement-v1" } as NotificationLink },
     ] : [];
-    let careNotifications: Array<{ id: string; title: string; message: string; createdAt: number }> = [];
+    let careNotifications: LinkedNotification[] = [];
     if (session.user.specialistRole && session.mfaVerified && can(session.staff?.role, "case.view")) {
       const team = session.user.specialistRole;
       // Only cases inside the caller's own scope (caseload, team, or agency handoffs).
@@ -1572,19 +1573,19 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       const [handoffRows] = await db.query<RowDataPacket[]>(`SELECT h.id, h.created_at, c.case_number, c.service_category, h.from_team FROM care_team_handoffs h JOIN referral_cases c ON c.id = h.case_id WHERE h.to_team = ? AND h.status = 'pending' AND c.status IN ('new', 'in_progress', 'pending') AND ${scope.sql} ORDER BY h.created_at ASC LIMIT 30`, [team, ...scope.params]);
       const [documentRows] = await db.query<RowDataPacket[]>(`SELECT d.id, d.updated_at, d.title, c.case_number, c.service_category FROM care_coordination_documents d JOIN referral_cases c ON c.id = d.case_id WHERE d.status IN ('draft', 'ready') AND (d.required_role IS NULL OR d.required_role = ?) AND NOT EXISTS (SELECT 1 FROM care_document_signatures s WHERE s.document_id = d.id) AND c.status IN ('new', 'in_progress', 'pending') AND ${scope.sql} ORDER BY d.updated_at ASC LIMIT 30`, [team, ...scope.params]);
       const [fileRows] = await db.query<RowDataPacket[]>(`SELECT f.id, f.uploaded_at, f.original_filename, c.case_number, c.service_category FROM case_document_files f JOIN referral_cases c ON c.id = f.case_id LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE f.status IN ('uploaded', 'review') AND (p.required_role IS NULL OR p.required_role = ?) AND c.status IN ('new', 'in_progress', 'pending') AND ${scope.sql} ORDER BY f.uploaded_at ASC LIMIT 30`, [team, ...scope.params]);
-      const [signatureRows] = await db.query<RowDataPacket[]>(`SELECT a.id, a.created_at, c.case_number, f.original_filename FROM case_document_audit_events a JOIN case_document_files f ON f.id = a.file_id JOIN referral_cases c ON c.id = a.case_id LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE a.action = 'PDF_SIGNED_WITH_CANVAS' AND (p.required_role IS NULL OR p.required_role = ?) AND ${scope.sql} ORDER BY a.created_at DESC LIMIT 30`, [team, ...scope.params]);
+      const [signatureRows] = await db.query<RowDataPacket[]>(`SELECT a.id, a.created_at, a.file_id, c.case_number, f.original_filename FROM case_document_audit_events a JOIN case_document_files f ON f.id = a.file_id JOIN referral_cases c ON c.id = a.case_id LEFT JOIN intake_packet_forms p ON p.id = f.packet_form_id WHERE a.action = 'PDF_SIGNED_WITH_CANVAS' AND (p.required_role IS NULL OR p.required_role = ?) AND ${scope.sql} ORDER BY a.created_at DESC LIMIT 30`, [team, ...scope.params]);
       const [milestoneRows] = await db.query<RowDataPacket[]>(`SELECT m.id, m.updated_at, m.title, m.status, c.case_number, c.service_category FROM case_milestones m JOIN referral_cases c ON c.id = m.case_id WHERE m.assigned_team = ? AND m.status IN ('open', 'in_progress', 'blocked') AND ${scope.sql} ORDER BY m.updated_at ASC LIMIT 30`, [team, ...scope.params]);
       const [taskRows] = await db.query<RowDataPacket[]>(`SELECT t.id, t.updated_at, t.due_at, t.title, t.status, c.case_number FROM case_tasks t JOIN referral_cases c ON c.id = t.case_id WHERE t.assigned_team = ? AND t.status IN ('open', 'in_progress', 'blocked') AND c.status IN ('new', 'in_progress', 'pending') AND ${scope.sql} ORDER BY t.due_at IS NULL, t.due_at, t.updated_at ASC LIMIT 30`, [team, ...scope.params]);
       careNotifications = [
-        ...handoffRows.map((row) => ({ id: `care-handoff-${row.id}`, title: "Privacy-controlled warm handoff", message: `${row.case_number} · Review minimum-necessary information before accepting · from ${String(row.from_team).replaceAll("_", " ")}`, createdAt: Number(row.created_at) })),
-        ...documentRows.map((row) => ({ id: `care-document-${row.id}`, title: "Unsigned care document", message: `${row.case_number} · ${row.title}`, createdAt: Number(row.updated_at) })),
-        ...fileRows.map((row) => ({ id: `care-file-${row.id}`, title: "Signature required for case PDF", message: `${row.case_number} · ${row.original_filename} · Review privacy before signing`, createdAt: Number(row.uploaded_at) })),
-        ...signatureRows.map((row) => ({ id: `care-signature-${row.id}`, title: "Case PDF signature completed", message: `${row.case_number} · ${row.original_filename} · Signature recorded with audit hash`, createdAt: Number(row.created_at) })),
-        ...milestoneRows.map((row) => ({ id: `care-milestone-${row.id}`, title: "Milestone needs team action", message: `${row.case_number} · ${row.title} · ${String(row.status).replaceAll("_", " ")}`, createdAt: Number(row.updated_at) })),
-        ...taskRows.map((row) => ({ id: `care-task-${row.id}`, title: "Pending case task", message: `${row.case_number} · ${row.title}${row.due_at ? ` · Due ${new Date(Number(row.due_at)).toLocaleDateString()}` : ""}`, createdAt: Number(row.updated_at) })),
+        ...handoffRows.map((row) => ({ id: `care-handoff-${row.id}`, title: "Privacy-controlled warm handoff", message: `${row.case_number} · Review minimum-necessary information before accepting · from ${String(row.from_team).replaceAll("_", " ")}`, createdAt: Number(row.created_at), link: { kind: "care-handoff", caseNumber: String(row.case_number), handoffId: String(row.id) } as NotificationLink })),
+        ...documentRows.map((row) => ({ id: `care-document-${row.id}`, title: "Unsigned care document", message: `${row.case_number} · ${row.title}`, createdAt: Number(row.updated_at), link: { kind: "care-document", caseNumber: String(row.case_number), documentId: String(row.id) } as NotificationLink })),
+        ...fileRows.map((row) => ({ id: `care-file-${row.id}`, title: "Signature required for case PDF", message: `${row.case_number} · ${row.original_filename} · Review privacy before signing`, createdAt: Number(row.uploaded_at), link: { kind: "care-file", caseNumber: String(row.case_number), fileId: String(row.id) } as NotificationLink })),
+        ...signatureRows.map((row) => ({ id: `care-signature-${row.id}`, title: "Case PDF signature completed", message: `${row.case_number} · ${row.original_filename} · Signature recorded with audit hash`, createdAt: Number(row.created_at), link: { kind: "care-file", caseNumber: String(row.case_number), fileId: row.file_id ? String(row.file_id) : undefined, signed: true } as NotificationLink })),
+        ...milestoneRows.map((row) => ({ id: `care-milestone-${row.id}`, title: "Milestone needs team action", message: `${row.case_number} · ${row.title} · ${String(row.status).replaceAll("_", " ")}`, createdAt: Number(row.updated_at), link: { kind: "care-milestone", caseNumber: String(row.case_number) } as NotificationLink })),
+        ...taskRows.map((row) => ({ id: `care-task-${row.id}`, title: "Pending case task", message: `${row.case_number} · ${row.title}${row.due_at ? ` · Due ${new Date(Number(row.due_at)).toLocaleDateString()}` : ""}`, createdAt: Number(row.updated_at), link: { kind: "care-task", caseNumber: String(row.case_number) } as NotificationLink })),
       ];
     }
-    let followUpNotifications: Array<{ id: string; title: string; message: string; createdAt: number }> = [];
+    let followUpNotifications: LinkedNotification[] = [];
     if (canRecordAccessOutcome(session.user) && session.mfaVerified && can(session.staff?.role, "outcome.record")) {
       // Referrals in the caller's scope that have gone quiet past their priority's follow-up window.
       const followScope = scopeFor(session, "outcome.record");
@@ -1594,13 +1595,13 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
         .map((row) => ({ row, state: referralFollowUpState({ status: String(row.status), priority: String(row.priority), createdAt: Number(row.created_at), updatedAt: Number(row.updated_at) }, checkedAt) }))
         .filter(({ state }) => state.stale)
         .slice(0, 30)
-        .map(({ row, state }) => ({ id: `follow-up-${row.id}-${state.idleDays}`, title: "Referral needs follow-up", message: `${row.case_number} · ${row.service_category} · no update in ${state.idleDays} day${state.idleDays === 1 ? "" : "s"} · record whether the person was connected`, createdAt: Number(row.updated_at) }));
+        .map(({ row, state }) => ({ id: `follow-up-${row.id}-${state.idleDays}`, title: "Referral needs follow-up", message: `${row.case_number} · ${row.service_category} · no update in ${state.idleDays} day${state.idleDays === 1 ? "" : "s"} · record whether the person was connected`, createdAt: Number(row.updated_at), link: { kind: "follow-up", caseId: String(row.id), caseNumber: String(row.case_number) } as NotificationLink }));
     }
-    let researchNotifications: Array<{ id: string; title: string; message: string; createdAt: number }> = [];
-    let staffNotices: Array<{ id: string; title: string; message: string; createdAt: number }> = [];
+    let researchNotifications: LinkedNotification[] = [];
+    let staffNotices: LinkedNotification[] = [];
     if (session.staff && session.mfaVerified) {
       const [noticeRows] = await db.query<RowDataPacket[]>("SELECT id, kind, message, created_at FROM staff_notifications WHERE user_id = ? AND read_at IS NULL ORDER BY created_at DESC LIMIT 30", [session.user.id]);
-      staffNotices = noticeRows.map((row) => ({ id: `staff-notice-${row.id}`, title: row.kind === "break_glass" ? "Break-glass access opened" : "Staff notice", message: String(row.message), createdAt: Number(row.created_at) }));
+      staffNotices = noticeRows.map((row) => ({ id: `staff-notice-${row.id}`, title: row.kind === "break_glass" ? "Break-glass access opened" : "Staff notice", message: String(row.message), createdAt: Number(row.created_at), link: { kind: "staff-notice" } as NotificationLink }));
     }
     if (session.mfaVerified && (can(session.staff?.role, "research.study"))) {
       const membershipClause = session.user.role === "admin" ? "" : "JOIN study_memberships sm ON sm.study_id = p.study_id AND sm.user_id = ? AND sm.is_active = TRUE";
@@ -1609,12 +1610,12 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
       const [consentRows] = await db.query<RowDataPacket[]>(`SELECT d.id, d.title, d.expires_at FROM consent_documents d ${session.user.role === "admin" ? "" : "JOIN study_memberships sm ON sm.study_id = d.study_id AND sm.user_id = ? AND sm.is_active = TRUE"} WHERE d.status = 'active' AND d.expires_at IS NOT NULL AND d.expires_at <= ? ORDER BY d.expires_at ASC LIMIT 30`, [...membershipParams, now() + 30 * 24 * 60 * 60 * 1000]);
       const [safetyRows] = await db.query<RowDataPacket[]>(`SELECT a.id, a.created_at, p.pseudonym FROM research_assessments a JOIN research_participant_controls p ON p.id = a.participant_control_id ${session.user.role === "admin" ? "" : "JOIN study_memberships sm ON sm.study_id = a.study_id AND sm.user_id = ? AND sm.is_active = TRUE"} WHERE a.instrument_key = 'phq9' AND a.status = 'complete' AND JSON_EXTRACT(a.response_json, '$.q9') IS NULL ORDER BY a.created_at DESC LIMIT 30`, session.user.role === "admin" ? [] : [session.user.id]);
       researchNotifications = [
-        ...retentionRows.map((row) => ({ id: `research-retention-${row.id}`, title: "Retention deadline approaching", message: `${row.pseudonym} · review the study retention control by ${new Date(Number(row.retention_until)).toLocaleDateString()}`, createdAt: Number(row.retention_until) })),
-        ...consentRows.map((row) => ({ id: `research-consent-expiry-${row.id}`, title: "Consent version nearing expiry", message: `${row.title} · review or supersede before ${new Date(Number(row.expires_at)).toLocaleDateString()}`, createdAt: Number(row.expires_at) })),
-        ...safetyRows.map((row) => ({ id: `research-phq9-safety-${row.id}`, title: "PHQ-9 safety item needs review", message: `${row.pseudonym} · complete the safety-item review workflow before using the record`, createdAt: Number(row.created_at) })),
+        ...retentionRows.map((row) => ({ id: `research-retention-${row.id}`, title: "Retention deadline approaching", message: `${row.pseudonym} · review the study retention control by ${new Date(Number(row.retention_until)).toLocaleDateString()}`, createdAt: Number(row.retention_until), link: { kind: "research", topic: "retention", participantId: String(row.id) } as NotificationLink })),
+        ...consentRows.map((row) => ({ id: `research-consent-expiry-${row.id}`, title: "Consent version nearing expiry", message: `${row.title} · review or supersede before ${new Date(Number(row.expires_at)).toLocaleDateString()}`, createdAt: Number(row.expires_at), link: { kind: "research", topic: "consent" } as NotificationLink })),
+        ...safetyRows.map((row) => ({ id: `research-phq9-safety-${row.id}`, title: "PHQ-9 safety item needs review", message: `${row.pseudonym} · complete the safety-item review workflow before using the record`, createdAt: Number(row.created_at), link: { kind: "research", topic: "safety" } as NotificationLink })),
       ];
     }
-    res.json({ notifications: [...notices, ...staffNotices, ...careNotifications, ...followUpNotifications, ...researchNotifications, ...rows.map((row) => ({ id: row.id, title: eventLabels[row.event_type] || "Referral update", message: `${row.service_category} · ${row.case_number}`, createdAt: Number(row.created_at) }))] });
+    res.json({ notifications: [...notices, ...staffNotices, ...careNotifications, ...followUpNotifications, ...researchNotifications, ...rows.map((row) => ({ id: row.id, title: eventLabels[row.event_type] || "Referral update", message: `${row.service_category} · ${row.case_number}`, createdAt: Number(row.created_at), link: (/^LONGITUDINAL_MILESTONE/.test(String(row.event_type)) ? { kind: "care-plan", caseId: String(row.case_id), caseNumber: String(row.case_number) } : { kind: "referral", caseId: String(row.case_id), caseNumber: String(row.case_number), event: String(row.event_type) }) as NotificationLink }))] });
   });
 
   app.get("/api/emergency-resources", (_req, res) => {
@@ -1819,6 +1820,25 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
         ...stateRows.map((row) => ({ id: row.id, source: "handoff" as const, caseId: row.case_id, caseNumber: row.case_number, serviceCategory: row.service_category ?? null, priority: row.priority, type: row.handoff_type, toTeam: row.to_team ?? null, fromAgencyName: row.from_agency_name || null, status: row.state, stateLabel: HANDOFF_STATE_LABELS[(isHandoffState(row.state) ? row.state : "sent") as HandoffState], createdAt: Number(row.sent_at ?? 0) })),
         ...rows.map((row) => ({ id: row.id, source: "care_team" as const, caseId: row.case_id, caseNumber: row.case_number, serviceCategory: row.service_category, priority: row.priority, fromTeam: row.from_team, toTeam: row.to_team, fromAgencyName: row.from_agency_name || null, status: row.status, createdAt: Number(row.created_at) })),
       ],
+    });
+  });
+
+  // Outgoing handoffs this agency sent that are still open (staff home and the single handoffs list).
+  app.get("/api/staff/handoffs/outgoing", async (req, res) => {
+    const session = await requireSession(req, res);
+    if (!session?.staff) return;
+    // Workers whose scope is their own caseload see the handoffs they created; others see the agency's.
+    const ownOnly = capabilityScope(session.staff.role, "handoff.create") !== "all" && capabilityScope(session.staff.role, "case.view") === "own";
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT h.id, h.case_id, h.to_team, h.state, h.handoff_type, h.priority, h.service_category, h.sent_at, h.created_at, c.case_number, ta.name AS to_agency_name
+       FROM handoffs h JOIN referral_cases c ON c.id = h.case_id LEFT JOIN agencies ta ON ta.id = h.to_agency_id
+       WHERE h.from_agency_id = ? AND h.state IN ('draft', 'sent', 'received', 'accepted', 'contact_made')${ownOnly ? " AND h.created_by = ?" : ""}
+       ORDER BY FIELD(h.priority, 'urgent', 'high', 'standard', 'low'), h.created_at ASC LIMIT 100`,
+      ownOnly ? [session.staff.agencyId, session.user.id] : [session.staff.agencyId]
+    );
+    res.json({
+      agencyId: session.staff.agencyId,
+      handoffs: rows.map((row) => ({ id: row.id, source: "handoff" as const, caseId: row.case_id, caseNumber: row.case_number, serviceCategory: row.service_category ?? null, priority: row.priority, type: row.handoff_type, toTeam: row.to_team ?? null, toAgencyName: row.to_agency_name || null, status: row.state, stateLabel: HANDOFF_STATE_LABELS[(isHandoffState(row.state) ? row.state : "sent") as HandoffState], createdAt: Number(row.sent_at ?? row.created_at ?? 0) })),
     });
   });
 

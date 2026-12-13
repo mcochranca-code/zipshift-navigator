@@ -123,46 +123,46 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
   return (
     <div className={`min-h-screen bg-[var(--zs-theme-surface-muted,#f7f9fc)] text-[#142846] ${embedded ? "px-4 py-4" : "px-4 py-6 md:px-8 lg:px-12"}`}>
       <div className="mx-auto max-w-6xl">
-        <header className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+        <header className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--zs-color-border)] pb-4">
           <div>
             {!embedded && <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" className="h-8 w-auto" />}
             <Heading className={`${embedded ? "text-xl" : "mt-3 text-3xl"} font-black tracking-tight text-[var(--zs-theme-title,#142846)]`}>{copy.title}</Heading>
-            <p className="mt-1 text-sm text-slate-600">{copy.intro}</p>
-            <p className="mt-1 text-sm font-semibold text-amber-800">{copy.noGuarantee}</p>
+            <p className="mt-1 text-sm text-[var(--zs-theme-muted)]">{copy.intro}</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--zs-color-warning-text)]">{copy.noGuarantee}</p>
           </div>
-          {!embedded && <button type="button" onClick={onBack} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">{copy.back}</button>}
+          {!embedded && <button type="button" onClick={onBack} className="min-h-11 rounded-lg border border-[var(--zs-color-border-strong)] bg-[var(--zs-theme-surface)] px-4 py-2 text-sm font-bold text-[var(--zs-theme-text)] hover:bg-[var(--zs-theme-surface-muted)]">{copy.back}</button>}
         </header>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section className="rounded-xl border border-[var(--zs-color-border)] bg-[var(--zs-theme-surface)] p-4 shadow-sm">
           <div className="flex flex-col gap-3 md:flex-row">
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label={copy.searchLabel} className="min-h-12 flex-1 rounded-lg border border-slate-400 px-4 py-3 text-base outline-none focus:border-brand" placeholder={copy.searchPlaceholder} />
-            <select value={city} onChange={(event) => setCity(event.target.value)} aria-label={copy.cityLabel} className="min-h-12 rounded-lg border border-slate-400 bg-white px-3 py-3 text-base font-semibold outline-none focus:border-brand"><option value={ALL}>{copy.allCities}</option>{cities.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label={copy.searchLabel} className="min-h-12 flex-1 rounded-lg border border-[var(--zs-color-border-strong)] px-4 py-3 text-base outline-none focus:border-brand" placeholder={copy.searchPlaceholder} />
+            <select value={city} onChange={(event) => setCity(event.target.value)} aria-label={copy.cityLabel} className="min-h-12 rounded-lg border border-[var(--zs-color-border-strong)] bg-[var(--zs-theme-surface)] px-3 py-3 text-base font-semibold outline-none focus:border-brand"><option value={ALL}>{copy.allCities}</option>{cities.map((item) => <option key={item} value={item}>{item}</option>)}</select>
             <button type="button" onClick={() => void fetchDirectory()} className="min-h-12 rounded-lg bg-brand px-5 py-3 text-sm font-bold text-on-brand hover:bg-brand-strong">{copy.refresh}</button>
           </div>
         </section>
 
-        {error && <div role="alert" className="mt-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{copy.loadError}</div>}
+        {error && <div role="alert" className="mt-5 rounded-lg border border-[color-mix(in_srgb,var(--zs-color-danger)_35%,transparent)] bg-[var(--zs-color-danger-soft)] p-3 text-sm text-[var(--zs-color-danger-text)]">{copy.loadError}</div>}
 
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {loading ? <SkeletonCards className="col-span-full" count={6} label={copy.loading} /> : displayed.map((resource) => (
-            <article key={resource.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <article key={resource.id} className="rounded-xl border border-[var(--zs-color-border)] bg-[var(--zs-theme-surface)] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <div className="flex items-start justify-between gap-3">
-                <p className="text-[12px] font-bold uppercase tracking-wide text-slate-600">{resource.category}</p>
-                <span className={`rounded px-2 py-1 text-[12px] font-bold ${resource.verified ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{resource.verified ? copy.checked : copy.notChecked}</span>
+                <p className="text-[12px] font-bold uppercase tracking-wide text-[var(--zs-theme-muted)]">{resource.category}</p>
+                <span className={`rounded px-2 py-1 text-[12px] font-bold ${resource.verified ? "bg-[var(--zs-color-success-soft)] text-[var(--zs-color-success-text)]" : "bg-[var(--zs-color-warning-soft)] text-[var(--zs-color-warning-text)]"}`}>{resource.verified ? copy.checked : copy.notChecked}</span>
               </div>
               <h3 className="mt-3 text-lg font-black leading-6 text-[var(--zs-theme-title,#142846)]">{resource.name}</h3>
-              {resource.programName && <p className="mt-1 text-sm text-slate-600">{resource.programName}</p>}
-              <p className="mt-2 text-sm text-slate-600">{resource.address || copy.noAddress}</p>
-              <p className="mt-1 text-sm text-slate-600">{resource.city}</p>
-              <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm leading-5 text-slate-700">{resource.operatingSchedule || resource.hours || copy.noHours}</div>
+              {resource.programName && <p className="mt-1 text-sm text-[var(--zs-theme-muted)]">{resource.programName}</p>}
+              <p className="mt-2 text-sm text-[var(--zs-theme-muted)]">{resource.address || copy.noAddress}</p>
+              <p className="mt-1 text-sm text-[var(--zs-theme-muted)]">{resource.city}</p>
+              <div className="mt-4 rounded-lg bg-[var(--zs-theme-surface-muted)] p-3 text-sm leading-5 text-[var(--zs-theme-text)]">{resource.operatingSchedule || resource.hours || copy.noHours}</div>
               {resource.scheduleSource && <p className="mt-2 text-xs font-semibold text-brand-strong">{copy.scheduleSource} {resource.scheduleSource}</p>}
               {resource.directoryReferences.length > 0 && <p className="mt-2 text-xs font-semibold text-brand-strong">{copy.greenbookReference} {resource.directoryReferences.join(", ")}</p>}
               <div className="mt-5 flex gap-3">
-                {resource.phone ? <a href={`tel:${resource.phone.replace(/[^0-9+]/g, "")}`} className="flex min-h-11 flex-1 items-center justify-center rounded-lg bg-brand px-3 py-2.5 text-center text-sm font-bold text-on-brand hover:bg-brand-strong">{copy.call}</a> : <span className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-600">{copy.noPhone}</span>}
+                {resource.phone ? <a href={`tel:${resource.phone.replace(/[^0-9+]/g, "")}`} className="flex min-h-11 flex-1 items-center justify-center rounded-lg bg-brand px-3 py-2.5 text-center text-sm font-bold text-on-brand hover:bg-brand-strong">{copy.call}</a> : <span className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-[var(--zs-color-border)] px-3 py-2.5 text-sm font-semibold text-[var(--zs-theme-muted)]">{copy.noPhone}</span>}
               </div>
             </article>
           ))}
-          {!loading && !error && !displayed.length && <div className="col-span-full rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-600">{copy.empty}</div>}
+          {!loading && !error && !displayed.length && <div className="col-span-full rounded-xl border border-[var(--zs-color-border)] bg-[var(--zs-theme-surface)] p-10 text-center text-sm text-[var(--zs-theme-muted)]">{copy.empty}</div>}
         </div>
       </div>
     </div>

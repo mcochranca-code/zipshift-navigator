@@ -10,13 +10,14 @@
  * Roles: what a staff member sees comes from shared/permissions.ts (`can`).
  * The server still enforces every route; hiding an entry is only a courtesy.
  */
+import type { NotificationLink } from "../../../shared/notificationLinks";
 import { can, capabilityScope, legacyStaffRole, type Capability, type StaffRole } from "../../../shared/permissions";
 
 export const APP_SCREENS = [
   "splash", "home", "map", "favorites", "gethelp", "more",
   "search-results", "resource-detail", "before-you-go", "directions",
   "about", "privacy", "terms", "feedback", "settings", "referral-status",
-  "intake-form", "admin-dashboard", "researcher-analytics", "referral-history", "client-profile", "client-directory", "county-directory", "emergency-directory", "notifications", "referral-destination", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard", "guided-entry",
+  "intake-form", "admin-dashboard", "researcher-analytics", "referral-history", "client-profile", "client-directory", "county-directory", "emergency-directory", "notifications", "referral-destination", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard", "guided-entry", "staff-home",
 ] as const;
 export type AppScreen = (typeof APP_SCREENS)[number];
 
@@ -99,7 +100,7 @@ export type NavIcon =
   | "settings" | "about" | "privacy" | "terms" | "feedback";
 
 export type NavItem = { id: string; icon: NavIcon; label: { en: string; es: string }; route: AppRoute };
-export type NavGroup = { id: "find" | "account" | "staff" | "app"; title: { en: string; es: string }; items: NavItem[] };
+export type NavGroup = { id: "find" | "account" | "staff" | StaffStageId | "staff-tools" | "app"; title: { en: string; es: string }; items: NavItem[] };
 
 const item = (id: string, icon: NavIcon, en: string, es: string, route: AppRoute): NavItem => ({ id, icon, label: { en, es }, route });
 
@@ -140,27 +141,7 @@ export function navGroups(ctx: NavContext): NavGroup[] {
   }
   groups.push({ id: "account", title: { en: "My account", es: "Mi cuenta" }, items: accountItems });
 
-  const role = staffRoleFor(ctx);
-  if (role) {
-    const has = (capability: Capability) => can(role, capability);
-    const staff: NavItem[] = [];
-    if (has("case.view")) staff.push(item("caseload", "caseload", "My caseload", "Mis casos", workspaceRoute(ctx, "navigator")));
-    if (has("handoff.respond") || has("handoff.create")) staff.push(item("handoffs", "handoffs", "Handoffs (incoming and outgoing)", "Traspasos (entrantes y salientes)", { screen: "specialist-dashboard", params: { focus: "handoffs" } }));
-    if (has("case.update") || has("outcome.record")) staff.push(item("work", "work", "Work items and follow-ups", "Tareas y seguimientos", { screen: "referrals-dispatch" }));
-    if (has("case.update")) staff.push(item("care", "care", "Care coordination", "Coordinación de cuidado", { screen: "care-coordination" }));
-    if (has("case.update") && has("handoff.create")) staff.push(item("intake", "intake", "New staff intake", "Nueva admisión", { screen: "staff-intake" }));
-    if (has("encounter.note")) staff.push(item("encounter", "encounter", "Encounter notes (YellowBook)", "Notas de encuentro (YellowBook)", workspaceRoute(ctx, "yellowbook")));
-    if (has("reports.aggregate") || has("outcome.record")) staff.push(item("outcomes", "outcomes", "Outcomes and CA-510 report", "Resultados e informe CA-510", workspaceRoute(ctx, "outcomes")));
-    if (has("reports.aggregate")) staff.push(item("reports", "reports", "Reports and exports", "Informes y exportaciones", workspaceRoute(ctx, "reports")));
-    if (has("research.study") || has("research.enroll")) staff.push(item("research", "research", "Research and studies", "Investigación y estudios", workspaceRoute(ctx, "research")));
-    // Suggest-only roles propose changes from a listing; stewards and partner intake edit records.
-    const directoryScope = capabilityScope(role, "directory.edit");
-    if (directoryScope === "all" || directoryScope === "own_agency") staff.push(item("directory", "directory", "Directory stewardship", "Cuidado del directorio", workspaceRoute(ctx, "directory")));
-    if (has("admin.manage")) staff.push(item("team", "team", "Team and agency admin", "Equipo y agencia", workspaceRoute(ctx, "team")));
-    staff.push(item("portal", "portal", "All workspaces", "Todos los espacios", { screen: "role-portal" }));
-    groups.push({ id: "staff", title: { en: "Staff workspace", es: "Espacio del personal" }, items: staff });
-  }
-
+  for (const group of staffNavGroups(ctx)) groups.push(group);
   groups.push({
     id: "app",
     title: { en: "App", es: "Aplicación" },
@@ -175,20 +156,61 @@ export function navGroups(ctx: NavContext): NavGroup[] {
   return groups;
 }
 
+
+// ── Staff stages ────────────────────────────────────────────────────────────
+/**
+ * The staff side is organised by where a person is in the journey, so a
+ * worker always knows what comes next: New intake → Screening & consent →
+ * Referral & handoff → Follow-up → Outcome & closure. The staff home and the
+ * staff menu both read this one list.
+ */
+export const STAFF_STAGES = ["intake", "screening", "referral", "followup", "closure"] as const;
+export type StaffStageId = (typeof STAFF_STAGES)[number];
+export const STAFF_STAGE_TITLES: Record<StaffStageId, { en: string; es: string; step: number }> = {
+  intake: { en: "New intake", es: "Nueva admisión", step: 1 },
+  screening: { en: "Screening and consent", es: "Evaluación y consentimiento", step: 2 },
+  referral: { en: "Referral and handoff", es: "Referencia y traspaso", step: 3 },
+  followup: { en: "Follow-up", es: "Seguimiento", step: 4 },
+  closure: { en: "Outcome and closure", es: "Resultado y cierre", step: 5 },
+};
+
+/** Staff menu: Staff home, then one group per stage, then admin tools. Each entry needs its capability. */
+export function staffNavGroups(ctx: NavContext): NavGroup[] {
+  const role = staffRoleFor(ctx);
+  if (!role) return [];
+  const has = (capability: Capability) => can(role, capability);
+  const byStage: Record<StaffStageId, NavItem[]> = { intake: [], screening: [], referral: [], followup: [], closure: [] };
+  if (has("case.update") && has("handoff.create")) byStage.intake.push(item("intake", "intake", "Start a new intake", "Empezar una admisión", { screen: "staff-intake" }));
+  if (has("case.view")) byStage.intake.push(item("caseload", "caseload", "Open my caseload", "Abrir mis casos", workspaceRoute(ctx, "navigator")));
+  if (has("case.update")) byStage.screening.push(item("care", "care", "Collect consent and sign forms", "Recoger consentimiento y firmar", { screen: "care-coordination", params: { focus: "documents" } }));
+  if (has("encounter.note")) byStage.screening.push(item("encounter", "encounter", "Write an encounter note", "Escribir una nota de encuentro", workspaceRoute(ctx, "yellowbook")));
+  if (has("handoff.respond") || has("handoff.create")) byStage.referral.push(item("handoffs", "handoffs", "Review handoffs (in and out)", "Revisar traspasos (entrantes y salientes)", { screen: "specialist-dashboard", params: { focus: "handoffs" } }));
+  if (has("case.update")) byStage.referral.push(item("care-handoff", "care", "Send a warm handoff", "Enviar un traspaso", { screen: "care-coordination", params: { focus: "handoffs" } }));
+  if (has("case.update") || has("outcome.record")) byStage.followup.push(item("work", "work", "Work through follow-ups", "Hacer seguimientos", { screen: "referrals-dispatch" }));
+  if (has("case.update")) byStage.followup.push(item("tasks", "work", "Check case tasks", "Revisar tareas del caso", { screen: "care-coordination", params: { focus: "tasks" } }));
+  if (has("outcome.record")) byStage.closure.push(item("record-outcome", "outcomes", "Record an outcome", "Registrar un resultado", workspaceRoute(ctx, "cases", { focus: "outcome" })));
+  if (has("reports.aggregate") || has("outcome.record")) byStage.closure.push(item("outcomes", "outcomes", "Review outcomes and CA-510", "Ver resultados y CA-510", workspaceRoute(ctx, "outcomes")));
+
+  const groups: NavGroup[] = [{ id: "staff", title: { en: "Staff workspace", es: "Espacio del personal" }, items: [item("staff-home", "portal", "Staff home", "Inicio del personal", { screen: "staff-home" })] }];
+  for (const stage of STAFF_STAGES) {
+    if (!byStage[stage].length) continue;
+    const t = STAFF_STAGE_TITLES[stage];
+    groups.push({ id: stage, title: { en: `${t.step} · ${t.en}`, es: `${t.step} · ${t.es}` }, items: byStage[stage] });
+  }
+  const tools: NavItem[] = [];
+  if (has("reports.aggregate")) tools.push(item("reports", "reports", "Run reports and exports", "Informes y exportaciones", workspaceRoute(ctx, "reports")));
+  if (has("research.study") || has("research.enroll")) tools.push(item("research", "research", "Manage research studies", "Estudios de investigación", workspaceRoute(ctx, "research")));
+  // Suggest-only roles propose changes from a listing; stewards and partner intake edit records.
+  const directoryScope = capabilityScope(role, "directory.edit");
+  if (directoryScope === "all" || directoryScope === "own_agency") tools.push(item("directory", "directory", "Keep the directory current", "Cuidar el directorio", workspaceRoute(ctx, "directory")));
+  if (has("admin.manage")) tools.push(item("team", "team", "Manage team and agencies", "Equipo y agencias", workspaceRoute(ctx, "team")));
+  tools.push(item("portal", "portal", "All workspaces", "Todos los espacios", { screen: "role-portal" }));
+  groups.push({ id: "staff-tools", title: { en: "Admin tools", es: "Herramientas" }, items: tools });
+  return groups;
+}
+
 // ── Notifications → where they lead ─────────────────────────────────────────
-export type NotificationLink =
-  | { kind: "privacy" }
-  | { kind: "consent"; consentId?: string }
-  | { kind: "referral"; caseId?: string; caseNumber?: string; event?: string }
-  | { kind: "care-plan"; caseId?: string; caseNumber?: string }
-  | { kind: "care-handoff"; caseNumber?: string; handoffId?: string }
-  | { kind: "care-document"; caseNumber?: string; documentId?: string }
-  | { kind: "care-file"; caseNumber?: string; fileId?: string; signed?: boolean }
-  | { kind: "care-milestone"; caseNumber?: string }
-  | { kind: "care-task"; caseNumber?: string }
-  | { kind: "follow-up"; caseId?: string; caseNumber?: string }
-  | { kind: "research"; topic?: "retention" | "consent" | "safety"; participantId?: string }
-  | { kind: "staff-notice" };
+export type { NotificationLink };
 
 export type NotificationInput = { id: string; title: string; message: string; createdAt: number; link?: NotificationLink | null };
 export type NotificationCategory = "privacy" | "consent" | "referral" | "care" | "documents" | "staff";

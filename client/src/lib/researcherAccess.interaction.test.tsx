@@ -65,7 +65,7 @@ describe("research-only accounts in the client UI", () => {
     await settle();
 
     const labels = buttonLabels(container);
-    for (const hidden of ["Cases", "Navigator", "YellowBook", "Open cases →", "⇩ Export case CSV"]) expect(labels.some((label) => label === hidden || label.startsWith(`${hidden} `))).toBe(false);
+    for (const hidden of ["Record outcomes", "Open my caseload", "Write encounter notes", "Open cases →", "⇩ Export case CSV"]) expect(labels.some((label) => label === hidden || label.startsWith(`${hidden} `))).toBe(false);
     expect(labels.some((label) => label.includes("Research"))).toBe(true);
     const requested = fetchMock.mock.calls.map(([input]) => String(input));
     expect(requested.some((url) => url.startsWith("/api/staff/cases") || url.startsWith("/api/staff/yellowbook") || url.startsWith("/api/care-portal") || url === "/api/staff/reports/export")).toBe(false);

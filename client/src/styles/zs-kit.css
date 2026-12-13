@@ -286,3 +286,71 @@ div.zs-list-row, article.zs-list-row { cursor: default; }
 .zs-chip[data-checked] { border-color: var(--zs-theme-primary); background: var(--zs-theme-primary-soft); }
 .zs-chip input { accent-color: var(--zs-theme-primary); width: 18px; height: 18px; }
 .zs-frame { min-height: 100vh; background: var(--zs-theme-surface-muted); color: var(--zs-theme-text); }
+
+/* ── Staff shell: one blue sidebar grouped by stage (StaffKit.tsx) ─────── */
+.zs-staff-shell { display: flex; min-height: 100vh; }
+.zs-staff-main { flex: 1; min-width: 0; padding: 20px 16px 120px; }
+.zs-staff-topbar { display: none; }
+.zs-staff-sidebar { display: flex; flex-direction: column; gap: 8px; width: 280px; flex-shrink: 0; padding: 20px 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.zs-staff-sidebar__brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px 8px; }
+.zs-staff-sidebar__brand strong { display: block; font-size: 20px; font-weight: 800; color: var(--zs-theme-on-hero); }
+.zs-staff-sidebar__close { display: none; }
+.zs-staff-nav-group { margin-top: 10px; }
+.zs-staff-nav-group .zs-staff-sidebar__caption { margin: 0 8px 4px; }
+.zs-staff-nav-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.zs-staff-sidebar .zs-staff-nav-item { width: 100%; min-width: 0; }
+.zs-staff-sidebar__foot { margin-top: auto; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / 15%); display: grid; gap: 2px; }
+.zs-staff-sidebar__who { margin: 0 8px 6px; font-size: 13px; font-weight: 700; color: var(--zs-theme-on-hero); }
+@media (min-width: 960px) { .zs-staff-main { padding: 28px 36px 120px; } }
+@media (max-width: 959px) {
+  .zs-staff-shell { display: block; }
+  .zs-staff-topbar { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 60; min-height: 56px; padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px; background: var(--zs-theme-hero); color: var(--zs-theme-on-hero); }
+  .zs-staff-topbar strong { font-size: 18px; font-weight: 800; }
+  .zs-staff-topbar__role { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--zs-theme-on-hero-muted); }
+  .zs-staff-topbar__menu, .zs-staff-sidebar__close { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 1.5px solid rgb(255 255 255 / 45%); border-radius: 12px; background: transparent; color: var(--zs-theme-on-hero); cursor: pointer; }
+  .zs-staff-topbar__menu:focus-visible, .zs-staff-sidebar__close:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+  .zs-staff-sidebar { display: none; position: fixed; inset: 0 auto 0 0; z-index: 201; width: min(88vw, 320px); height: 100vh; box-shadow: var(--zs-shadow-4); }
+  .zs-staff-sidebar[data-open] { display: flex; }
+  .zs-staff-main { padding: 16px 14px 120px; }
+}
+
+/* ── Staff home: one card per stage ───────────────────────────────────── */
+.zs-stage-grid { display: grid; gap: 12px; grid-template-columns: 1fr; list-style: none; margin: 0; padding: 0; }
+@media (min-width: 720px) { .zs-stage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .zs-stage-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.zs-stage-card { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.zs-stage-card__step { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--zs-theme-primary); color: var(--zs-theme-on-primary); font-size: 13px; font-weight: 800; }
+.zs-stage-card__count { margin: 0; font-size: 34px; font-weight: 800; line-height: 1; color: var(--zs-theme-title); }
+.zs-stage-card__label { margin: 0; font-size: 13px; color: var(--zs-theme-muted); }
+.zs-stage-card .zs-btn { margin-top: auto; }
+.zs-stage-card[data-attention] { border-color: var(--zs-color-warning-text); }
+
+/* ── Staff form pattern: step header, helper, inline errors, fixed bar ─── */
+.zs-staff-form { display: grid; gap: 14px; padding-bottom: 0; }
+.zs-staff-form__head { display: grid; gap: 4px; }
+.zs-staff-form__helper { margin: 0; font-size: 14px; color: var(--zs-theme-muted); max-width: 640px; }
+.zs-field[data-invalid] input, .zs-field[data-invalid] select, .zs-field[data-invalid] textarea { border-color: var(--zs-color-danger-text); }
+.zs-field__error { font-size: 13px; font-weight: 700; color: var(--zs-color-danger-text); }
+.zs-action-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 4px -14px 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--zs-theme-surface); border-top: 1px solid var(--zs-color-border); border-radius: 0 0 14px 14px; }
+
+/* ── Staff targets: every control in the staff shell is at least 44px ─── */
+.zs-staff-shell button:not(.zs-unread-dot), .zs-staff-shell select, .zs-staff-shell input:not([type="checkbox"]):not([type="radio"]), .zs-staff-shell [role="tab"], .zs-staff-shell a.zs-btn { min-height: 44px; }
+.zs-staff-shell input[type="checkbox"], .zs-staff-shell input[type="radio"] { width: 20px; height: 20px; }
+.zs-staff-shell table button { min-width: 44px; }
+
+/* Care coordination: queue beside the case on wide screens. */
+.zs-care-layout { display: grid; gap: 14px; }
+@media (min-width: 1200px) { .zs-care-layout { grid-template-columns: 380px minmax(0, 1fr); align-items: start; } }
+.zs-care-facts { display: grid; gap: 10px; margin: 10px 0 0; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.zs-care-facts div { padding: 10px; border-radius: 12px; background: var(--zs-theme-surface); }
+.zs-care-facts dt { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--zs-theme-muted); }
+.zs-care-facts dd { margin: 4px 0 0; font-size: 14px; }
+.zs-list-row[data-selected] { background: var(--zs-theme-primary-soft); }
+
+/* Staff sign-in and two-step screens: one blue card, 44px controls. */
+.zs-auth-shell { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 16px; background: var(--zs-theme-surface-muted); color: var(--zs-theme-text); }
+.zs-auth-card, .zs-auth-shell > form, .zs-auth-shell > section, .zs-auth-shell > div { width: 100%; max-width: 440px; }
+.zs-auth-card { padding: 28px; }
+.zs-auth-shell input:not([type="checkbox"]):not([type="radio"]), .zs-auth-shell button { min-height: 44px; }
+.zs-auth-shell input:focus-visible, .zs-auth-shell button:focus-visible { outline: 3px solid var(--zs-theme-focus); outline-offset: 2px; }
+.zs-portal .zs-segmented [role="tab"][aria-selected="true"] { background: var(--zs-theme-primary); color: var(--zs-theme-on-primary); }

@@ -1,10 +1,9 @@
+import type { ComponentProps } from "react";
 import StaffWorkspace from "./StaffWorkspace";
 
-interface AdminDashboardProps {
-  onBack: () => void;
-  onSessionChange?: (user: { id: string; email: string; displayName: string; role: "admin" | "researcher" | "client" } | null) => void;
-}
+type AdminDashboardProps = Omit<ComponentProps<typeof StaffWorkspace>, "role">;
 
-export default function AdminDashboard({ onBack, onSessionChange }: AdminDashboardProps) {
-  return <StaffWorkspace role="admin" onBack={onBack} onSessionChange={onSessionChange} />;
+/** The admin workspace; section, focus and case come from a deep link. */
+export default function AdminDashboard(props: AdminDashboardProps) {
+  return <StaffWorkspace role="admin" {...props} />;
 }

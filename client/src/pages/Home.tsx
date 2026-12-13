@@ -20,6 +20,8 @@ import StaffIntakeFlow from "../components/StaffIntakeFlow";
 import ReferralsDispatch from "../components/ReferralsDispatch";
 import CareCoordinationPortal from "../components/CareCoordinationPortal";
 import SpecialistDashboard from "../components/SpecialistDashboard";
+import StaffHome from "../components/staff/StaffHome";
+import { StaffShell } from "../components/staff/StaffKit";
 import GuidedAccess from "../components/GuidedAccess";
 import providersData from "../data/providers.json";
 import { announce, useDialogA11y, useScreenChangeFocus } from "../lib/a11y";
@@ -263,7 +265,7 @@ const SCREEN_TITLES: Partial<Record<Screen, string>> = {
   "intake-form": "Intake form", "admin-dashboard": "Admin workspace", "researcher-analytics": "Research workspace", "referral-history": "My referrals",
   "client-profile": "Profile", "client-directory": "Client directory", "county-directory": "County resource directory", "emergency-directory": "Emergency resources",
   notifications: "Notifications", "referral-destination": "Referral destination", "role-portal": "Choose a workspace", "staff-intake": "Staff intake",
-  "referrals-dispatch": "Referrals dispatch", "care-coordination": "Care coordination", "specialist-dashboard": "Specialist dashboard", "guided-entry": "Guided start",
+  "referrals-dispatch": "Referrals dispatch", "care-coordination": "Care coordination", "specialist-dashboard": "Handoffs", "guided-entry": "Guided start", "staff-home": "Staff home",
 };
 
 /** Spanish labels for the Get Help needs; the English value is what the API stores. */
@@ -534,7 +536,7 @@ export default function Home() {
   }, [screen]);
 
   useEffect(() => {
-    const staffWorkspace = screen === "admin-dashboard" || screen === "researcher-analytics" || screen === "role-portal" || screen === "staff-intake" || screen === "referrals-dispatch" || screen === "care-coordination" || screen === "specialist-dashboard";
+    const staffWorkspace = screen === "staff-home" || screen === "admin-dashboard" || screen === "researcher-analytics" || screen === "role-portal" || screen === "staff-intake" || screen === "referrals-dispatch" || screen === "care-coordination" || screen === "specialist-dashboard";
     const clientWorkspace = !staffWorkspace && screen !== "splash";
     document.body.classList.toggle("zipshift-client-shell", clientWorkspace);
     return () => document.body.classList.remove("zipshift-client-shell");
@@ -1096,6 +1098,20 @@ export default function Home() {
     </div>
   );
 
+  /**
+   * Staff screens: the blue StaffShell with the stage-grouped sidebar once a
+   * staff member is signed in; before that, the screen's own sign-in.
+   */
+  const staffAccountLabel = sessionUser?.role === "admin" ? "Admin" : "Staff";
+  const staffFrame = (content: ReactNode) => staffSignedIn ? (
+    <div key={screen} className="zs-screen" style={{ fontSize }}>
+      <StaffShell ctx={navContext} language={language} current={currentRoute} onNavigate={openRoute} onPublicSite={() => navigate("home")} displayName={sessionUser?.displayName} roleLabel={staffAccountLabel}>
+        <main id="main-content" tabIndex={-1}>{content}</main>
+      </StaffShell>
+    </div>
+  ) : <div key={screen} className="zs-screen zs-scope-blue">{content}</div>;
+  const workspaceProps = { onSignedIn: () => { if (!routeParams?.section) navigate("staff-home"); }, section: routeParams?.section, focus: routeParams?.focus, caseId: routeParams?.caseId, caseNumber: routeParams?.caseNumber, participantId: routeParams?.participantId, embedded: staffSignedIn };
+
   if (screen === "splash") {
     return <BrandedSplash tagline={language === "es" ? "Busque. Conecte. Actúe." : "Navigate. Connect. Act."} status={language === "es" ? "Cargando ZipShift Navigator" : "Loading ZipShift Navigator"} />;
   }
@@ -1277,7 +1293,7 @@ export default function Home() {
         </div>
         </main>
         <RenderSlot render={BottomNav} />
-        {quickGuideOpen && <ClientQuickGuideModal providers={guideProviders} language={language} onClose={() => setQuickGuideOpen(false)} onOpenDirectory={() => { setQuickGuideOpen(false); navigate("county-directory"); }} />}{landingConsent && <div className="fixed inset-0 z-[450] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="landing-consent-title" ref={consentDialogRef}><section className="zs-dialog-panel w-full max-w-xl rounded-t-3xl bg-white p-6 text-[var(--zs-theme-text)] shadow-2xl sm:rounded-3xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.16em] text-brand">{landingConsent === "privacy" ? (language === "es" ? "Privacidad primero" : "Privacy first") : (language === "es" ? "Participación informada" : "Informed participation")}</p><h2 id="landing-consent-title" className="mt-1 text-2xl font-black">{landingConsent === "privacy" ? (language === "es" ? "Revisa la privacidad antes de continuar" : "Review privacy before continuing") : (language === "es" ? "Elige tu portal de consentimiento" : "Choose your consent portal")}</h2></div><button type="button" onClick={() => setLandingConsent(null)} className="rounded-lg border border-slate-200 p-2 text-slate-500" aria-label={language === "es" ? "Cerrar" : "Close consent popup"}><X size={18} aria-hidden="true" /></button></div>{landingConsent === "privacy" ? <><p className="mt-4 text-sm leading-6 text-slate-600">{language === "es" ? "ZipShift usa la información mínima necesaria para conectar a las personas con recursos. El consentimiento de servicios y el consentimiento de investigación son decisiones separadas." : "ZipShift uses the minimum information needed to connect people with resources. Service consent and research consent are separate decisions."}</p><div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => { setLandingConsent(null); navigate("privacy"); }} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700">{language === "es" ? "Leer política" : "Read privacy policy"}</button><button type="button" onClick={() => routeConsentAudience(sessionUser?.role === "admin" ? "admin" : sessionUser?.role === "researcher" ? "researcher" : sessionUser?.role === "client" ? "client" : "client")} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white">{language === "es" ? "Continuar al portal" : "Continue to portal"}</button></div></> : <><p className="mt-4 text-sm leading-6 text-slate-600">{language === "es" ? "Clientes revisan las opciones en su perfil. El personal, investigadores y administradores deben entrar a su espacio protegido." : "Clients review options in their profile. Staff, researchers, and administrators enter their protected workspace."}</p><div className="mt-5 grid gap-2 sm:grid-cols-2"><button type="button" onClick={() => routeConsentAudience("client")} className="rounded-lg border border-[var(--zs-color-border)] bg-[var(--zs-theme-primary-soft)] px-4 py-3 text-left text-sm font-bold text-brand-strong">{language === "es" ? "Cliente / participante" : "Client / participant"}<span className="mt-1 block text-xs font-normal text-slate-500">{language === "es" ? "Revisar el consentimiento" : "Review client consent"}</span></button><button type="button" onClick={() => routeConsentAudience("staff")} className="rounded-lg border border-slate-200 px-4 py-3 text-left text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Equipo de atención / personal" : "Care team / staff"}<span className="mt-1 block text-xs font-normal text-slate-500">{language === "es" ? "Acceso para el personal" : "Open staff sign-in and portal"}</span></button><button type="button" onClick={() => routeConsentAudience("researcher")} className="rounded-lg border border-slate-200 px-4 py-3 text-left text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Investigador" : "Researcher"}<span className="mt-1 block text-xs font-normal text-slate-500">{language === "es" ? "Acceso para investigadores" : "Open researcher sign-in"}</span></button><button type="button" onClick={() => routeConsentAudience("admin")} className="rounded-lg border border-slate-200 px-4 py-3 text-left text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Administrador" : "Administrator"}<span className="mt-1 block text-xs font-normal text-slate-500">{language === "es" ? "Acceso protegido de administración" : "Open protected admin access"}</span></button></div></>}</section></div>}
+        {quickGuideOpen && <ClientQuickGuideModal providers={guideProviders} language={language} onClose={() => setQuickGuideOpen(false)} onOpenDirectory={() => { setQuickGuideOpen(false); navigate("county-directory"); }} />}{landingConsent && <div className="fixed inset-0 z-[450] flex items-end justify-center bg-[var(--zs-color-overlay)] p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="landing-consent-title" ref={consentDialogRef}><section className="zs-dialog-panel w-full max-w-xl rounded-t-3xl bg-[var(--zs-theme-surface)] p-6 text-[var(--zs-theme-text)] shadow-2xl sm:rounded-3xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.16em] text-brand">{landingConsent === "privacy" ? (language === "es" ? "Privacidad primero" : "Privacy first") : (language === "es" ? "Participación informada" : "Informed participation")}</p><h2 id="landing-consent-title" className="mt-1 text-2xl font-black">{landingConsent === "privacy" ? (language === "es" ? "Revisa la privacidad antes de continuar" : "Review privacy before continuing") : (language === "es" ? "Elige tu portal de consentimiento" : "Choose your consent portal")}</h2></div><button type="button" onClick={() => setLandingConsent(null)} className="rounded-lg border border-[var(--zs-color-border)] p-2 text-[var(--zs-theme-muted)]" aria-label={language === "es" ? "Cerrar" : "Close consent popup"}><X size={18} aria-hidden="true" /></button></div>{landingConsent === "privacy" ? <><p className="mt-4 text-sm leading-6 text-[var(--zs-theme-muted)]">{language === "es" ? "ZipShift usa la información mínima necesaria para conectar a las personas con recursos. El consentimiento de servicios y el consentimiento de investigación son decisiones separadas." : "ZipShift uses the minimum information needed to connect people with resources. Service consent and research consent are separate decisions."}</p><div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => { setLandingConsent(null); navigate("privacy"); }} className="rounded-lg border border-[var(--zs-color-border)] px-4 py-2.5 text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Leer política" : "Read privacy policy"}</button><button type="button" onClick={() => routeConsentAudience(sessionUser?.role === "admin" ? "admin" : sessionUser?.role === "researcher" ? "researcher" : sessionUser?.role === "client" ? "client" : "client")} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white">{language === "es" ? "Continuar al portal" : "Continue to portal"}</button></div></> : <><p className="mt-4 text-sm leading-6 text-[var(--zs-theme-muted)]">{language === "es" ? "Clientes revisan las opciones en su perfil. El personal, investigadores y administradores deben entrar a su espacio protegido." : "Clients review options in their profile. Staff, researchers, and administrators enter their protected workspace."}</p><div className="mt-5 grid gap-2 sm:grid-cols-2"><button type="button" onClick={() => routeConsentAudience("client")} className="rounded-lg border border-[var(--zs-color-border)] bg-[var(--zs-theme-primary-soft)] px-4 py-3 text-left text-sm font-bold text-brand-strong">{language === "es" ? "Cliente / participante" : "Client / participant"}<span className="mt-1 block text-xs font-normal text-[var(--zs-theme-muted)]">{language === "es" ? "Revisar el consentimiento" : "Review client consent"}</span></button><button type="button" onClick={() => routeConsentAudience("staff")} className="rounded-lg border border-[var(--zs-color-border)] px-4 py-3 text-left text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Equipo de atención / personal" : "Care team / staff"}<span className="mt-1 block text-xs font-normal text-[var(--zs-theme-muted)]">{language === "es" ? "Acceso para el personal" : "Open staff sign-in and portal"}</span></button><button type="button" onClick={() => routeConsentAudience("researcher")} className="rounded-lg border border-[var(--zs-color-border)] px-4 py-3 text-left text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Investigador" : "Researcher"}<span className="mt-1 block text-xs font-normal text-[var(--zs-theme-muted)]">{language === "es" ? "Acceso para investigadores" : "Open researcher sign-in"}</span></button><button type="button" onClick={() => routeConsentAudience("admin")} className="rounded-lg border border-[var(--zs-color-border)] px-4 py-3 text-left text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Administrador" : "Administrator"}<span className="mt-1 block text-xs font-normal text-[var(--zs-theme-muted)]">{language === "es" ? "Acceso protegido de administración" : "Open protected admin access"}</span></button></div></>}</section></div>}
       </div>
     );
   }
@@ -2287,42 +2303,48 @@ export default function Home() {
   // Admin Dashboard Screen
   if (screen === "admin-dashboard") {
     return (
-      <div key={screen} className="zs-screen"><AdminDashboard
-        onBack={() => setScreen("home")}
+      staffFrame(<AdminDashboard
+        {...workspaceProps}
+        onBack={() => setScreen(staffSignedIn ? "staff-home" : "home")}
         onSessionChange={handleWorkspaceSession}
-      /></div>
+      />)
     );
   }
 
   // Researcher Analytics Screen
   if (screen === "researcher-analytics") {
     return (
-      <div key={screen} className="zs-screen"><ResearcherAnalytics
-        onBack={() => setScreen("home")}
+      staffFrame(<ResearcherAnalytics
+        {...workspaceProps}
+        onBack={() => setScreen(staffSignedIn ? "staff-home" : "home")}
         onSessionChange={handleWorkspaceSession}
-      /></div>
+      />)
     );
   }
 
+  if (screen === "staff-home") {
+    if (!staffSignedIn) return <div key={screen} className="zs-screen"><RolePortal user={sessionUser} onNavigate={(destination) => navigate(destination as Screen)} /></div>;
+    return staffFrame(<StaffHome ctx={navContext} language={language} onOpenRoute={openRoute} />);
+  }
   if (screen === "role-portal") {
-    return <div key={screen} className="zs-screen"><RolePortal user={sessionUser} onNavigate={(destination) => setScreen(destination as Screen)} /></div>;
+    return <div key={screen} className="zs-screen"><RolePortal user={sessionUser} onNavigate={(destination) => navigate(destination as Screen)} /></div>;
   }
   // Identified care workspaces are closed to research-only accounts (the API
   // answers 403); send them to the de-identified research workspace instead.
   if (isResearchOnly(sessionUser) && (screen === "staff-intake" || screen === "referrals-dispatch" || screen === "care-coordination" || screen === "specialist-dashboard")) {
-    return <div key="researcher-analytics" className="zs-screen"><ResearcherAnalytics onBack={() => setScreen("home")} onSessionChange={handleWorkspaceSession} /></div>;
+    return staffFrame(<ResearcherAnalytics {...workspaceProps} onBack={() => setScreen("home")} onSessionChange={handleWorkspaceSession} />);
   }
   if (screen === "staff-intake") {
-    return <div key={screen} className="zs-screen"><StaffIntakeFlow onBack={() => setScreen("role-portal")} onComplete={() => setScreen("referrals-dispatch")} /></div>;
+    return staffFrame(<StaffIntakeFlow onBack={() => setScreen(staffSignedIn ? "staff-home" : "role-portal")} onComplete={() => setScreen("referrals-dispatch")} />);
   }
   if (screen === "referrals-dispatch") {
-    return <div key={screen} className="zs-screen"><ReferralsDispatch onBack={() => setScreen("role-portal")} onNewReferral={() => setScreen("staff-intake")} onNotifications={() => setScreen("notifications")} /></div>;
+    return staffFrame(<ReferralsDispatch onBack={() => setScreen(staffSignedIn ? "staff-home" : "role-portal")} onNewReferral={() => setScreen("staff-intake")} onNotifications={() => setScreen("notifications")} />);
   }
   if (screen === "care-coordination") {
-    return <div key={screen} className="zs-screen"><CareCoordinationPortal onBack={() => setScreen("role-portal")} /></div>;
+    return staffFrame(<CareCoordinationPortal onBack={() => setScreen(staffSignedIn ? "staff-home" : "role-portal")} deepLink={{ caseNumber: routeParams?.caseNumber, focus: routeParams?.focus, documentId: routeParams?.documentId, fileId: routeParams?.fileId, handoffId: routeParams?.handoffId }} />);
   }
   if (screen === "specialist-dashboard") {
-    return <div key={screen} className="zs-screen"><SpecialistDashboard onBack={() => setScreen("role-portal")} onOpenPortal={() => setScreen("care-coordination")} /></div>;
+    return staffFrame(<SpecialistDashboard focus={routeParams?.focus} onOpenRoute={openRoute} onBack={() => setScreen(staffSignedIn ? "staff-home" : "role-portal")} onOpenPortal={() => setScreen("care-coordination")} />);
   }
   if (screen === "client-profile") {
     return screenFrame(<ClientProfile

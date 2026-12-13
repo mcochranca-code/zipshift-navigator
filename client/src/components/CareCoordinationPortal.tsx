@@ -1,5 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, ClipboardSignature, FileCheck2, FilePlus2, Handshake, HeartHandshake, RefreshCw, Send, ShieldCheck, UsersRound } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { CheckCircle2, ClipboardSignature, RefreshCw } from "lucide-react";
+import { Badge, Button, Card, List, ListRow, Notice, SectionHeader, StatePanel } from "./kit/Kit";
+import { StaffField, StaffForm, StaffPageHeader } from "./staff/StaffKit";
+import type { RouteFocus } from "../lib/routes";
 import IntakePacketLibrary from "./IntakePacketLibrary";
 import HandoffsPanel from "./HandoffsPanel";
 import LongitudinalMilestonePanel from "./LongitudinalMilestonePanel";
@@ -40,39 +43,239 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return parsed as T;
 }
 
-export default function CareCoordinationPortal({ onBack }: { onBack: () => void }) {
+export type CareDeepLink = { caseNumber?: string; focus?: RouteFocus; documentId?: string; fileId?: string; handoffId?: string };
+
+/** Which section a deep link lands on. */
+export function careSectionFor(focus?: RouteFocus): "documents" | "files" | "handoffs" | "milestones" | null {
+  if (focus === "documents") return "documents";
+  if (focus === "files") return "files";
+  if (focus === "handoffs") return "handoffs";
+  if (focus === "milestones" || focus === "tasks") return "milestones";
+  return null;
+}
+
+export default function CareCoordinationPortal({ onBack, deepLink }: { onBack: () => void; deepLink?: CareDeepLink }) {
   const [team, setTeam] = useState<Team>("care_coordinator");
   const [cases, setCases] = useState<CareCase[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [query, setQuery] = useState("");
   const [documentForm, setDocumentForm] = useState({ documentType: "care_consent", title: "Care coordination consent", requiredRole: "", fields: "{\n  \"clientAgreedToCoordination\": false,\n  \"preferredLanguage\": \"English\",\n  \"contactPermission\": false\n}" });
+  const [documentErrors, setDocumentErrors] = useState<{ title?: string; fields?: string }>({});
   const [signatureForm, setSignatureForm] = useState({ signerName: "", signerRole: "", consentText: "I confirm that I reviewed this document with the client or authorized participant, explained the care coordination purpose, and recorded the response accurately." });
+  const [signatureErrors, setSignatureErrors] = useState<{ signerName?: string; signerRole?: string }>({});
   const [handoffForm, setHandoffForm] = useState({ toTeam: "medical_specialist" as Team, note: "" });
+  const [handoffErrors, setHandoffErrors] = useState<{ note?: string }>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [deepLinkMissing, setDeepLinkMissing] = useState(false);
+  const linkedCase = useRef<string>("");
+  const sectionRefs = { documents: useRef<HTMLDivElement>(null), files: useRef<HTMLDivElement>(null), handoffs: useRef<HTMLDivElement>(null), milestones: useRef<HTMLDivElement>(null) };
+  const targetSection = careSectionFor(deepLink?.focus);
 
-  const selectedCase = useMemo(() => cases.find((item) => item.id === selectedId) || null, [cases, selectedId]);
   const visibleCases = useMemo(() => { const normalized = query.trim().toLowerCase(); return cases.filter((item) => `${item.caseNumber} ${item.clientName} ${item.serviceCategory} ${item.latestToTeam || ""}`.toLowerCase().includes(normalized)); }, [cases, query]);
-  const loadQueue = async () => { setLoading(true); setError(""); try { const result = await requestJson<{ cases: CareCase[] }>(`/api/care-portal/queue?team=${team}`); setCases(result.cases); setSelectedId((current) => result.cases.some((item) => item.id === current) ? current : result.cases[0]?.id || ""); } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Unable to load the care queue."); } finally { setLoading(false); } };
-  const loadCase = async (caseId: string) => { if (!caseId) { setDetail(null); return; } try { setDetail(await requestJson<CaseDetail>(`/api/care-portal/cases/${caseId}`)); } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Unable to open the care record."); } };
-  useEffect(() => { void loadQueue(); }, [team]);
+  const loadQueue = async (forTeam: Team = team) => { setLoading(true); setError(""); try { const result = await requestJson<{ cases: CareCase[] }>(`/api/care-portal/queue?team=${forTeam}`); setCases(result.cases); setSelectedId((current) => result.cases.some((item) => item.id === current) ? current : result.cases[0]?.id || ""); return result.cases; } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "The care queue could not load."); return []; } finally { setLoading(false); } };
+  const loadCase = async (caseId: string) => { if (!caseId) { setDetail(null); return; } try { setDetail(await requestJson<CaseDetail>(`/api/care-portal/cases/${caseId}`)); } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "The care record could not open."); } };
+
+  // Deep link: find the case by number, trying the current team first and then the others.
+  const searching = useRef(false);
+  const skipTeamLoad = useRef(false);
+  useEffect(() => {
+    const wanted = deepLink?.caseNumber;
+    if (!wanted || linkedCase.current === wanted) return;
+    linkedCase.current = wanted;
+    searching.current = true;
+    void (async () => {
+      const order = [team, ...teams.map((item) => item.id).filter((id) => id !== team)];
+      for (const candidate of order) {
+        let result: CareCase[] = [];
+        try { result = (await requestJson<{ cases: CareCase[] }>(`/api/care-portal/queue?team=${candidate}`)).cases; } catch { continue; }
+        const match = result.find((item) => item.caseNumber === wanted);
+        if (match) {
+          if (candidate !== team) { skipTeamLoad.current = true; setTeam(candidate); }
+          setCases(result); setSelectedId(match.id); setLoading(false); searching.current = false; return;
+        }
+      }
+      searching.current = false;
+      setDeepLinkMissing(true);
+      await loadQueue();
+    })();
+  }, [deepLink?.caseNumber]);
+  useEffect(() => {
+    if (searching.current) return;
+    if (skipTeamLoad.current) { skipTeamLoad.current = false; return; }
+    void loadQueue(team);
+  }, [team]);
   useEffect(() => { void loadCase(selectedId); }, [selectedId]);
+  useEffect(() => {
+    if (!detail || !targetSection || detail.case.caseNumber !== deepLink?.caseNumber) return;
+    const node = sectionRefs[targetSection].current;
+    node?.scrollIntoView?.({ block: "start" });
+    (node?.querySelector("h2, h3") as HTMLElement | null)?.focus?.();
+  }, [detail?.case.id, targetSection]);
 
-  const createDocument = async (event: React.FormEvent) => { event.preventDefault(); if (!selectedId) return; setSaving(true); setError(""); try { const body = JSON.parse(documentForm.fields) as Record<string, unknown>; await requestJson(`/api/care-portal/cases/${selectedId}/documents`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentType: documentForm.documentType, title: documentForm.title, requiredRole: documentForm.requiredRole || null, body }) }); setMessage("Form created as a draft."); await loadCase(selectedId); await loadQueue(); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Form fields must contain valid JSON."); } finally { setSaving(false); } };
-  const signDocument = async (documentId: string) => { setSaving(true); setError(""); try { await requestJson(`/api/care-portal/documents/${documentId}/signatures`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(signatureForm) }); setMessage("Document signed and added to the case audit trail."); await loadCase(selectedId); await loadQueue(); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Unable to sign the document."); } finally { setSaving(false); } };
-  const sendHandoff = async (event: React.FormEvent) => { event.preventDefault(); if (!selectedId) return; setSaving(true); setError(""); try { await requestJson(`/api/care-portal/cases/${selectedId}/handoffs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fromTeam: team, ...handoffForm }) }); setMessage(`Handoff sent to ${teamLabel(handoffForm.toTeam)}.`); setHandoffForm({ ...handoffForm, note: "" }); await loadCase(selectedId); await loadQueue(); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Unable to send the handoff."); } finally { setSaving(false); } };
-  const updateHandoff = async (handoffId: string, status: "accepted" | "declined") => { setSaving(true); try { await requestJson(`/api/care-portal/handoffs/${handoffId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) }); setMessage(`Handoff ${status}.`); await loadCase(selectedId); await loadQueue(); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Unable to update the handoff."); } finally { setSaving(false); } };
+  const linkedDocument = deepLink?.documentId && detail ? detail.documents.find((item) => item.id === deepLink.documentId && !detail.signatures.some((signature) => signature.documentId === item.id)) : undefined;
 
-  return <main className="min-h-screen bg-[var(--zs-theme-surface-muted)] px-4 py-5 text-[var(--zs-theme-text)] md:px-8" aria-labelledby="care-portal-title"><header className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-3"><button type="button" onClick={onBack} aria-label="Back to portal" className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 shadow-sm hover:border-brand"><ArrowLeft size={18} /></button><div><p className="text-xs font-black uppercase tracking-[.18em] text-[var(--zs-theme-primary-strong)]">CARE COORDINATION PORTAL</p><h1 id="care-portal-title" className="mt-1 text-2xl font-black tracking-tight md:text-3xl">Forms, consent & warm handoffs</h1><p className="mt-1 text-sm text-slate-500">One coordinated episode across SUD, medical, behavioral health, peer support, and residential care.</p></div></div><div className="flex items-center gap-2 rounded-full border border-[var(--zs-color-border)] bg-[var(--zs-theme-primary-soft)] px-3 py-2 text-xs font-bold text-[var(--zs-theme-primary-strong)]"><ShieldCheck size={15} /> Protected care-team workspace</div></header>
-    {message && <div className="mx-auto mt-5 max-w-[1480px] rounded-xl border border-[var(--zs-color-border)] bg-[var(--zs-theme-primary-soft)] px-4 py-3 text-sm font-semibold text-[var(--zs-theme-primary-strong)]" role="status"><CheckCircle2 className="mr-2 inline" size={16} />{message}</div>}{error && <div className="mx-auto mt-5 max-w-[1480px] rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700" role="alert">{error}</div>}
-    <section className="mx-auto mt-6 grid max-w-[1480px] gap-3 md:grid-cols-2 xl:grid-cols-4"><div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-black uppercase tracking-wide text-slate-500">Open episode queue</p><p className="mt-2 text-3xl font-black">{cases.length}</p><p className="mt-1 text-xs text-slate-500">Cases available to the selected team</p></div><div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-black uppercase tracking-wide text-slate-500">Needs signature</p><p className="mt-2 text-3xl font-black">{cases.filter((item) => item.documentCount > item.signedDocumentCount).length}</p><p className="mt-1 text-xs text-slate-500">Forms with outstanding acknowledgement</p></div><div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-black uppercase tracking-wide text-slate-500">Receiving teams</p><p className="mt-2 text-3xl font-black">{new Set(cases.map((item) => item.latestToTeam).filter(Boolean)).size}</p><p className="mt-1 text-xs text-slate-500">Active cross-team destinations</p></div><div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-black uppercase tracking-wide text-slate-500">Audit posture</p><p className="mt-2 flex items-center gap-2 text-xl font-black text-[var(--zs-color-success-text)]"><FileCheck2 size={20} /> Logged</p><p className="mt-1 text-xs text-slate-500">Creation, signing, and handoff events</p></div></section>
-    <section className="mx-auto mt-6 max-w-[1480px] rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><UsersRound size={18} className="text-brand" /><h2 className="font-black">Working team</h2></div><div className="flex flex-wrap items-center gap-2"><select value={team} onChange={(event) => setTeam(event.target.value as Team)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold" aria-label="Select specialist team">{teams.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select><button type="button" onClick={() => void loadQueue()} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 hover:border-brand"><RefreshCw size={15} />Refresh</button></div></div><p className="mt-2 text-sm text-slate-500">{teams.find((item) => item.id === team)?.description}</p></section>
-    <div className="mx-auto mt-6 grid max-w-[1480px] gap-6 xl:grid-cols-[390px_1fr]"><section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between gap-2"><h2 className="font-black">Care queue</h2><span className="rounded-full bg-[var(--zs-theme-primary-soft)] px-2 py-1 text-xs font-bold text-[var(--zs-theme-primary-strong)]">{visibleCases.length}</span></div><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search case, client, or service" className="mt-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-brand" aria-label="Search care queue" /><div className="mt-3 space-y-2">{loading ? <SkeletonList rows={4} label="Loading care queue…" /> : visibleCases.length ? visibleCases.map((item) => <button type="button" key={item.id} onClick={() => setSelectedId(item.id)} className={`w-full rounded-xl border p-3 text-left transition ${selectedId === item.id ? "border-brand bg-[var(--zs-theme-primary-soft)]" : "border-slate-200 hover:border-[var(--zs-theme-control-border)]"}`}><div className="flex items-start justify-between gap-2"><div><p className="font-mono text-xs font-bold text-[var(--zs-theme-primary-strong)]">{item.caseNumber}</p><p className="mt-1 font-bold">{item.clientName}</p><p className="mt-1 text-xs text-slate-500">{item.serviceCategory} · {formatDate(item.updatedAt)}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-black uppercase ${item.priority === "urgent" ? "bg-rose-100 text-rose-700" : item.priority === "high" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{item.priority}</span></div><div className="mt-2 flex gap-3 text-[11px] font-semibold text-slate-500"><span>{item.documentCount} forms</span><span>{item.signedDocumentCount} signed</span>{item.latestToTeam && <span>To {teamLabel(item.latestToTeam)}</span>}</div></button>) : <p className="rounded-xl border border-dashed border-slate-200 p-5 text-sm text-slate-500">No open cases in this team queue.</p>}</div></section>
-      <section className="space-y-5">{detail ? <><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-mono text-xs font-black text-[var(--zs-theme-primary-strong)]">{detail.case.caseNumber}</p><h2 className="mt-1 text-xl font-black">{detail.case.clientName}</h2><p className="mt-1 text-sm text-slate-500">{detail.case.serviceCategory} · {detail.case.priority} priority · {detail.case.status.replaceAll("_", " ")}</p></div><div className="rounded-xl bg-slate-50 px-3 py-2 text-right text-xs"><p className="font-black uppercase tracking-wide text-slate-500">Current destination</p><p className="mt-1 font-bold">{detail.handoffs[0] ? teamLabel(detail.handoffs[0].toTeam) : "Intake review"}</p></div></div><div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] font-black uppercase text-slate-500">Situation</p><p className="mt-1 text-sm">{String(detail.case.intake.situation || "Not recorded")}</p></div><div className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] font-black uppercase text-slate-500">Need</p><p className="mt-1 text-sm">{Array.isArray(detail.case.intake.needs) ? detail.case.intake.needs.join(", ") : String(detail.case.serviceCategory)}</p></div><div className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] font-black uppercase text-slate-500">Barrier</p><p className="mt-1 text-sm">{String((detail.case.intake.handoff as any)?.failureReason || "Not recorded")}</p></div></div></div><LongitudinalMilestonePanel caseId={selectedId} team={team} onMessage={setMessage} onError={setError} /><IntakePacketLibrary caseId={selectedId} onMessage={setMessage} onError={setError} /><HandoffsPanel caseId={selectedId} onMessage={setMessage} onError={setError} />
-        <div className="grid gap-5 lg:grid-cols-2"><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center gap-2"><ClipboardSignature size={18} className="text-brand" /><h3 className="font-black">Forms & document signing</h3></div><div className="mt-3 space-y-3">{detail.documents.map((document) => { const signed = detail.signatures.some((signature) => signature.documentId === document.id); return <div key={document.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3"><div className="flex items-start justify-between gap-2"><div><p className="font-bold">{document.title}</p><p className="mt-1 text-xs text-slate-500">{document.documentType.replaceAll("_", " ")} · {signed ? "Signed" : document.status}</p></div>{signed ? <CheckCircle2 className="text-[var(--zs-color-success-text)]" size={18} /> : <button type="button" disabled={saving} onClick={() => void signDocument(document.id)} className="rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white">Sign / acknowledge</button>}</div>{signed && <p className="mt-2 text-xs text-slate-600">{detail.signatures.find((signature) => signature.documentId === document.id)?.signerName} · {formatDate(detail.signatures.find((signature) => signature.documentId === document.id)?.signedAt || 0)}</p>}</div>; })}{!detail.documents.length && <p className="text-sm text-slate-500">No forms created for this episode yet.</p>}</div><form onSubmit={createDocument} className="mt-4 border-t border-slate-100 pt-4"><div className="flex items-center gap-2"><FilePlus2 size={16} className="text-brand" /><p className="font-black">Create a form</p></div><div className="mt-3 grid gap-2"><select value={documentForm.documentType} onChange={(event) => setDocumentForm({ ...documentForm, documentType: event.target.value })} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">{documentTypes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select><input required value={documentForm.title} onChange={(event) => setDocumentForm({ ...documentForm, title: event.target.value })} placeholder="Form title" className="rounded-lg border border-slate-200 px-3 py-2 text-sm" /><textarea required rows={5} value={documentForm.fields} onChange={(event) => setDocumentForm({ ...documentForm, fields: event.target.value })} className="rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs" aria-label="Structured form fields JSON" /><button disabled={saving} className="inline-flex w-fit items-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-bold text-white disabled:opacity-60"><FilePlus2 size={15} />Create draft form</button></div></form><div className="mt-4 border-t border-slate-100 pt-4"><p className="font-black">Signer acknowledgement</p><p className="mt-1 text-xs text-slate-500">This records a typed care-team acknowledgement in the audit trail; add an external e-signature provider if a legally binding signature workflow is required.</p><div className="mt-2 grid gap-2"><input value={signatureForm.signerName} onChange={(event) => setSignatureForm({ ...signatureForm, signerName: event.target.value })} placeholder="Signer name" className="rounded-lg border border-slate-200 px-3 py-2 text-sm" /><input value={signatureForm.signerRole} onChange={(event) => setSignatureForm({ ...signatureForm, signerRole: event.target.value })} placeholder="Signer role" className="rounded-lg border border-slate-200 px-3 py-2 text-sm" /><textarea value={signatureForm.consentText} onChange={(event) => setSignatureForm({ ...signatureForm, consentText: event.target.value })} rows={3} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" /></div></div></div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center gap-2"><Handshake size={18} className="text-brand" /><h3 className="font-black">Cross-team warm handoff</h3></div><p className="mt-1 text-sm text-slate-500">Send only the care coordination context needed by the receiving team.</p><form onSubmit={sendHandoff} className="mt-4 grid gap-2"><label className="text-xs font-bold text-slate-600">Receiving team<select value={handoffForm.toTeam} onChange={(event) => setHandoffForm({ ...handoffForm, toTeam: event.target.value as Team })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">{teams.filter((item) => item.id !== team).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><textarea value={handoffForm.note} onChange={(event) => setHandoffForm({ ...handoffForm, note: event.target.value })} rows={4} placeholder="What does the receiving team need to know?" className="rounded-lg border border-slate-200 px-3 py-2 text-sm" /><button disabled={saving} className="inline-flex w-fit items-center gap-2 rounded-lg bg-[var(--zs-theme-text)] px-3 py-2 text-sm font-bold text-white disabled:opacity-60"><Send size={15} />Send warm handoff</button></form><div className="mt-5 border-t border-slate-100 pt-4"><p className="font-black">Handoff history</p><div className="mt-2 space-y-2">{detail.handoffs.map((handoff) => <div key={handoff.id} className="rounded-lg bg-slate-50 p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><p><strong>{teamLabel(handoff.fromTeam)}</strong> → <strong>{teamLabel(handoff.toTeam)}</strong></p><span className="rounded-full bg-white px-2 py-1 text-[11px] font-bold capitalize">{handoff.status}</span></div><p className="mt-1 text-xs text-slate-500">{handoff.note || "No note"} · {formatDate(handoff.createdAt)}</p>{handoff.status === "pending" && handoff.toTeam === team && <div className="mt-2 flex gap-2"><button type="button" disabled={saving} onClick={() => void updateHandoff(handoff.id, "accepted")} className="rounded-lg bg-[var(--zs-color-success-text)] px-2 py-1 text-xs font-bold text-white">Accept</button><button type="button" disabled={saving} onClick={() => void updateHandoff(handoff.id, "declined")} className="rounded-lg border border-rose-200 px-2 py-1 text-xs font-bold text-rose-700">Decline</button></div>}</div>)}{!detail.handoffs.length && <p className="text-sm text-slate-500">No handoffs yet.</p>}</div></div></div></div></> : <div className="flex min-h-[480px] items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500"><div><HeartHandshake className="mx-auto mb-3 text-brand" size={28} /><p className="font-bold">Select an open episode to begin.</p><p className="mt-1">Complete consent forms, add a signature acknowledgement, or send a warm handoff.</p></div></div>}</section></div>
-  </main>;
+  const createDocument = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!selectedId) return;
+    const errors: typeof documentErrors = {};
+    if (!documentForm.title.trim()) errors.title = "Give the form a title.";
+    let body: Record<string, unknown> = {};
+    try { body = JSON.parse(documentForm.fields) as Record<string, unknown>; } catch { errors.fields = "The fields must be valid JSON, for example {\"contactPermission\": true}."; }
+    setDocumentErrors(errors); if (Object.keys(errors).length) return;
+    setSaving(true); setError("");
+    try { await requestJson(`/api/care-portal/cases/${selectedId}/documents`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentType: documentForm.documentType, title: documentForm.title, requiredRole: documentForm.requiredRole || null, body }) }); setMessage("Form saved as a draft."); await loadCase(selectedId); await loadQueue(); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "The form could not be saved."); } finally { setSaving(false); }
+  };
+  const signDocument = async (documentId: string) => {
+    const errors: typeof signatureErrors = {};
+    if (signatureForm.signerName.trim().length < 2) errors.signerName = "Enter who is signing.";
+    if (signatureForm.signerRole.trim().length < 2) errors.signerRole = "Enter the signer's role.";
+    setSignatureErrors(errors); if (Object.keys(errors).length) { document.getElementById("staff-field-signerName")?.focus(); return; }
+    setSaving(true); setError("");
+    try { await requestJson(`/api/care-portal/documents/${documentId}/signatures`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(signatureForm) }); setMessage("Signed and added to the case audit trail."); await loadCase(selectedId); await loadQueue(); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "The document could not be signed."); } finally { setSaving(false); }
+  };
+  const sendHandoff = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!selectedId) return;
+    const errors: typeof handoffErrors = {};
+    if (handoffForm.note.trim().length < 5) errors.note = "Tell the receiving team what they need to know (a sentence is enough).";
+    setHandoffErrors(errors); if (Object.keys(errors).length) return;
+    setSaving(true); setError("");
+    try { await requestJson(`/api/care-portal/cases/${selectedId}/handoffs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fromTeam: team, ...handoffForm }) }); setMessage(`Handoff sent to ${teamLabel(handoffForm.toTeam)}.`); setHandoffForm({ ...handoffForm, note: "" }); await loadCase(selectedId); await loadQueue(); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "The handoff could not be sent."); } finally { setSaving(false); }
+  };
+  const updateHandoff = async (handoffId: string, status: "accepted" | "declined") => { setSaving(true); try { await requestJson(`/api/care-portal/handoffs/${handoffId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) }); setMessage(`Handoff ${status}.`); await loadCase(selectedId); await loadQueue(); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "The handoff could not be updated."); } finally { setSaving(false); } };
+
+  const needsSignature = cases.filter((item) => item.documentCount > item.signedDocumentCount).length;
+  const deep = (section: keyof typeof sectionRefs) => targetSection === section && detail?.case.caseNumber === deepLink?.caseNumber ? true : undefined;
+
+  return (
+    <div className="zs-stack" aria-labelledby="care-portal-title">
+      <StaffPageHeader
+        id="care-portal-title"
+        eyebrow="Stages 2–4 · Consent, handoff, follow-up"
+        title="Care coordination"
+        subtitle="Pick a case, collect consent and signatures, then send a warm handoff. Everything is logged to the case."
+        actions={<><Button tone="ghost" size="sm" onClick={onBack}>Back</Button><Button tone="secondary" size="sm" onClick={() => void loadQueue()}><RefreshCw size={16} aria-hidden="true" /> Refresh</Button></>}
+      />
+      {message ? <Notice tone="success">{message}</Notice> : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {deepLinkMissing ? <Notice tone="warning">Case {deepLink?.caseNumber} is not in any queue you can open. It may be closed or outside your scope; showing your queue instead.</Notice> : null}
+
+      <div className="zs-grid-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+        <Card tone="flat"><div className="zs-stat"><span className="zs-stat__label">Open cases in this queue</span><span className="zs-stat__value">{cases.length}</span></div></Card>
+        <Card tone="flat"><div className="zs-stat"><span className="zs-stat__label">Cases waiting on a signature</span><span className="zs-stat__value">{needsSignature}</span></div></Card>
+        <Card tone="flat"><div className="zs-stat"><span className="zs-stat__label">Teams receiving handoffs</span><span className="zs-stat__value">{new Set(cases.map((item) => item.latestToTeam).filter(Boolean)).size}</span></div></Card>
+      </div>
+
+      <Card tone="flat">
+        <label className="zs-field">Working as
+          <select value={team} onChange={(event) => setTeam(event.target.value as Team)} aria-label="Choose your team">{teams.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
+          <span className="zs-field__hint">{teams.find((item) => item.id === team)?.description}</span>
+        </label>
+      </Card>
+
+      <div className="zs-care-layout">
+        <Card aria-labelledby="care-queue-title">
+          <SectionHeader id="care-queue-title" title={`Case queue (${visibleCases.length})`} />
+          <label className="zs-field">Search<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Case number, client or service" aria-label="Search the case queue" /></label>
+          {loading ? <StatePanel kind="loading" title="Loading the case queue…" /> : visibleCases.length ? (
+            <List>
+              {visibleCases.map((item) => (
+                <li key={item.id}>
+                  <ListRow
+                    title={<>{item.caseNumber} · {item.clientName}</>}
+                    subtitle={`${item.serviceCategory} · ${item.signedDocumentCount}/${item.documentCount} signed${item.latestToTeam ? ` · to ${teamLabel(item.latestToTeam)}` : ""}`}
+                    meta={item.priority === "urgent" || item.priority === "high" ? <Badge tone="danger">{item.priority}</Badge> : <Badge tone="neutral">{item.priority}</Badge>}
+                    onClick={() => setSelectedId(item.id)}
+                    data-selected={selectedId === item.id || undefined}
+                    ariaLabel={`${item.caseNumber}, ${item.clientName}${selectedId === item.id ? ", selected" : ""}`}
+                  />
+                </li>
+              ))}
+            </List>
+          ) : <StatePanel kind="empty" title="No open cases in this queue" body="Choose another team above, or start a new intake." />}
+        </Card>
+
+        <div className="zs-stack">
+          {detail ? <>
+            <Card tone="accent" aria-labelledby="care-case-title">
+              <p className="zs-eyebrow">{detail.case.caseNumber}</p>
+              <h2 id="care-case-title" className="zs-card__title">{detail.case.clientName}</h2>
+              <p className="zs-card__sub">{detail.case.serviceCategory} · {detail.case.priority} priority · {detail.case.status.replaceAll("_", " ")} · now with {detail.handoffs[0] ? teamLabel(detail.handoffs[0].toTeam) : "intake review"}</p>
+              <dl className="zs-care-facts">
+                <div><dt>Situation</dt><dd>{String(detail.case.intake.situation || "Not recorded")}</dd></div>
+                <div><dt>Need</dt><dd>{Array.isArray(detail.case.intake.needs) ? detail.case.intake.needs.join(", ") : String(detail.case.serviceCategory)}</dd></div>
+                <div><dt>Barrier</dt><dd>{String((detail.case.intake.handoff as any)?.failureReason || "Not recorded")}</dd></div>
+              </dl>
+            </Card>
+
+            <div ref={sectionRefs.milestones} data-deep-linked={deep("milestones")}><LongitudinalMilestonePanel caseId={selectedId} team={team} onMessage={setMessage} onError={setError} /></div>
+            <div ref={sectionRefs.files} data-deep-linked={deep("files")}><IntakePacketLibrary caseId={selectedId} onMessage={setMessage} onError={setError} openFileId={detail.case.caseNumber === deepLink?.caseNumber ? deepLink?.fileId : undefined} openDocument={linkedDocument ? { id: linkedDocument.id, title: linkedDocument.title } : null} /></div>
+            <div ref={sectionRefs.handoffs} data-deep-linked={deep("handoffs")}><HandoffsPanel caseId={selectedId} onMessage={setMessage} onError={setError} /></div>
+
+            <div ref={sectionRefs.documents} data-deep-linked={deep("documents")}>
+              <Card aria-labelledby="care-docs-title">
+                <SectionHeader id="care-docs-title" title="Forms to sign" />
+                {detail.documents.length ? (
+                  <List>
+                    {detail.documents.map((document) => {
+                      const signature = detail.signatures.find((item) => item.documentId === document.id);
+                      return (
+                        <li key={document.id}>
+                          <ListRow
+                            data-deep-linked={deepLink?.documentId === document.id || undefined}
+                            icon={signature ? <CheckCircle2 size={18} /> : <ClipboardSignature size={18} />}
+                            title={document.title}
+                            subtitle={signature ? `Signed by ${signature.signerName} · ${formatDate(signature.signedAt)}` : `${document.documentType.replaceAll("_", " ")} · ${document.status}`}
+                            action={signature ? <Badge tone="success">Signed</Badge> : <Button size="sm" disabled={saving} onClick={() => void signDocument(document.id)}>Sign</Button>}
+                          />
+                        </li>
+                      );
+                    })}
+                  </List>
+                ) : <StatePanel kind="empty" title="No forms yet" body="Create the first form for this case below." />}
+              </Card>
+            </div>
+
+            <StaffForm id="care-sign" title="Who is signing" helper="Typed acknowledgement recorded in the audit trail. Use Sign on a form above after filling this in." submitLabel="Save signer" onSubmit={(event) => { event.preventDefault(); const next = { ...signatureErrors }; if (signatureForm.signerName.trim().length >= 2) delete next.signerName; if (signatureForm.signerRole.trim().length >= 2) delete next.signerRole; setSignatureErrors(next); }}>
+              <StaffField label="Signer name" name="signerName" error={signatureErrors.signerName}>{(props) => <input {...props} value={signatureForm.signerName} onChange={(event) => setSignatureForm({ ...signatureForm, signerName: event.target.value })} autoComplete="name" />}</StaffField>
+              <StaffField label="Signer role" name="signerRole" hint="For example: client, guardian, intake specialist" error={signatureErrors.signerRole}>{(props) => <input {...props} value={signatureForm.signerRole} onChange={(event) => setSignatureForm({ ...signatureForm, signerRole: event.target.value })} />}</StaffField>
+              <StaffField label="What the signer confirms" name="consentText">{(props) => <textarea {...props} rows={3} value={signatureForm.consentText} onChange={(event) => setSignatureForm({ ...signatureForm, consentText: event.target.value })} />}</StaffField>
+            </StaffForm>
+
+            <StaffForm id="care-create" step={1} total={2} title="Create a form" helper="Pick the form type and give it a title. It saves as a draft that someone signs next." errorSummary={Object.keys(documentErrors).length ? "Fix the highlighted fields to save the form." : null} busy={saving} submitLabel="Save draft form" onSubmit={createDocument}>
+              <StaffField label="Form type" name="documentType">{(props) => <select {...props} value={documentForm.documentType} onChange={(event) => setDocumentForm({ ...documentForm, documentType: event.target.value, title: documentTypes.find(([id]) => id === event.target.value)?.[1] || documentForm.title })}>{documentTypes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>}</StaffField>
+              <StaffField label="Title" name="title" error={documentErrors.title}>{(props) => <input {...props} value={documentForm.title} onChange={(event) => setDocumentForm({ ...documentForm, title: event.target.value })} />}</StaffField>
+              <StaffField label="Form fields (JSON)" name="fields" hint="Structured answers stored with the form." error={documentErrors.fields}>{(props) => <textarea {...props} rows={5} value={documentForm.fields} onChange={(event) => setDocumentForm({ ...documentForm, fields: event.target.value })} style={{ fontFamily: "ui-monospace, monospace", fontSize: 12 }} />}</StaffField>
+            </StaffForm>
+
+            <StaffForm id="care-handoff" step={2} total={2} title="Send a warm handoff" helper="Send only what the receiving team needs to take the next step." errorSummary={Object.keys(handoffErrors).length ? "Add a note before sending." : null} busy={saving} submitLabel="Send handoff" onSubmit={sendHandoff}>
+              <StaffField label="Receiving team" name="toTeam">{(props) => <select {...props} value={handoffForm.toTeam} onChange={(event) => setHandoffForm({ ...handoffForm, toTeam: event.target.value as Team })}>{teams.filter((item) => item.id !== team).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select>}</StaffField>
+              <StaffField label="Note for the receiving team" name="note" error={handoffErrors.note}>{(props) => <textarea {...props} rows={4} value={handoffForm.note} onChange={(event) => setHandoffForm({ ...handoffForm, note: event.target.value })} placeholder="What does the receiving team need to know?" />}</StaffField>
+            </StaffForm>
+
+            <Card aria-labelledby="care-handoff-history-title">
+              <SectionHeader id="care-handoff-history-title" title="Handoff history" />
+              {detail.handoffs.length ? (
+                <List>
+                  {detail.handoffs.map((handoff) => (
+                    <li key={handoff.id}>
+                      <ListRow
+                        data-deep-linked={deepLink?.handoffId === handoff.id || undefined}
+                        title={<>{teamLabel(handoff.fromTeam)} → {teamLabel(handoff.toTeam)}</>}
+                        subtitle={`${handoff.note || "No note"} · ${formatDate(handoff.createdAt)}`}
+                        meta={<Badge tone={handoff.status === "accepted" ? "success" : handoff.status === "declined" ? "danger" : "warning"}>{handoff.status}</Badge>}
+                        action={handoff.status === "pending" && handoff.toTeam === team ? <span className="zs-btn-row"><Button size="sm" tone="success" disabled={saving} onClick={() => void updateHandoff(handoff.id, "accepted")}>Accept</Button><Button size="sm" tone="danger" disabled={saving} onClick={() => void updateHandoff(handoff.id, "declined")}>Decline</Button></span> : undefined}
+                      />
+                    </li>
+                  ))}
+                </List>
+              ) : <StatePanel kind="empty" title="No handoffs yet" body="Send the first one with the form above." />}
+            </Card>
+          </> : <StatePanel kind="info" title="Pick a case to begin" body="Choose a case from the queue to collect consent, sign forms or send a warm handoff." />}
+        </div>
+      </div>
+    </div>
+  );
 }

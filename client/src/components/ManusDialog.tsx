@@ -54,7 +54,7 @@ export function ManusDialog({
       <DialogContent className="py-5 bg-[var(--zs-theme-surface-muted)] rounded-[20px] w-[400px] shadow-[var(--zs-shadow-2)] border border-[var(--zs-color-border)] backdrop-blur-2xl p-0 gap-0 text-center">
         <div className="flex flex-col items-center gap-2 p-5 pt-12">
           {logo ? (
-            <div className="w-16 h-16 bg-white rounded-xl border border-[var(--zs-color-border)] flex items-center justify-center">
+            <div className="w-16 h-16 bg-[var(--zs-theme-surface)] rounded-xl border border-[var(--zs-color-border)] flex items-center justify-center">
               <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={logo} alt="Dialog graphic" className="w-10 h-10 rounded-md" />
             </div>
           ) : null}

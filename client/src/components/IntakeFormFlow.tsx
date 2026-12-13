@@ -215,20 +215,20 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
+    <div className="min-h-screen bg-[var(--zs-theme-surface)] flex flex-col">
       {/* Header */}
-      <div className="bg-blue-600 text-white p-4 flex items-center gap-3">
+      <div className="bg-[var(--zs-theme-primary)] text-white p-4 flex items-center gap-3">
         <button type="button" onClick={onBack} className="text-2xl" aria-label={c.back}><span aria-hidden="true">‹</span></button>
         <h1 className="text-xl font-bold">{c.title}</h1>
       </div>
 
       {/* Progress Indicator */}
-      <div className="flex gap-2 p-4 bg-gray-100" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={step} aria-label={c.progress.replace("{step}", String(step))}>
+      <div className="flex gap-2 p-4 bg-[var(--zs-theme-surface-muted)]" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={step} aria-label={c.progress.replace("{step}", String(step))}>
         {[1, 2, 3, 4].map((s) => (
           <div
             key={s}
             className={`flex-1 h-2 rounded ${
-              s <= step ? "bg-blue-600" : "bg-gray-300"
+              s <= step ? "bg-[var(--zs-theme-primary)]" : "bg-[var(--zs-color-surface-sunken)]"
             }`}
           />
         ))}
@@ -236,7 +236,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
 
       {/* Error Message */}
       {error && (
-        <div className="mx-4 mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">
+        <div className="mx-4 mt-4 p-3 bg-[var(--zs-color-danger-soft)] border border-[color-mix(in_srgb,var(--zs-color-danger)_80%,transparent)] text-[var(--zs-color-danger-text)] rounded">
           {error}
         </div>
       )}
@@ -375,7 +375,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
           <div className="space-y-4">
             <h2 className="text-lg font-bold">{c.step3}</h2>
             {/* No uploads on the client path (brief (c)4, Privacy 2): just tick what you have. */}
-            <p className="text-sm text-gray-600 mb-4">{c.papersHelp}</p>
+            <p className="text-sm text-[var(--zs-theme-muted)] mb-4">{c.papersHelp}</p>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -414,7 +414,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
           <div className="space-y-4">
             <h2 className="text-lg font-bold">{c.step4}</h2>
             
-            <div className="bg-blue-50 border border-blue-200 rounded p-3">
+            <div className="bg-[var(--zs-theme-primary-soft)] border border-[color-mix(in_srgb,var(--zs-theme-primary)_35%,transparent)] rounded p-3">
               <label className="flex items-start gap-2">
                 <input
                   type="checkbox"
@@ -441,7 +441,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
               </label>
             </div>
 
-            <div className="bg-green-50 border border-green-200 rounded p-3">
+            <div className="bg-[var(--zs-color-success-soft)] border border-[color-mix(in_srgb,var(--zs-color-success-text)_35%,transparent)] rounded p-3">
               <label className="flex items-start gap-2">
                 <input
                   type="checkbox"
@@ -454,7 +454,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
               </label>
             </div>
 
-            {formData.housingStatus && <div className="bg-slate-50 border border-slate-200 rounded p-3">
+            {formData.housingStatus && <div className="bg-[var(--zs-theme-surface-muted)] border border-[var(--zs-color-border)] rounded p-3">
               <label className="flex items-start gap-2">
                 <input
                   type="checkbox"
@@ -502,7 +502,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
       </div>
 
       {/* Footer Buttons */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4 flex gap-3">
+      <div className="fixed bottom-0 left-0 right-0 bg-[var(--zs-theme-surface)] border-t p-4 flex gap-3">
         <button
           onClick={() => setStep(Math.max(1, step - 1))}
           disabled={step === 1 || loading}
@@ -514,7 +514,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
           <button
             onClick={() => setStep(step + 1)}
             disabled={!canProceed() || loading}
-            className="flex-1 px-4 py-3 bg-blue-600 text-white rounded font-medium disabled:opacity-50"
+            className="flex-1 px-4 py-3 bg-[var(--zs-theme-primary)] text-white rounded font-medium disabled:opacity-50"
           >
             {c.next}
           </button>
@@ -522,7 +522,7 @@ export default function IntakeFormFlow({ onBack, onSubmit, language = "en" }: In
           <button
             onClick={handleSubmit}
             disabled={!canProceed() || loading}
-            className="flex-1 px-4 py-3 bg-green-600 text-white rounded font-medium disabled:opacity-50"
+            className="flex-1 px-4 py-3 bg-[var(--zs-color-success-strong)] text-white rounded font-medium disabled:opacity-50"
           >
             {loading ? c.submitting : c.submit}
           </button>
