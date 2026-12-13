@@ -28,6 +28,8 @@ const FULLY_TRANSLATED = [
   "client/src/components/ReferralDestinationFlow.tsx",
   "client/src/components/ClientDirectory.tsx",
   "client/src/components/flow/FlowChrome.tsx",
+  "client/src/components/NotificationCenter.tsx",
+  "client/src/components/ReferralHistory.tsx",
 ];
 
 /**
@@ -36,10 +38,9 @@ const FULLY_TRANSLATED = [
  */
 const REMAINING_BASELINE: Record<string, number> = {
   "client/src/components/CountyResourceDirectory.tsx": 18,
-  "client/src/components/ClientProfile.tsx": 55,
-  "client/src/components/NotificationCenter.tsx": 24,
-  "client/src/components/ReferralHistory.tsx": 24,
-  "client/src/components/ZipShiftMap.tsx": 18,
+  "client/src/components/ClientProfile.tsx": 5,
+  // The one hit is the verified-dot marker HTML handed to Leaflet, not copy.
+  "client/src/components/ZipShiftMap.tsx": 1,
 };
 
 function keyShape(value: unknown, prefix = ""): string[] {

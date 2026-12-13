@@ -1,6 +1,14 @@
-import React, { useEffect, useState } from "react";
-import { ArrowLeft, BellRing, CheckCircle2, ClipboardSignature, Clock3, FileWarning, Handshake, RefreshCw, ShieldCheck, UsersRound } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, ClipboardSignature, RefreshCw } from "lucide-react";
+import { Badge, Button, Card, List, ListRow, SectionHeader, StatePanel } from "./kit/Kit";
+import { StaffPageHeader } from "./staff/StaffKit";
+import type { AppRoute, RouteFocus } from "../lib/routes";
 
+/**
+ * Handoffs, one list: everything coming in to this team or agency and
+ * everything it sent that is still open, plus documents waiting for a
+ * signature. Each row opens the case in care coordination on that record.
+ */
 type Team = "intake_specialist" | "medical_specialist" | "peer_support_specialist" | "sud_specialist" | "behavioral_health_specialist" | "residential_care_specialist" | "care_coordinator";
 type DashboardData = {
   team: Team;
@@ -8,6 +16,9 @@ type DashboardData = {
   pendingHandoffs: Array<{ id: string; caseId: string; caseNumber: string; clientName: string; serviceCategory: string; priority: string; fromTeam: string; toTeam: string; note: string; createdAt: number }>;
   unsignedDocuments: Array<{ id: string; caseId: string; caseNumber: string; clientName: string; serviceCategory: string; priority: string; title: string; documentType: string; requiredRole: string | null; updatedAt: number }>;
 };
+type AgencyHandoff = { id: string; source: "handoff" | "care_team"; caseNumber: string; serviceCategory: string | null; priority: string; status: string; stateLabel?: string; fromAgencyName?: string | null; toAgencyName?: string | null; fromTeam?: string; toTeam?: string | null; createdAt: number };
+
+export type HandoffRow = { key: string; id: string; direction: "in" | "out"; caseNumber: string; who: string; detail: string; status: string; priority: string; createdAt: number };
 
 const teams: Array<{ id: Team; label: string }> = [
   { id: "intake_specialist", label: "Intake specialist" },
@@ -18,35 +29,56 @@ const teams: Array<{ id: Team; label: string }> = [
   { id: "residential_care_specialist", label: "Residential care" },
   { id: "care_coordinator", label: "Care coordinator" },
 ];
-
-const teamLabel = (value: string) => teams.find((team) => team.id === value)?.label || value.replaceAll("_", " ");
+const teamLabel = (value: string | null | undefined) => teams.find((team) => team.id === value)?.label || (value ? value.replaceAll("_", " ") : "Another team");
 const formatDate = (value: number) => new Date(value).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-async function requestJson<T>(url: string): Promise<T> {
+async function getJson<T>(url: string): Promise<T | null> {
   const response = await fetch(url, { credentials: "include" });
-  const body = await response.text();
-  let parsed: any = null;
-  try { parsed = body ? JSON.parse(body) : null; } catch { throw new Error("The service returned an unexpected response."); }
-  if (!response.ok) throw new Error(parsed?.error || "Unable to load the specialist dashboard.");
-  return parsed as T;
+  if (!response.ok) return null;
+  try { return (await response.json()) as T; } catch { return null; }
 }
 
-export default function SpecialistDashboard({ onBack, onOpenPortal }: { onBack: () => void; onOpenPortal: () => void }) {
+/** Merges the care-team queue and the agency handoff lists into one list, newest waiting first. */
+export function mergeHandoffs(dashboard: DashboardData | null, incoming: AgencyHandoff[], outgoing: AgencyHandoff[]): HandoffRow[] {
+  const rows: HandoffRow[] = [];
+  const seen = new Set<string>();
+  const push = (row: HandoffRow) => { if (seen.has(row.key)) return; seen.add(row.key); rows.push(row); };
+  for (const h of dashboard?.pendingHandoffs ?? []) push({ key: `in-${h.id}`, id: h.id, direction: "in", caseNumber: h.caseNumber, who: `From ${teamLabel(h.fromTeam)}`, detail: h.note || h.serviceCategory, status: "Waiting for you", priority: h.priority, createdAt: h.createdAt });
+  for (const h of incoming) push({ key: `in-${h.id}`, id: h.id, direction: "in", caseNumber: h.caseNumber, who: `From ${h.fromAgencyName || teamLabel(h.fromTeam)}`, detail: h.serviceCategory || "", status: h.stateLabel || h.status, priority: h.priority, createdAt: h.createdAt });
+  for (const h of outgoing) push({ key: `out-${h.id}`, id: h.id, direction: "out", caseNumber: h.caseNumber, who: `To ${h.toAgencyName || teamLabel(h.toTeam)}`, detail: h.serviceCategory || "", status: h.stateLabel || h.status, priority: h.priority, createdAt: h.createdAt });
+  const rank: Record<string, number> = { urgent: 0, high: 1, standard: 2, low: 3 };
+  return rows.sort((a, b) => (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2) || a.createdAt - b.createdAt);
+}
+
+type Filter = "all" | "in" | "out";
+
+export default function SpecialistDashboard({ onBack, onOpenPortal, onOpenRoute, focus }: { onBack: () => void; onOpenPortal: () => void; onOpenRoute?: (route: AppRoute) => void; focus?: RouteFocus }) {
   const [team, setTeam] = useState<Team>("care_coordinator");
   const [data, setData] = useState<DashboardData | null>(null);
+  const [incoming, setIncoming] = useState<AgencyHandoff[]>([]);
+  const [outgoing, setOutgoing] = useState<AgencyHandoff[]>([]);
+  const [filter, setFilter] = useState<Filter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const focusRef = useRef<HTMLDivElement>(null);
 
   const load = async () => {
     setLoading(true);
     setError("");
     try {
-      const result = await requestJson<DashboardData>(`/api/care-portal/dashboard?team=${team}`);
-      setData(result);
+      const [dashboard, inc, out] = await Promise.all([
+        getJson<DashboardData>(`/api/care-portal/dashboard?team=${team}`),
+        getJson<{ handoffs?: AgencyHandoff[] }>("/api/staff/handoffs/incoming"),
+        getJson<{ handoffs?: AgencyHandoff[] }>("/api/staff/handoffs/outgoing"),
+      ]);
+      if (!dashboard && !inc && !out) throw new Error("Sign in with a care-team account to see handoffs.");
+      setData(dashboard);
+      setIncoming(inc?.handoffs ?? []);
+      setOutgoing(out?.handoffs ?? []);
       setLastUpdated(new Date());
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load the specialist dashboard.");
+      setError(loadError instanceof Error ? loadError.message : "Handoffs could not load.");
     } finally {
       setLoading(false);
     }
@@ -54,28 +86,77 @@ export default function SpecialistDashboard({ onBack, onOpenPortal }: { onBack: 
 
   useEffect(() => { void load(); }, [team]);
   useEffect(() => { const timer = window.setInterval(() => void load(), 60000); return () => window.clearInterval(timer); }, [team]);
+  useEffect(() => { if (focus === "handoffs" && !loading) focusRef.current?.querySelector("h2")?.focus?.(); }, [focus, loading]);
 
-  const dashboard = data || { summary: { activeCases: 0, pendingHandoffs: 0, unsignedDocuments: 0 }, pendingHandoffs: [], unsignedDocuments: [], team };
+  const rows = useMemo(() => mergeHandoffs(data, incoming, outgoing), [data, incoming, outgoing]);
+  const visible = rows.filter((row) => filter === "all" || row.direction === filter);
+  const counts = { all: rows.length, in: rows.filter((row) => row.direction === "in").length, out: rows.filter((row) => row.direction === "out").length };
+  const open = (focusOn: RouteFocus, caseNumber: string, extra: { handoffId?: string; documentId?: string }) => onOpenRoute ? onOpenRoute({ screen: "care-coordination", params: { caseNumber, focus: focusOn, ...extra } }) : onOpenPortal();
+  const unsigned = data?.unsignedDocuments ?? [];
+
   return (
-    <main className="min-h-screen bg-[#f6f9fb] px-4 py-5 text-[#142846] md:px-8" aria-labelledby="specialist-dashboard-title">
-      <header className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={onBack} aria-label="Back to portal" className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 shadow-sm hover:border-brand"><ArrowLeft size={18} /></button>
-          <div><p className="text-xs font-black uppercase tracking-[.18em] text-[#148d84]">SPECIALIST DASHBOARD</p><h1 id="specialist-dashboard-title" className="mt-1 text-2xl font-black tracking-tight md:text-3xl">Caseload & reminders</h1><p className="mt-1 text-sm text-slate-500">A focused view of active episodes, pending handoffs, and documents awaiting acknowledgement.</p></div>
+    <div className="zs-stack" aria-labelledby="specialist-dashboard-title">
+      <StaffPageHeader
+        id="specialist-dashboard-title"
+        eyebrow="Stage 3 · Referral and handoff"
+        title="Handoffs, in and out"
+        subtitle="One list of every handoff waiting on your team and every one you sent that is still open. Tap a row to open the case."
+        actions={<>
+          <Button tone="ghost" size="sm" onClick={onBack}>Back</Button>
+          <Button tone="secondary" size="sm" onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Refresh</Button>
+        </>}
+      />
+
+      <Card tone="flat">
+        <div className="zs-card__row" style={{ flexWrap: "wrap", gap: 12 }}>
+          <label className="zs-field" style={{ flex: "1 1 220px" }}>Team queue
+            <select value={team} onChange={(event) => setTeam(event.target.value as Team)} aria-label="Choose the team queue">{teams.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
+          </label>
+          <div className="zs-segmented" role="group" aria-label="Show handoffs">
+            {(["all", "in", "out"] as const).map((value) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === "all" ? `All (${counts.all})` : value === "in" ? `Incoming (${counts.in})` : `Outgoing (${counts.out})`}</button>)}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800"><ShieldCheck size={15} /> Protected specialist workspace</span><button type="button" onClick={onOpenPortal} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-brand">Open care workspace</button></div>
-      </header>
+        {lastUpdated ? <p className="zs-field__hint" style={{ marginTop: 8 }}>Checked {lastUpdated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Refreshes every minute.</p> : null}
+      </Card>
 
-      <section className="mx-auto mt-6 max-w-[1480px] rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><UsersRound size={18} className="text-brand" /><div><p className="text-xs font-black uppercase tracking-wide text-slate-500">Viewing queue</p><p className="font-black">{teamLabel(team)}</p></div></div><div className="flex items-center gap-2"><select value={team} onChange={(event) => setTeam(event.target.value as Team)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold" aria-label="Select specialist dashboard queue">{teams.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select><button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 hover:border-brand"><RefreshCw size={15} />Refresh</button></div></div>{lastUpdated && <p className="mt-2 text-xs text-slate-500">Last checked {lastUpdated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · Automatically refreshes every minute</p>}</section>
+      {error ? <StatePanel kind="error" title="Handoffs could not load" body={error} action={<Button tone="secondary" onClick={() => void load()}>Try again</Button>} /> : null}
 
-      {error && <div className="mx-auto mt-5 max-w-[1480px] rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700" role="alert">{error}</div>}
-      <section className="mx-auto mt-6 grid max-w-[1480px] gap-3 md:grid-cols-3"><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><p className="text-xs font-black uppercase tracking-wide text-slate-500">Active caseload</p><UsersRound size={20} className="text-brand" /></div><p className="mt-3 text-4xl font-black">{loading ? "—" : dashboard.summary.activeCases}</p><p className="mt-1 text-xs text-slate-500">Open episodes visible to this team</p></div><div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm"><div className="flex items-center justify-between"><p className="text-xs font-black uppercase tracking-wide text-amber-800">Pending handoffs</p><Handshake size={20} className="text-amber-700" /></div><p className="mt-3 text-4xl font-black text-amber-900">{loading ? "—" : dashboard.summary.pendingHandoffs}</p><p className="mt-1 text-xs text-amber-800">Warm handoffs waiting for action</p></div><div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm"><div className="flex items-center justify-between"><p className="text-xs font-black uppercase tracking-wide text-rose-800">Unsigned documents</p><FileWarning size={20} className="text-rose-700" /></div><p className="mt-3 text-4xl font-black text-rose-900">{loading ? "—" : dashboard.summary.unsignedDocuments}</p><p className="mt-1 text-xs text-rose-800">Forms needing typed acknowledgement</p></div></section>
+      <div ref={focusRef} data-deep-linked={focus === "handoffs" || undefined}>
+        <Card aria-labelledby="handoff-list-title">
+          <SectionHeader id="handoff-list-title" title="Pending warm handoffs" />
+          {loading && !rows.length ? <StatePanel kind="loading" title="Loading handoffs…" /> : visible.length ? (
+            <List>
+              {visible.map((row) => (
+                <li key={row.key}>
+                  <ListRow
+                    data-handoff-direction={row.direction}
+                    icon={row.direction === "in" ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+                    title={<>{row.caseNumber} · {row.who}</>}
+                    subtitle={`${row.detail ? `${row.detail} · ` : ""}${formatDate(row.createdAt)}`}
+                    meta={<>{row.priority === "urgent" || row.priority === "high" ? <Badge tone="danger">{row.priority}</Badge> : null} <Badge tone={row.direction === "in" ? "warning" : "neutral"}>{row.status}</Badge></>}
+                    chevron
+                    ariaLabel={`${row.direction === "in" ? "Incoming" : "Outgoing"} handoff ${row.caseNumber}, ${row.who}, ${row.status}`}
+                    onClick={() => open("handoffs", row.caseNumber, { handoffId: row.id })}
+                  />
+                </li>
+              ))}
+            </List>
+          ) : <StatePanel kind="empty" title={filter === "out" ? "Nothing sent is still open" : "No pending handoffs"} body="New handoffs show up here on their own." />}
+        </Card>
+      </div>
 
-      <section className="mx-auto mt-6 grid max-w-[1480px] gap-6 xl:grid-cols-2"><div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-wide text-amber-700">Action queue</p><h2 className="mt-1 text-xl font-black">Pending warm handoffs</h2><p className="mt-1 text-sm text-slate-500">Respond before a handoff stalls the client’s next step.</p></div><BellRing className="text-amber-700" size={21} /></div><div className="mt-4 space-y-3">{loading ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Loading reminders…</p> : dashboard.pendingHandoffs.length ? dashboard.pendingHandoffs.map((handoff) => <article key={handoff.id} className="rounded-xl border border-amber-100 bg-amber-50/60 p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-mono text-xs font-black text-amber-800">{handoff.caseNumber}</p><h3 className="mt-1 font-black">{handoff.clientName}</h3><p className="mt-1 text-xs text-slate-600">{handoff.serviceCategory} · {handoff.priority} priority</p></div><span className="rounded-full bg-white px-2 py-1 text-[11px] font-black text-amber-800">{teamLabel(handoff.fromTeam)} → you</span></div><p className="mt-3 text-sm text-slate-700">{handoff.note || "No additional note provided."}</p><p className="mt-3 flex items-center gap-1 text-xs text-slate-500"><Clock3 size={13} />Received {formatDate(handoff.createdAt)}</p></article>) : <div className="rounded-xl border border-dashed border-slate-200 p-5 text-sm text-slate-500"><CheckCircle2 className="mb-2 text-emerald-600" size={20} /><p className="font-bold">No pending handoffs.</p><p className="mt-1">New team-to-team requests will appear here automatically.</p></div>}</div></div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-wide text-rose-700">Reminder queue</p><h2 className="mt-1 text-xl font-black">Unsigned documents</h2><p className="mt-1 text-sm text-slate-500">Complete required acknowledgements so episodes can move forward.</p></div><ClipboardSignature className="text-rose-700" size={21} /></div><div className="mt-4 space-y-3">{loading ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Loading reminders…</p> : dashboard.unsignedDocuments.length ? dashboard.unsignedDocuments.map((document) => <article key={document.id} className="rounded-xl border border-rose-100 bg-rose-50/60 p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-mono text-xs font-black text-rose-800">{document.caseNumber}</p><h3 className="mt-1 font-black">{document.title}</h3><p className="mt-1 text-xs text-slate-600">{document.clientName} · {document.serviceCategory}</p></div><span className={`rounded-full px-2 py-1 text-[11px] font-black ${document.priority === "urgent" ? "bg-rose-200 text-rose-900" : "bg-white text-rose-800"}`}>{document.priority}</span></div><p className="mt-3 flex items-center gap-1 text-xs text-slate-500"><Clock3 size={13} />Awaiting since {formatDate(document.updatedAt)}</p></article>) : <div className="rounded-xl border border-dashed border-slate-200 p-5 text-sm text-slate-500"><CheckCircle2 className="mb-2 text-emerald-600" size={20} /><p className="font-bold">No unsigned documents.</p><p className="mt-1">Documents requiring your team’s acknowledgement will appear here.</p></div>}</div></div></section>
-
-      <section className="mx-auto mt-6 max-w-[1480px] rounded-2xl border border-teal-200 bg-teal-50 p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-wide text-teal-800">Need to take action?</p><h2 className="mt-1 text-lg font-black text-teal-950">Open the full forms and handoff workspace</h2><p className="mt-1 text-sm text-teal-900/75">Review the case record, sign documents, or accept and decline warm handoffs.</p></div><button type="button" onClick={onOpenPortal} className="inline-flex items-center gap-2 rounded-xl bg-[#142846] px-4 py-3 text-sm font-black text-white hover:bg-[#0c1d35]"><ClipboardSignature size={17} />Open care workspace</button></div></section>
-    </main>
+      <Card aria-labelledby="unsigned-title">
+        <SectionHeader id="unsigned-title" title="Unsigned documents" />
+        {loading && !data ? <StatePanel kind="loading" title="Loading documents…" /> : unsigned.length ? (
+          <List>
+            {unsigned.map((document) => (
+              <li key={document.id}>
+                <ListRow icon={<ClipboardSignature size={18} />} title={`${document.caseNumber} · ${document.title}`} subtitle={`${document.clientName} · waiting since ${formatDate(document.updatedAt)}`} action={<Badge tone="warning">Sign</Badge>} chevron onClick={() => open("documents", document.caseNumber, { documentId: document.id })} />
+              </li>
+            ))}
+          </List>
+        ) : <StatePanel kind="empty" title="No documents to sign" body="Documents your team needs to sign show up here." />}
+      </Card>
+    </div>
   );
 }

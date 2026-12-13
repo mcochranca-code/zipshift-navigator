@@ -98,7 +98,7 @@ export function classifyAuditedRequest(method: string, rawPath: string, status: 
   if (/\/export(\.[a-z]+)?$/i.test(path) || /\.csv$/i.test(path)) return hit("EXPORT_DOWNLOADED", "export", path, false);
 
   // Identified case views by staff.
-  if (path === "/api/staff/cases" || path === "/api/staff/handoffs/incoming" || path === "/api/staff/work-items" || /^\/api\/care-portal\/(queue|dashboard|milestones|tasks)$/.test(path)) return hit("CASE_LIST_VIEWED", "case_list", null, true);
+  if (path === "/api/staff/cases" || path === "/api/staff/handoffs/incoming" || path === "/api/staff/handoffs/outgoing" || path === "/api/staff/work-items" || /^\/api\/care-portal\/(queue|dashboard|milestones|tasks)$/.test(path)) return hit("CASE_LIST_VIEWED", "case_list", null, true);
   if ((match = /^\/api\/staff\/handoffs\/([^/]+)\/packet$/.exec(path))) return hit("HANDOFF_PACKET_VIEWED", "handoff", match[1], true);
   if ((match = /^\/api\/staff\/handoffs\/([^/]+)$/.exec(path))) return hit("HANDOFF_VIEWED", "handoff", match[1], true);
   if ((match = /^\/api\/care-portal\/files\/([^/]+)\/download$/.exec(path))) return hit("CASE_FILE_VIEWED", "case_file", match[1], true);

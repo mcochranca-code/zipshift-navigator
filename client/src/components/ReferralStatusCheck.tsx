@@ -75,22 +75,22 @@ export default function ReferralStatusCheck({ language, initialCode, colors }: {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input id="zs-referral-code" value={code} onChange={(event) => setCode(event.target.value)} placeholder={copy.placeholder} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} aria-describedby="zs-referral-code-hint"
             style={{ flex: "1 1 200px", minHeight: 48, padding: "10px 12px", borderRadius: 10, border: `1px solid ${borderColor}`, background: cardBg, color: fg, fontSize: 18, fontFamily: "ui-monospace, monospace", letterSpacing: 0.5 }} />
-          <button type="submit" disabled={state === "checking" || !code.trim()} style={{ minHeight: 48, padding: "10px 18px", borderRadius: 10, border: "none", background: "var(--zs-color-brand)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}><Search size={16} aria-hidden="true" />{state === "checking" ? copy.checking : copy.check}</button>
+          <button type="submit" disabled={state === "checking" || !code.trim()} style={{ minHeight: 48, padding: "10px 18px", borderRadius: 10, border: "none", background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)", fontWeight: 800, fontSize: 15, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}><Search size={16} aria-hidden="true" />{state === "checking" ? copy.checking : copy.check}</button>
         </div>
         <p id="zs-referral-code-hint" style={{ margin: "6px 0 0", fontSize: 13, color: subFg }}>{copy.formatHint}</p>
       </form>
       <div aria-live="polite">
-        {state === "done" && statusCopy && result && <div data-referral-result={result.status} style={{ marginTop: 16, padding: 14, borderRadius: 12, border: `2px solid ${result.status === "not_found" ? borderColor : "#16a34a"}`, background: bg }}>
+        {state === "done" && statusCopy && result && <div data-referral-result={result.status} style={{ marginTop: 16, padding: 14, borderRadius: 12, border: `2px solid ${result.status === "not_found" ? borderColor : "var(--zs-color-success-text)"}`, background: bg }}>
           <div style={{ fontSize: 17, fontWeight: 800, color: fg }}>{statusCopy.title}</div>
           <p style={{ margin: "6px 0 0", fontSize: 15, color: fg, lineHeight: 1.5 }}>{statusCopy.body}</p>
           {result.lastUpdated && <p style={{ margin: "6px 0 0", fontSize: 13, color: subFg }}>{copy.lastUpdated}: {new Date(`${result.lastUpdated}T12:00:00Z`).toLocaleDateString(language === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric" })}</p>}
         </div>}
-        {state === "limited" && <p role="alert" style={{ marginTop: 14, fontSize: 14, color: "#b91c1c" }}>{copy.tooMany}</p>}
-        {state === "error" && <p role="alert" style={{ marginTop: 14, fontSize: 14, color: "#b91c1c" }}>{copy.offline}</p>}
+        {state === "limited" && <p role="alert" style={{ marginTop: 14, fontSize: 14, color: "var(--zs-color-danger-text)" }}>{copy.tooMany}</p>}
+        {state === "error" && <p role="alert" style={{ marginTop: 14, fontSize: 14, color: "var(--zs-color-danger-text)" }}>{copy.offline}</p>}
       </div>
       <p style={{ margin: "16px 0 8px", fontSize: 13, color: subFg, lineHeight: 1.5 }}>{copy.privacy}</p>
       <p style={{ margin: "0 0 10px", fontSize: 14, color: fg, lineHeight: 1.5 }}>{copy.noPhone}</p>
-      <a href="tel:211" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "2px solid #15803d", color: "#15803d", fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Phone size={16} aria-hidden="true" /> {copy.call211}</a>
+      <a href="tel:211" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "2px solid var(--zs-color-success-text)", color: "var(--zs-color-success-text)", fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Phone size={16} aria-hidden="true" /> {copy.call211}</a>
     </section>
   );
 }

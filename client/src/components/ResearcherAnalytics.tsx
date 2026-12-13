@@ -1,11 +1,9 @@
+import type { ComponentProps } from "react";
 import StaffWorkspace from "./StaffWorkspace";
 
-interface ResearcherAnalyticsProps {
-  onBack: () => void;
-  onSessionChange?: (user: { id: string; email: string; displayName: string; role: "admin" | "researcher" | "client" } | null) => void;
-}
+type ResearcherAnalyticsProps = Omit<ComponentProps<typeof StaffWorkspace>, "role">;
 
-export default function ResearcherAnalytics({ onBack, onSessionChange }: ResearcherAnalyticsProps) {
-  return <StaffWorkspace role="researcher" onBack={onBack} onSessionChange={onSessionChange} />;
+/** The researcher workspace; section, focus and case come from a deep link. */
+export default function ResearcherAnalytics(props: ResearcherAnalyticsProps) {
+  return <StaffWorkspace role="researcher" {...props} />;
 }
-

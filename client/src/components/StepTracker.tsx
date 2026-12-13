@@ -43,7 +43,7 @@ export default function StepTracker({ placeId, language, colors }: { placeId: st
     }
   };
 
-  const chip = (active: boolean) => ({ minHeight: 44, padding: "8px 12px", borderRadius: 999, border: `2px solid ${active ? "var(--zs-color-brand)" : borderColor}`, background: active ? "var(--zs-color-brand)" : cardBg, color: active ? "#fff" : fg, fontWeight: 700, fontSize: 14, cursor: "pointer" });
+  const chip = (active: boolean) => ({ minHeight: 44, padding: "8px 12px", borderRadius: 999, border: `2px solid ${active ? "var(--zs-color-brand)" : borderColor}`, background: active ? "var(--zs-color-brand)" : cardBg, color: active ? "var(--zs-theme-surface)" : fg, fontWeight: 700, fontSize: 14, cursor: "pointer" });
 
   return (
     <section aria-labelledby="zs-step-tracker" data-step-tracker style={{ marginBottom: 20, padding: "14px", border: `1px solid ${borderColor}`, borderRadius: 12 }}>
@@ -73,7 +73,7 @@ export default function StepTracker({ placeId, language, colors }: { placeId: st
         <h3 style={{ margin: "0 0 4px", fontSize: 14, fontWeight: 800, color: fg }}>{copy.shareTitle}</h3>
         <p style={{ margin: "0 0 10px", fontSize: 13, color: subFg, lineHeight: 1.5 }}>{copy.shareIntro}</p>
         {sendState === "sent"
-          ? <p role="status" style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#15803d" }}>{copy.sent}</p>
+          ? <p role="status" style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--zs-color-success-text)" }}>{copy.sent}</p>
           : <>
               <div role="group" aria-label={copy.shareTitle} style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                 <button type="button" aria-pressed={rating === "easy"} onClick={() => setRating("easy")} style={chip(rating === "easy")}>{copy.easy}</button>
@@ -85,9 +85,9 @@ export default function StepTracker({ placeId, language, colors }: { placeId: st
                   {ACCESS_BARRIERS.map((barrier) => <button key={barrier} type="button" data-barrier={barrier} aria-pressed={chosenBarriers.includes(barrier)} onClick={() => toggleBarrier(barrier)} style={{ ...chip(chosenBarriers.includes(barrier)), minHeight: 40, fontSize: 13 }}>{ACCESS_BARRIER_LABELS[barrier][language]}</button>)}
                 </div>
               </fieldset>
-              {sendState === "invalid" && <p role="alert" style={{ margin: "0 0 8px", fontSize: 13, color: "#b91c1c" }}>{copy.pickRating}</p>}
-              {sendState === "failed" && <p role="alert" style={{ margin: "0 0 8px", fontSize: 13, color: "#b91c1c" }}>{copy.failed}</p>}
-              <button type="button" data-send-self-report onClick={() => void send()} disabled={sendState === "sending"} style={{ width: "100%", minHeight: 48, borderRadius: 10, border: "none", background: "var(--zs-color-brand)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{sendState === "sending" ? copy.sending : copy.send}</button>
+              {sendState === "invalid" && <p role="alert" style={{ margin: "0 0 8px", fontSize: 13, color: "var(--zs-color-danger-text)" }}>{copy.pickRating}</p>}
+              {sendState === "failed" && <p role="alert" style={{ margin: "0 0 8px", fontSize: 13, color: "var(--zs-color-danger-text)" }}>{copy.failed}</p>}
+              <button type="button" data-send-self-report onClick={() => void send()} disabled={sendState === "sending"} style={{ width: "100%", minHeight: 48, borderRadius: 10, border: "none", background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{sendState === "sending" ? copy.sending : copy.send}</button>
             </>}
       </div>}
     </section>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
+import { AGENCY_DEFAULT_ACCENT, AGENCY_DEFAULT_SURFACE } from "../lib/agencyDefaults";
 import type { LucideIcon } from "lucide-react";
 import { Accessibility, Activity, ArrowLeft, ArrowRight, Bell, BookOpen, Bookmark, Brain, ChevronLeft, Building2, BusFront, CalendarDays, CheckCircle2, ChevronRight, CircleHelp, Clock3, ClipboardList, FileText, Globe2, Heart, HeartPulse, Home as HomeIcon, House, Info, Landmark, LogOut, Map, MapPin, Menu, MessageSquare, MoreHorizontal, Navigation, Phone, Scale, Search, Settings, Share2, ShieldCheck, SlidersHorizontal, Sparkles, Stethoscope, UserCircle, UsersRound, Utensils, X } from "lucide-react";
 import ZipShiftMap from "../components/ZipShiftMap";
@@ -19,6 +20,8 @@ import StaffIntakeFlow from "../components/StaffIntakeFlow";
 import ReferralsDispatch from "../components/ReferralsDispatch";
 import CareCoordinationPortal from "../components/CareCoordinationPortal";
 import SpecialistDashboard from "../components/SpecialistDashboard";
+import StaffHome from "../components/staff/StaffHome";
+import { StaffShell } from "../components/staff/StaffKit";
 import GuidedAccess from "../components/GuidedAccess";
 import { announce, useDialogA11y, useScreenChangeFocus } from "../lib/a11y";
 import { BrandedSplash } from "../components/motion/Loaders";
@@ -39,6 +42,10 @@ import InstallPrompt from "../components/InstallPrompt";
 import { applyAppTheme, agencyBrandColor, themeForScreen } from "../lib/appTheme";
 import { FLOW_COPY } from "../lib/flowCopy";
 import { FlowFooter, FlowHeader, FlowSuccess } from "../components/flow/FlowChrome";
+import { AppNavDrawer, AppSidebar } from "../components/nav/AppNav";
+import { routeFromSearch, routeToSearch, type AppRoute, type AppScreen, type NavContext, type RouteParams } from "../lib/routes";
+import { useOptionalFieldOperations } from "../components/field/FieldOperationsContext";
+import { isStaffRole, type StaffRole } from "../../../shared/permissions";
 import { CONTACT_PREFERENCES, CONTACT_PREFERENCE_LABELS, HOUSING_STATUSES, HOUSING_STATUS_LABELS, contactNeedsPhone, type ContactPreference, type HousingStatus } from "../../../shared/accessOutcomes";
 
 interface Provider {
@@ -80,11 +87,7 @@ interface Provider {
   lng: number;
 }
 
-type Screen =
-  | "splash" | "home" | "map" | "favorites" | "gethelp" | "more"
-  | "search-results" | "resource-detail" | "before-you-go" | "directions"
-  | "about" | "privacy" | "terms" | "feedback" | "settings" | "referral-status"
-  | "intake-form" | "admin-dashboard" | "researcher-analytics" | "referral-history" | "client-profile" | "client-directory" | "county-directory" | "emergency-directory" | "notifications" | "referral-destination" | "role-portal" | "staff-intake" | "referrals-dispatch" | "care-coordination" | "specialist-dashboard" | "guided-entry";
+type Screen = AppScreen;
 
 interface ClientSessionUser {
   id: string;
@@ -143,14 +146,14 @@ function getProviderLogo(provider: Provider) {
 
 const CATEGORIES: Array<{ id: string; label: string; icon: LucideIcon; color: string }> = [
   { id: "emergency-shelter", label: "Emergency\nShelter", icon: House, color: "var(--zs-color-brand)" },
-  { id: "food-meals", label: "Food &\nMeals", icon: Utensils, color: "#15803d" },
-  { id: "medical", label: "Medical", icon: Stethoscope, color: "#dc2626" },
-  { id: "behavioral-health", label: "Behavioral\nHealth", icon: Brain, color: "#7c3aed" },
-  { id: "housing", label: "Housing\nAccess", icon: Building2, color: "#d97706" },
-  { id: "documents", label: "Documents\n& ID", icon: FileText, color: "#0891b2" },
-  { id: "transportation", label: "Transportation", icon: BusFront, color: "#059669" },
-  { id: "hygiene", label: "Hygiene", icon: Activity, color: "#6366f1" },
-  { id: "legal", label: "Legal\nHelp", icon: Scale, color: "#b45309" },
+  { id: "food-meals", label: "Food &\nMeals", icon: Utensils, color: "var(--zs-color-success-text)" },
+  { id: "medical", label: "Medical", icon: Stethoscope, color: "var(--zs-color-danger-text)" },
+  { id: "behavioral-health", label: "Behavioral\nHealth", icon: Brain, color: "var(--zs-color-accent-purple)" },
+  { id: "housing", label: "Housing\nAccess", icon: Building2, color: "var(--zs-chart-2)" },
+  { id: "documents", label: "Documents\n& ID", icon: FileText, color: "var(--zs-color-info-text)" },
+  { id: "transportation", label: "Transportation", icon: BusFront, color: "var(--zs-color-success-text)" },
+  { id: "hygiene", label: "Hygiene", icon: Activity, color: "var(--zs-color-accent-purple)" },
+  { id: "legal", label: "Legal\nHelp", icon: Scale, color: "var(--zs-color-warning-text)" },
   { id: "case-management", label: "Case\nManagement", icon: UsersRound, color: "var(--zs-color-brand-strong)" },
 ];
 
@@ -207,9 +210,9 @@ function hoursDisplay(p: Provider, language: "en" | "es" = "en", now = new Date(
   const es = language === "es";
   const hoursText = (p.hours || "").trim();
   const short = hoursText.length > 48 ? `${hoursText.slice(0, 47)}…` : hoursText;
-  if (status.state === "open") return { state: "open", word: es ? "Abierto" : "Open", label: status.closesAt ? (es ? `Cierra a las ${status.closesAt}` : `Closes ${status.closesAt}`) : (es ? "Abierto 24/7" : "Open 24/7"), color: "#15803d" };
-  if (status.state === "closed") return { state: "closed", word: es ? "Cerrado ahora" : "Closed now", label: short, color: "#b91c1c" };
-  return { state: "unknown", word: es ? "Llame para confirmar el horario" : "Call to confirm hours", label: short || (es ? "Horario no publicado" : "Hours not listed"), color: "#b45309" };
+  if (status.state === "open") return { state: "open", word: es ? "Abierto" : "Open", label: status.closesAt ? (es ? `Cierra a las ${status.closesAt}` : `Closes ${status.closesAt}`) : (es ? "Abierto 24/7" : "Open 24/7"), color: "var(--zs-color-success-text)" };
+  if (status.state === "closed") return { state: "closed", word: es ? "Cerrado ahora" : "Closed now", label: short, color: "var(--zs-color-danger-text)" };
+  return { state: "unknown", word: es ? "Llame para confirmar el horario" : "Call to confirm hours", label: short || (es ? "Horario no publicado" : "Hours not listed"), color: "var(--zs-color-warning-text)" };
 }
 
 // Session-only by default (brief (c)1): these read and write sessionStorage,
@@ -258,10 +261,10 @@ const SCREEN_TITLES: Partial<Record<Screen, string>> = {
   home: "Home", map: "Resource map", favorites: "Saved resources", gethelp: "Get help", more: "More",
   "search-results": "Search results", "resource-detail": "Resource detail", "before-you-go": "Before you go", directions: "Directions",
   about: "About", privacy: "Privacy", terms: "Terms", feedback: "Feedback", settings: "Settings", "referral-status": "Check my referral",
-  "intake-form": "Intake form", "admin-dashboard": "Admin workspace", "researcher-analytics": "Research workspace", "referral-history": "Referral history",
+  "intake-form": "Intake form", "admin-dashboard": "Admin workspace", "researcher-analytics": "Research workspace", "referral-history": "My referrals",
   "client-profile": "Profile", "client-directory": "Client directory", "county-directory": "County resource directory", "emergency-directory": "Emergency resources",
   notifications: "Notifications", "referral-destination": "Referral destination", "role-portal": "Choose a workspace", "staff-intake": "Staff intake",
-  "referrals-dispatch": "Referrals dispatch", "care-coordination": "Care coordination", "specialist-dashboard": "Specialist dashboard", "guided-entry": "Guided start",
+  "referrals-dispatch": "Referrals dispatch", "care-coordination": "Care coordination", "specialist-dashboard": "Handoffs", "guided-entry": "Guided start", "staff-home": "Staff home",
 };
 
 /** Spanish labels for the Get Help needs; the English value is what the API stores. */
@@ -289,6 +292,9 @@ function CategoryGlyph({ catId, size = 24 }: { catId: string; size?: number }) {
 
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("splash");
+  // Deep-link details for the current screen (which case, consent or document to open).
+  const [routeParams, setRouteParams] = useState<RouteParams | undefined>(undefined);
+  const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
   const [prevScreen, setPrevScreen] = useState<Screen>("home");
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
   // Opt-in only. Before any other read, drop data older versions kept on every device.
@@ -309,7 +315,7 @@ export default function Home() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     return readLocal<boolean>(LOCAL_KEYS.sidebarCollapsed, false) === true;
   });
-  const [globalSettings, setGlobalSettings] = useState<GlobalEditorSettings>({ brandColor: "#0d8077", accentColor: "#0d8077", surfaceColor: "#f7f9fc", textScale: 1, radiusScale: 1, sidebarDefaultCollapsed: false });
+  const [globalSettings, setGlobalSettings] = useState<GlobalEditorSettings>({ brandColor: AGENCY_DEFAULT_ACCENT, accentColor: AGENCY_DEFAULT_ACCENT, surfaceColor: AGENCY_DEFAULT_SURFACE, textScale: 1, radiusScale: 1, sidebarDefaultCollapsed: false });
   const [notificationCount, setNotificationCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedZip, setSelectedZip] = useState("all");
@@ -422,6 +428,11 @@ export default function Home() {
     document.documentElement.dataset.zsTheme = darkMode ? "dark" : "light";
   }, [darkMode]);
 
+  // The staff field-tools dock is shown only to signed-in staff (owner default 2026-12-10).
+  const fieldOps = useOptionalFieldOperations();
+  const staffSignedIn = sessionUser?.role === "admin" || sessionUser?.role === "researcher";
+  useEffect(() => { fieldOps?.setStaffSignedIn(staffSignedIn); }, [staffSignedIn, fieldOps?.setStaffSignedIn]);
+
   // Section theme (owner decision 2026-12-10): blue everywhere, green inside GreenBook.
   useEffect(() => {
     applyAppTheme(themeForScreen(screen), darkMode ? "dark" : "light");
@@ -442,8 +453,10 @@ export default function Home() {
   }, [savedProviders, recentlyViewed, rememberDevice]);
 
   useEffect(() => {
-    const requestedScreen = new URLSearchParams(window.location.search).get("screen") as Screen | null;
-    const allowedScreens: Screen[] = ["admin-dashboard", "researcher-analytics", "client-profile", "client-directory", "county-directory", "emergency-directory", "notifications", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard"];
+    const requested = routeFromSearch(window.location.search);
+    const requestedScreen = (requested?.screen ?? null) as Screen | null;
+    if (requested?.params) setRouteParams(requested.params);
+    const allowedScreens: Screen[] = ["staff-home", "about", "terms", "feedback", "settings", "guided-entry", "admin-dashboard", "researcher-analytics", "client-profile", "client-directory", "county-directory", "emergency-directory", "notifications", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard", "referral-history", "privacy", "referral-status", "more", "gethelp", "map", "favorites", "search-results"];
     // People looking for help land on the public navigator; staff reach the
     // workspace selector from "Staff sign-in" or ?screen=role-portal.
     const targetScreen = requestedScreen && allowedScreens.includes(requestedScreen) ? requestedScreen : "home";
@@ -474,8 +487,9 @@ export default function Home() {
         }
         const authResponse = await fetch("/api/auth/me", { credentials: "include" });
         if (!authResponse.ok) return;
-        const auth = await authResponse.json() as { user?: ClientSessionUser };
+        const auth = await authResponse.json() as { user?: ClientSessionUser; staff?: { role?: string } | null };
         if (!auth.user) return;
+        setStaffRole(isStaffRole(auth.staff?.role) ? auth.staff!.role as StaffRole : null);
         authenticatedSession.current = true;
         setSessionUser(auth.user);
         if (auth.user.role === "client") {
@@ -493,7 +507,9 @@ export default function Home() {
         // A valid seven-day session survives refreshes and reopens the
         // correct role workspace instead of dropping administrators into the
         // client profile. Unsigned visitors still land in the workspace selector.
-        setScreen(auth.user.role === "admin" ? "admin-dashboard" : auth.user.role === "researcher" ? "researcher-analytics" : "client-profile");
+        const deepLink = routeFromSearch(window.location.search);
+        if (deepLink && deepLink.screen !== "splash" && deepLink.screen !== "home") { setRouteParams(deepLink.params); setScreen(deepLink.screen); }
+        else setScreen(auth.user.role === "admin" || auth.user.role === "researcher" ? "staff-home" : "client-profile");
       } catch {
         setNavigatorLoadError("offline");
       } finally {
@@ -521,7 +537,7 @@ export default function Home() {
   }, [screen]);
 
   useEffect(() => {
-    const staffWorkspace = screen === "admin-dashboard" || screen === "researcher-analytics" || screen === "role-portal" || screen === "staff-intake" || screen === "referrals-dispatch" || screen === "care-coordination" || screen === "specialist-dashboard";
+    const staffWorkspace = screen === "staff-home" || screen === "admin-dashboard" || screen === "researcher-analytics" || screen === "role-portal" || screen === "staff-intake" || screen === "referrals-dispatch" || screen === "care-coordination" || screen === "specialist-dashboard";
     const clientWorkspace = !staffWorkspace && screen !== "splash";
     document.body.classList.toggle("zipshift-client-shell", clientWorkspace);
     return () => document.body.classList.remove("zipshift-client-shell");
@@ -723,17 +739,19 @@ export default function Home() {
   const listingsAsOfLabel = formatAsOf(listingsAsOf, language);
   const safetySearch = isSafetySearch(searchQuery) || selectedCategories.includes("legal");
 
-  // Theme
-  const bg = darkMode ? "#111827" : "#ffffff";
-  const fg = darkMode ? "#f9fafb" : "#111827";
-  const subFg = darkMode ? "#9ca3af" : "#6b7280";
-  const cardBg = darkMode ? "#1f2937" : "#f9fafb";
-  const borderColor = darkMode ? "#374151" : "#e5e7eb";
+  // Theme: every colour below is a section-theme token (tokens.css), so dark
+  // mode and the blue/green section switch need no per-screen code.
+  const bg = "var(--zs-theme-surface)";
+  const fg = "var(--zs-theme-text)";
+  const subFg = "var(--zs-theme-muted)";
+  const cardBg = "var(--zs-theme-surface)";
+  const borderColor = "var(--zs-color-border)";
   const fontSize = largeText ? "17px" : "15px";
 
   // Navigation — clears provider state when going to top-level screens
-  const navigate = (to: Screen) => {
+  const navigate = (to: Screen, params?: RouteParams) => {
     setPrevScreen(screen);
+    setRouteParams(params);
     setScreen(to);
     setMenuOpen(false);
     setSessionNotice("");
@@ -745,7 +763,13 @@ export default function Home() {
     }
   };
 
+  /** Opens a deep link (menu entry, notification card, ?screen= URL) with its details. */
+  const openRoute = (route: AppRoute) => navigate(route.screen, route.params);
+  const navContext: NavContext = { account: sessionUser ? { role: sessionUser.role, specialistRole: sessionUser.specialistRole } : null, staffRole };
+  const currentRoute: AppRoute = { screen, params: routeParams };
+
   const goBack = () => {
+    setRouteParams(undefined);
     setScreen(prevScreen);
   };
 
@@ -874,6 +898,7 @@ export default function Home() {
   };
   const handleWorkspaceSession = (user: ClientSessionUser | null) => {
     authenticatedSession.current = Boolean(user);
+    if (!user) setStaffRole(null);
     setSessionUser(user);
     setClientUser(user?.role === "client" ? user : null);
     if (user?.role === "admin") setScreen("admin-dashboard");
@@ -908,133 +933,57 @@ export default function Home() {
   };
 
   // ─── HAMBURGER MENU ───────────────────────────────────────────────────────
+  const accountLabel = sessionUser?.role === "admin" ? (language === "es" ? "Administración" : "Administrator") : sessionUser?.role === "researcher" ? (language === "es" ? "Personal" : "Staff") : clientUser ? (language === "es" ? "Cliente con cuenta" : "Signed-in client") : (language === "es" ? "Crear un perfil" : "Create a profile");
   const ClientDesktopSidebar = () => (
-    <aside className={`zipshift-desktop-sidebar ${sidebarCollapsed ? "is-collapsed" : ""}`} aria-label={language === "es" ? "Menú lateral" : "Navigator sidebar"}>
-      <div className="zipshift-sidebar-top"><div className="zipshift-sidebar-brand"><img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" /><span aria-hidden="true"><ShieldCheck size={22} /></span></div><button type="button" className="zipshift-sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? (language === "es" ? "Abrir el menú" : "Expand Navigator menu") : (language === "es" ? "Cerrar el menú" : "Collapse Navigator menu")} title={sidebarCollapsed ? (language === "es" ? "Abrir menú" : "Expand menu") : (language === "es" ? "Cerrar menú" : "Collapse menu")}><span aria-hidden="true">{sidebarCollapsed ? "→" : "←"}</span></button></div>
-      <div className="zipshift-sidebar-caption">{language === "es" ? "NAVEGADOR" : "NAVIGATOR"}</div>
-      <nav aria-label={language === "es" ? "Navegador" : "Navigator"}>
-        {[
-          { icon: Search, label: language === "es" ? "Buscar en el mapa" : "Map Search", dest: "map" as Screen },
-          { icon: Heart, label: t.favorites, dest: "favorites" as Screen },
-          { icon: FileText, label: language === "es" ? "Pedir ayuda (formulario)" : "Intake", dest: "intake-form" as Screen },
-          { icon: CircleHelp, label: t.helpCenter, dest: "gethelp" as Screen },
-          { icon: ClipboardList, label: t.checkReferral, dest: "referral-status" as Screen },
-          { icon: BookOpen, label: "GreenBook", dest: "client-directory" as Screen },
-          { icon: ShieldCheck, label: language === "es" ? "Recursos de emergencia" : "Emergency Resources", dest: "emergency-directory" as Screen },
-          { icon: Landmark, label: language === "es" ? "Directorio del condado" : "County CSV Directory", dest: "county-directory" as Screen },
-          { icon: Bell, label: t.notifications, dest: "notifications" as Screen },
-          { icon: UserCircle, label: t.profile, dest: "client-profile" as Screen },
-        ].map((item) => {
-          const Icon = item.icon;
-          const current = screen === item.dest;
-          return <button key={item.dest} type="button" onClick={() => navigate(item.dest)} className={current ? "active" : ""} aria-current={current ? "page" : undefined} aria-label={item.dest === "notifications" && notificationCount > 0 ? `${item.label}, ${notificationCount} unread` : item.label} title={sidebarCollapsed ? item.label : undefined} data-tooltip={item.label}><Icon size={18} strokeWidth={1.8} aria-hidden="true" /><span>{item.label}</span>{item.dest === "notifications" && notificationCount > 0 && <b className="zipshift-notification-badge" aria-hidden="true">{notificationCount > 9 ? "9+" : notificationCount}</b>}</button>;
-        })}
-      </nav>
-      <div className="zipshift-sidebar-profile">
-        <div className="zipshift-sidebar-avatar" aria-hidden="true">{(clientUser || sessionUser)?.displayName?.slice(0, 1).toUpperCase() || "Z"}</div>
-        <div><strong>{(clientUser || sessionUser)?.displayName || "ZipShift Client"}</strong><small>{sessionUser?.role === "admin" ? "Super administrator" : clientUser ? (language === "es" ? "Cliente con cuenta" : "Signed-in client") : (language === "es" ? "Crear un perfil" : "Create a profile")}</small></div>
-        <button onClick={startProfileSignIn}>{clientUser ? t.profile : sessionUser?.role === "admin" ? "Admin profile" : (language === "es" ? "Iniciar sesión" : "Sign in")}</button>
-      </div>
-      {sessionUser?.role === "admin" && <div className="zipshift-sidebar-workspace-switcher"><span>Switch workspace</span><button onClick={() => navigate("role-portal")} title="Role portal" data-tooltip="Role portal"><ShieldCheck size={14} aria-hidden="true" /><span>Portal</span></button><button onClick={() => navigate("admin-dashboard")} title="Admin workspace" data-tooltip="Admin workspace"><Settings size={14} aria-hidden="true" /><span>Admin</span></button><button onClick={() => navigate("referrals-dispatch")} title="Website operations" data-tooltip="Website operations"><Globe2 size={14} aria-hidden="true" /><span>Website</span></button></div>}
-    </aside>
+    <AppSidebar
+      ctx={navContext}
+      language={language}
+      current={currentRoute}
+      onNavigate={openRoute}
+      notificationCount={notificationCount}
+      collapsed={sidebarCollapsed}
+      onToggle={() => setSidebarCollapsed((value) => !value)}
+      displayName={(clientUser || sessionUser)?.displayName}
+      roleLabel={accountLabel}
+      onProfile={startProfileSignIn}
+      profileLabel={clientUser || sessionUser ? t.profile : (language === "es" ? "Iniciar sesión" : "Sign in")}
+    />
   );
 
   const HamburgerMenu = () => (
     <>
       <RenderSlot render={ClientDesktopSidebar} />
       {menuOpen && (
-        <>
-          <div
-            className="zipshift-mobile-drawer-backdrop"
-            aria-hidden="true"
-            style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 200 }}
-            onClick={() => setMenuOpen(false)}
-          />
-          <div ref={mobileDrawerRef} className="zipshift-mobile-drawer" role="dialog" aria-modal="true" aria-label={language === "es" ? "Menú de navegación" : "Navigation menu"} style={{
-            position: "fixed", top: 0, left: 0, right: "auto", bottom: 0, width: "min(88vw, 340px)",
-            background: bg, zIndex: 201, overflowY: "auto",
-            boxShadow: "4px 0 20px rgba(0,0,0,0.15)",
-          }}>
-            <div style={{ padding: "20px 16px", borderBottom: `1px solid ${borderColor}` }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" style={{ height: 28 }} />
-                <button type="button" className="zs-icon-button" onClick={() => setMenuOpen(false)} aria-label={language === "es" ? "Cerrar menú" : "Close menu"} style={{
-                  fontSize: 24, color: fg, lineHeight: 1,
-                }}><span aria-hidden="true">×</span></button>
-              </div>
-              {sessionUser && <div style={{ marginBottom: 10, borderRadius: 10, background: "var(--zs-color-brand-soft)", color: "var(--zs-color-brand-strong)", padding: "8px 10px", fontSize: 12, fontWeight: 800 }}><ShieldCheck size={14} style={{ verticalAlign: "-2px", marginRight: 5 }} aria-hidden="true" />{language === "es" ? "Sesión iniciada:" : "Signed in:"} {sessionUser.displayName} · {sessionUser.role}</div>}
-              <div style={{
-                display: "flex", alignItems: "center", gap: 12, padding: "12px",
-                background: cardBg, borderRadius: 12,
-              }}>
-                <div style={{
-                  width: 44, height: 44, borderRadius: "50%", background: "var(--zs-color-brand-soft)", color: "var(--zs-color-brand-strong)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                }}><UserCircle size={24} strokeWidth={1.8} aria-hidden="true" /></div>
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 14, color: fg }}>{clientUser?.displayName || t.helloThere}</div>
-                  <button onClick={startProfileSignIn} style={{
-                    background: "none", border: "none", color: "var(--zs-color-brand)", fontSize: 13, cursor: "pointer", padding: 0,
-                  }}>{clientUser ? (language === "es" ? "Ver perfil" : "View profile") : `${t.signIn} →`}</button>
-                </div>
-              </div>
-              {sessionUser?.role === "admin" && <div style={{ display: "flex", gap: 8, marginTop: 10 }}><button onClick={() => { setMenuOpen(false); navigate("role-portal"); }} style={{ flex: 1, border: `1px solid ${borderColor}`, borderRadius: 8, background: bg, color: fg, padding: "8px 6px", fontSize: 12, fontWeight: 700 }}>Workspaces</button><button onClick={() => { setMenuOpen(false); navigate("home"); }} style={{ flex: 1, border: `1px solid ${borderColor}`, borderRadius: 8, background: bg, color: fg, padding: "8px 6px", fontSize: 12, fontWeight: 700 }}>Client view</button></div>}
-            </div>
-            <nav aria-label={language === "es" ? "Menú" : "Menu"} style={{ padding: "8px 0" }}>
-              {[
-                { icon: Bell, label: t.notifications, dest: "notifications" as Screen },
-                { icon: ShieldCheck, label: language === "es" ? "Recursos de emergencia" : "Emergency resources", dest: "emergency-directory" as Screen },
-                { icon: Landmark, label: language === "es" ? "Directorio del condado" : "County resource directory", dest: "county-directory" as Screen },
-                { icon: UserCircle, label: t.profile, dest: "client-profile" as Screen },
-                { icon: CircleHelp, label: t.helpCenter, dest: "gethelp" as Screen },
-                { icon: ClipboardList, label: t.checkReferral, dest: "referral-status" as Screen },
-                { icon: MessageSquare, label: t.feedback, dest: "feedback" as Screen },
-                { icon: Settings, label: FLOW_COPY[language].home.settings, dest: "more" as Screen },
-                { icon: Info, label: t.aboutApp, dest: "about" as Screen },
-                { icon: ShieldCheck, label: t.privacy, dest: "privacy" as Screen },
-                { icon: FileText, label: t.terms, dest: "terms" as Screen },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                <button key={item.label} type="button" onClick={() => navigate(item.dest)} aria-current={screen === item.dest ? "page" : undefined} style={{
-                  display: "flex", alignItems: "center", gap: 14, padding: "14px 16px",
-                  background: "none", border: "none", borderBottom: `1px solid ${borderColor}`,
-                  cursor: "pointer", color: fg, fontSize: 15, width: "100%", textAlign: "left",
-                }}>
-                  <Icon size={20} strokeWidth={1.8} aria-hidden="true" style={{ width: 28 }} />
-                  <span style={{ flex: 1 }}>{item.label}</span>{item.dest === "notifications" && notificationCount > 0 && <b className="zipshift-notification-badge" aria-hidden="true">{notificationCount > 9 ? "9+" : notificationCount}</b>}
-                  <span style={{ color: subFg }} aria-hidden="true">›</span>
-                </button>
-                );
-              })}
-            </nav>
-            <div style={{ padding: "16px" }}>
-              <div style={{ color: subFg, fontSize: 12, fontWeight: 600, marginBottom: 10 }}>{t.language}</div>
-              <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-                {(["en", "es"] as const).map((lang) => (
-                  <button key={lang} type="button" lang={lang} aria-pressed={language === lang} onClick={() => { setLanguage(lang); announce(lang === "es" ? "Idioma: Español" : "Language: English"); }} style={{
-                    flex: 1, padding: "8px 0", borderRadius: 8,
-                    border: `2px solid ${language === lang ? "var(--zs-color-brand)" : borderColor}`,
-                    background: language === lang ? "var(--zs-color-brand-soft)" : bg,
-                    color: language === lang ? "var(--zs-color-brand)" : fg,
-                    fontWeight: language === lang ? 700 : 400, cursor: "pointer", fontSize: 14,
-                  }}>{lang === "en" ? "English" : "Español"}</button>
-                ))}
-              </div>
-              <div style={{ color: subFg, fontSize: 12, fontWeight: 600, marginBottom: 10 }}>{t.accessibility}</div>
-              {[
-                { label: t.largeText, value: largeText, toggle: () => setLargeText(!largeText) },
-                { label: t.darkMode, value: darkMode, toggle: () => setDarkMode(!darkMode) },
-                { label: t.reduceMotion, value: reduceMotion, toggle: () => setReduceMotion(!reduceMotion) },
-              ].map((opt) => (
-                <div key={opt.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-                  <span style={{ color: fg, fontSize: 14 }}>{opt.label}</span>
-                  <button type="button" role="switch" aria-checked={opt.value} aria-label={opt.label} onClick={opt.toggle} className="zs-switch" />
-                </div>
-              ))}
-            </div>
+        <AppNavDrawer
+          drawerRef={mobileDrawerRef}
+          ctx={navContext}
+          language={language}
+          current={currentRoute}
+          onNavigate={openRoute}
+          onClose={() => setMenuOpen(false)}
+          notificationCount={notificationCount}
+          displayName={(clientUser || sessionUser)?.displayName}
+          roleLabel={sessionUser ? accountLabel : null}
+          onProfile={() => { setMenuOpen(false); startProfileSignIn(); }}
+        >
+          <p className="zs-nav-group__title" style={{ margin: 0 }}>{t.language}</p>
+          <div className="zs-segmented" role="group" aria-label={t.language}>
+            {(["en", "es"] as const).map((lang) => (
+              <button key={lang} type="button" lang={lang} aria-pressed={language === lang} onClick={() => { setLanguage(lang); announce(lang === "es" ? "Idioma: Español" : "Language: English"); }}>{lang === "en" ? "English" : "Español"}</button>
+            ))}
           </div>
-        </>
+          <p className="zs-nav-group__title" style={{ margin: "6px 0 0" }}>{t.accessibility}</p>
+          {[
+            { label: t.largeText, value: largeText, toggle: () => setLargeText(!largeText) },
+            { label: t.darkMode, value: darkMode, toggle: () => setDarkMode(!darkMode) },
+            { label: t.reduceMotion, value: reduceMotion, toggle: () => setReduceMotion(!reduceMotion) },
+          ].map((opt) => (
+            <div key={opt.label} className="zs-pref-row">
+              <span>{opt.label}</span>
+              <button type="button" role="switch" aria-checked={opt.value} aria-label={opt.label} onClick={opt.toggle} className="zs-switch" />
+            </div>
+          ))}
+        </AppNavDrawer>
       )}
     </>
   );
@@ -1042,7 +991,7 @@ export default function Home() {
   // Keep the authenticated identity visible while an authorized user moves
   // between the public client experience and protected workspaces.
   const SessionSwitcher = ({ compact = false }: { compact?: boolean }) => sessionUser ? (
-    <div className={compact ? "flex items-center gap-2" : "flex flex-wrap items-center gap-2"} aria-label={`Signed in as ${sessionUser.displayName}`}>
+    <div className={compact ? "zs-session-pill flex items-center gap-2" : "flex flex-wrap items-center gap-2"} aria-label={`Signed in as ${sessionUser.displayName}`}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 999, background: "var(--zs-color-brand-soft)", color: "var(--zs-color-brand-strong)", padding: compact ? "5px 8px" : "6px 10px", fontSize: 11, fontWeight: 800, maxWidth: compact ? 150 : 220 }} title={`${sessionUser.displayName} · ${sessionUser.email}`}>
         <ShieldCheck size={13} aria-hidden="true" /> <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sessionUser.displayName} · {sessionUser.role === "admin" ? "Admin" : sessionUser.role === "researcher" ? "Research" : "Client"}</span>
       </span>
@@ -1059,36 +1008,19 @@ export default function Home() {
     title?: React.ReactNode; showBack?: boolean; showBookmark?: boolean; onBookmark?: () => void;
   }) => (
     <>
-    <header className="zipshift-client-header" style={{
-      position: "sticky", top: 0, zIndex: 50,
-      background: bg, borderBottom: `1px solid ${borderColor}`,
-      display: "flex", alignItems: "center", padding: "12px 16px", gap: 12, minHeight: 56,
-    }}>
-      {showBack && (
-        <button type="button" className="zs-icon-button" onClick={goBack} aria-label={language === "es" ? "Volver" : "Go back"} style={{
-          color: "var(--zs-color-brand)", fontSize: 26, lineHeight: 1,
-        }}><span aria-hidden="true">‹</span></button>
-      )}
-      <h1 style={{ flex: 1, margin: 0, minWidth: 0, fontSize: "inherit", fontWeight: "inherit", lineHeight: 1.2 }}>
-        {title || <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" style={{ height: 32 }} />}
+    <header className="zipshift-client-header zs-app-header zs-theme-fade">
+      {showBack ? (
+        <button type="button" className="zs-flow-icon-button" onClick={goBack} aria-label={language === "es" ? "Volver" : "Go back"}><ChevronLeft size={24} aria-hidden="true" /></button>
+      ) : <span className="zs-flow-icon-spacer" aria-hidden="true" />}
+      <h1 className="zs-app-header__title">
+        {title || <span className="zs-app-header__word">ZipShift</span>}
       </h1>
       <RenderSlot render={SessionSwitcher} compact />
       {showBookmark && (
-        <button type="button" className="zs-icon-button" onClick={onBookmark} aria-pressed={Boolean(selectedProvider && savedProviders.includes(selectedProvider.record_id))} aria-label={language === "es" ? "Guardar recurso" : "Save resource"} style={{
-          fontSize: 20, color: selectedProvider && savedProviders.includes(selectedProvider.record_id) ? "#dc2626" : subFg,
-        }}><Heart className="zs-heart" size={18} strokeWidth={1.8} fill={selectedProvider && savedProviders.includes(selectedProvider.record_id) ? "currentColor" : "none"} aria-hidden="true" /></button>
+        <button type="button" className="zs-flow-icon-button" onClick={onBookmark} aria-pressed={Boolean(selectedProvider && savedProviders.includes(selectedProvider.record_id))} aria-label={language === "es" ? "Guardar recurso" : "Save resource"} data-saved={Boolean(selectedProvider && savedProviders.includes(selectedProvider.record_id)) || undefined}><Heart className="zs-heart" size={20} strokeWidth={1.8} fill={selectedProvider && savedProviders.includes(selectedProvider.record_id) ? "currentColor" : "none"} aria-hidden="true" /></button>
       )}
-      <button type="button" onClick={endSession} data-end-session aria-label={language === "es" ? "Terminar sesión y borrar este teléfono" : "End session and clear this phone"} style={{
-        display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44, minWidth: 44, padding: "0 8px", borderRadius: 10,
-        border: `1px solid ${borderColor}`, background: cardBg, color: fg, fontSize: 12, fontWeight: 800, cursor: "pointer", flexShrink: 0,
-      }}><LogOut size={16} aria-hidden="true" /><span>{language === "es" ? "Terminar" : "End session"}</span></button>
-      <button type="button" ref={menuButtonRef} className="zs-icon-button" onClick={() => setMenuOpen(true)} aria-label={language === "es" ? "Abrir menú" : "Open menu"} aria-haspopup="dialog" aria-expanded={menuOpen} style={{
-        display: "flex", flexDirection: "column", gap: 4, alignItems: "center", justifyContent: "center",
-      }}>
-        <span aria-hidden="true" style={{ width: 20, height: 2, background: fg, borderRadius: 1 }} />
-        <span aria-hidden="true" style={{ width: 20, height: 2, background: fg, borderRadius: 1 }} />
-        <span aria-hidden="true" style={{ width: 20, height: 2, background: fg, borderRadius: 1 }} />
-      </button>
+      <button type="button" className="zs-flow-end-session zs-app-header__end" onClick={endSession} data-end-session aria-label={language === "es" ? "Terminar sesión y borrar este teléfono" : "End session and clear this phone"}><LogOut size={16} aria-hidden="true" /><span>{language === "es" ? "Terminar" : "End session"}</span></button>
+      <button type="button" ref={menuButtonRef} className="zs-flow-icon-button zs-app-header__menu" onClick={() => setMenuOpen(true)} aria-label={language === "es" ? "Abrir menú" : "Open menu"} aria-haspopup="dialog" aria-expanded={menuOpen}><Menu size={22} aria-hidden="true" /></button>
     </header>
     {!online && <OfflineBanner language={language} asOf={listingsAsOf} />}
     </>
@@ -1099,7 +1031,7 @@ export default function Home() {
     <>
       {filtersOpen && (
         <>
-          <div className="zs-backdrop" aria-hidden="true" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 300 }} onClick={() => setFiltersOpen(false)} />
+          <div className="zs-backdrop" aria-hidden="true" style={{ position: "fixed", inset: 0, background: "var(--zs-color-overlay)", zIndex: 300 }} onClick={() => setFiltersOpen(false)} />
           <div ref={filtersDialogRef} className="zs-sheet" role="dialog" aria-modal="true" aria-labelledby="zs-filters-title" style={{
             position: "fixed", bottom: 0, left: 0, right: 0, background: bg,
             borderRadius: "16px 16px 0 0", padding: "20px 16px 100px", zIndex: 301,
@@ -1144,7 +1076,7 @@ export default function Home() {
               <span style={{ color: fg, fontSize: 14 }}>{t.openNow}</span>
             </label>
             <button type="button" className="zs-press" onClick={() => { setFiltersOpen(false); announce(`${filteredProviders.length} ${t.results}`); }} style={{
-              width: "100%", padding: "14px 0", background: "var(--zs-color-brand)", color: "#fff",
+              width: "100%", padding: "14px 0", background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)",
               border: "none", borderRadius: 10, fontWeight: 700, fontSize: 16, cursor: "pointer",
             }}>{t.applyFilters}</button>
           </div>
@@ -1154,6 +1086,33 @@ export default function Home() {
   );
 
   // ─── SPLASH ───────────────────────────────────────────────────────────────
+  /**
+   * Shared frame for every non-step client screen: menu, the app header with
+   * the screen title, the content, and the 5-tab bar. Same chrome everywhere.
+   */
+  const screenFrame = (content: ReactNode, opts: { title?: string; back?: boolean; tabs?: boolean } = {}) => (
+    <div key={screen} className="zs-frame" style={{ fontSize }}>
+      <RenderSlot render={HamburgerMenu} />
+      <RenderSlot render={Header} title={opts.title ?? screenTitle(screen, language)} showBack={opts.back ?? true} />
+      <main id="main-content" tabIndex={-1} className="zs-screen">{content}</main>
+      {opts.tabs === false ? null : <RenderSlot render={BottomNav} />}
+    </div>
+  );
+
+  /**
+   * Staff screens: the blue StaffShell with the stage-grouped sidebar once a
+   * staff member is signed in; before that, the screen's own sign-in.
+   */
+  const staffAccountLabel = sessionUser?.role === "admin" ? "Admin" : "Staff";
+  const staffFrame = (content: ReactNode) => staffSignedIn ? (
+    <div key={screen} className="zs-screen" style={{ fontSize }}>
+      <StaffShell ctx={navContext} language={language} current={currentRoute} onNavigate={openRoute} onPublicSite={() => navigate("home")} displayName={sessionUser?.displayName} roleLabel={staffAccountLabel}>
+        <main id="main-content" tabIndex={-1}>{content}</main>
+      </StaffShell>
+    </div>
+  ) : <div key={screen} className="zs-screen zs-scope-blue">{content}</div>;
+  const workspaceProps = { onSignedIn: () => { if (!routeParams?.section) navigate("staff-home"); }, section: routeParams?.section, focus: routeParams?.focus, caseId: routeParams?.caseId, caseNumber: routeParams?.caseNumber, participantId: routeParams?.participantId, embedded: staffSignedIn };
+
   if (screen === "splash") {
     return <BrandedSplash tagline={language === "es" ? "Busque. Conecte. Actúe." : "Navigate. Connect. Act."} status={language === "es" ? "Cargando ZipShift Navigator" : "Loading ZipShift Navigator"} />;
   }
@@ -1226,10 +1185,10 @@ export default function Home() {
           <div style={{ marginBottom: 16 }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: fg }}>{t.goodMorning}</div>
             <div style={{ fontSize: 14, color: subFg }}>{t.howCanWeHelp}</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><button onClick={() => setScreen("guided-entry")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "#fff", padding: "11px 14px", fontWeight: 900, fontSize: 12, cursor: "pointer" }}><Sparkles size={15} aria-hidden="true" />{language === "es" ? "Empezar aquí" : "Start here"}</button><button onClick={() => setQuickGuideOpen(true)} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><FileText size={15} aria-hidden="true" />{language === "es" ? "Guía rápida de recursos" : "Quick resource guide"}</button><button type="button" data-open-referral-status onClick={() => navigate("referral-status")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Revisar mi referencia" : "Check my referral"}</button><button onClick={() => setLandingConsent("privacy")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ShieldCheck size={15} aria-hidden="true" />{language === "es" ? "Privacidad y consentimiento" : "Privacy & consent"}</button><button onClick={() => setLandingConsent("research")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Consentimiento de investigación" : "Research consent"}</button></div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><button onClick={() => setScreen("guided-entry")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)", padding: "11px 14px", fontWeight: 900, fontSize: 12, cursor: "pointer" }}><Sparkles size={15} aria-hidden="true" />{language === "es" ? "Empezar aquí" : "Start here"}</button><button onClick={() => setQuickGuideOpen(true)} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><FileText size={15} aria-hidden="true" />{language === "es" ? "Guía rápida de recursos" : "Quick resource guide"}</button><button type="button" data-open-referral-status onClick={() => navigate("referral-status")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Revisar mi referencia" : "Check my referral"}</button><button onClick={() => setLandingConsent("privacy")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ShieldCheck size={15} aria-hidden="true" />{language === "es" ? "Privacidad y consentimiento" : "Privacy & consent"}</button><button onClick={() => setLandingConsent("research")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Consentimiento de investigación" : "Research consent"}</button></div>
           </div>
           <InstallPrompt language={language} engaged={recentlyViewed.length > 0} />
-          {sessionNotice && <p role="status" style={{ margin: "0 0 16px", padding: "12px 14px", borderRadius: 10, background: darkMode ? "#052e16" : "#dcfce7", color: darkMode ? "#bbf7d0" : "#14532d", fontSize: 14, fontWeight: 700 }}>{sessionNotice}</p>}
+          {sessionNotice && <p role="status" style={{ margin: "0 0 16px", padding: "12px 14px", borderRadius: 10, background: "var(--zs-color-success-soft)", color: "var(--zs-color-success-strong)", fontSize: 14, fontWeight: 700 }}>{sessionNotice}</p>}
           {(() => {
             const resume = providers.find((provider) => provider.record_id === recentlyViewed[0]);
             if (!resume && !lastReferralCode) return null;
@@ -1239,11 +1198,11 @@ export default function Home() {
               {lastReferralCode && <p style={{ margin: resume ? "10px 0 0" : 0, fontSize: 14, color: fg }}>{language === "es" ? "Su código de referencia:" : "Your referral code:"} <strong style={{ fontFamily: "ui-monospace, monospace", letterSpacing: 0.5 }}>{lastReferralCode}</strong> <button type="button" onClick={() => navigate("referral-status")} style={{ border: "none", background: "none", color: "var(--zs-color-brand)", fontWeight: 800, fontSize: 14, cursor: "pointer", padding: 0, textDecoration: "underline" }}>{language === "es" ? "Revisar estado" : "Check status"}</button></p>}
             </section>;
           })()}
-          {lowData ? <p style={{ marginBottom: 20, fontSize: 13, color: subFg }}>{language === "es" ? "Modo de pocos datos activado: video e imágenes ocultos." : "Low-data mode is on: video and images are hidden."} <button type="button" onClick={() => setLowData(false)} style={{ border: "none", background: "none", color: "var(--zs-color-brand)", fontWeight: 700, cursor: "pointer", padding: 0, fontSize: 13 }}>{language === "es" ? "Mostrar" : "Show them"}</button></p> :           <section aria-labelledby="zipshift-promo-title" style={{ marginBottom: 20, overflow: "hidden", borderRadius: 16, background: "#142846", boxShadow: "0 14px 30px rgba(20,40,70,0.16)" }}>
+          {lowData ? <p style={{ marginBottom: 20, fontSize: 13, color: subFg }}>{language === "es" ? "Modo de pocos datos activado: video e imágenes ocultos." : "Low-data mode is on: video and images are hidden."} <button type="button" onClick={() => setLowData(false)} style={{ border: "none", background: "none", color: "var(--zs-color-brand)", fontWeight: 700, cursor: "pointer", padding: 0, fontSize: 13 }}>{language === "es" ? "Mostrar" : "Show them"}</button></p> :           <section aria-labelledby="zipshift-promo-title" style={{ marginBottom: 20, overflow: "hidden", borderRadius: 16, background: "var(--zs-theme-text)", boxShadow: "var(--zs-shadow-3)" }}>
             <video src={PROMO_VIDEO} controls muted playsInline preload="metadata" style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }} aria-label={language === "es" ? "Video de 30 segundos sobre ZipShift Navigator" : "ZipShift Navigator 30-second overview video"} />
-            <div style={{ padding: "12px 14px 14px", color: "#fff" }}><div id="zipshift-promo-title" style={{ fontWeight: 800, fontSize: 14 }}>{language === "es" ? "Conoce ZipShift Navigator" : "See ZipShift Navigator in action"}</div><div style={{ marginTop: 4, color: "#b8ece7", fontSize: 12 }}>{language === "es" ? "Recursos, acceso y coordinación en un solo lugar." : "Resources, access, and care coordination in one place."}</div></div>
+            <div style={{ padding: "12px 14px 14px", color: "var(--zs-theme-on-primary)" }}><div id="zipshift-promo-title" style={{ fontWeight: 800, fontSize: 14 }}>{language === "es" ? "Conoce ZipShift Navigator" : "See ZipShift Navigator in action"}</div><div style={{ marginTop: 4, color: "var(--zs-color-border)", fontSize: 12 }}>{language === "es" ? "Recursos, acceso y coordinación en un solo lugar." : "Resources, access, and care coordination in one place."}</div></div>
           </section>}
-          {navigatorLoadError && online && <div role="status" data-offline-fallback style={{ marginBottom: 14, padding: "10px 12px", borderRadius: 9, background: darkMode ? "var(--zs-color-brand-soft)" : "var(--zs-color-brand-soft)", color: darkMode ? "#b8ece7" : "var(--zs-color-brand-strong)", fontSize: 13 }}>{language === "es" ? `No pudimos conectar con el servidor. Mostrando la lista del ${listingsAsOfLabel}.` : `We can't reach the server. Showing listings as of ${listingsAsOfLabel}.`}</div>}
+          {navigatorLoadError && online && <div role="status" data-offline-fallback style={{ marginBottom: 14, padding: "10px 12px", borderRadius: 9, background: "var(--zs-color-brand-soft)", color: "var(--zs-color-brand-strong)", fontSize: 13 }}>{language === "es" ? `No pudimos conectar con el servidor. Mostrando la lista del ${listingsAsOfLabel}.` : `We can't reach the server. Showing listings as of ${listingsAsOfLabel}.`}</div>}
           {/* Search bar */}
           <div style={{
             display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "10px 14px",
@@ -1335,14 +1294,14 @@ export default function Home() {
         </div>
         </main>
         <RenderSlot render={BottomNav} />
-        {quickGuideOpen && <ClientQuickGuideModal providers={guideProviders} language={language} onClose={() => setQuickGuideOpen(false)} onOpenDirectory={() => { setQuickGuideOpen(false); navigate("county-directory"); }} />}{landingConsent && <div className="fixed inset-0 z-[450] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="landing-consent-title" ref={consentDialogRef}><section className="zs-dialog-panel w-full max-w-xl rounded-t-3xl bg-white p-6 text-[#142846] shadow-2xl sm:rounded-3xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.16em] text-brand">{landingConsent === "privacy" ? (language === "es" ? "Privacidad primero" : "Privacy first") : (language === "es" ? "Participación informada" : "Informed participation")}</p><h2 id="landing-consent-title" className="mt-1 text-2xl font-black">{landingConsent === "privacy" ? (language === "es" ? "Revisa la privacidad antes de continuar" : "Review privacy before continuing") : (language === "es" ? "Elige tu portal de consentimiento" : "Choose your consent portal")}</h2></div><button type="button" onClick={() => setLandingConsent(null)} className="rounded-lg border border-slate-200 p-2 text-slate-500" aria-label={language === "es" ? "Cerrar" : "Close consent popup"}><X size={18} aria-hidden="true" /></button></div>{landingConsent === "privacy" ? <><p className="mt-4 text-sm leading-6 text-slate-600">{language === "es" ? "ZipShift usa la información mínima necesaria para conectar a las personas con recursos. El consentimiento de servicios y el consentimiento de investigación son decisiones separadas." : "ZipShift uses the minimum information needed to connect people with resources. Service consent and research consent are separate decisions."}</p><div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => { setLandingConsent(null); navigate("privacy"); }} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700">{language === "es" ? "Leer política" : "Read privacy policy"}</button><button type="button" onClick={() => routeConsentAudience(sessionUser?.role === "admin" ? "admin" : sessionUser?.role === "researcher" ? "researcher" : sessionUser?.role === "client" ? "client" : "client")} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white">{language === "es" ? "Continuar al portal" : "Continue to portal"}</button></div></> : <><p className="mt-4 text-sm leading-6 text-slate-600">{language === "es" ? "Clientes revisan las opciones en su perfil. El personal, investigadores y administradores deben entrar a su espacio protegido." : "Clients review options in their profile. Staff, researchers, and administrators enter their protected workspace."}</p><div className="mt-5 grid gap-2 sm:grid-cols-2"><button type="button" onClick={() => routeConsentAudience("client")} className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-left text-sm font-bold text-brand-strong">{language === "es" ? "Cliente / participante" : "Client / participant"}<span className="mt-1 block text-xs font-normal text-slate-500">{language === "es" ? "Revisar el consentimiento" : "Review client consent"}</span></button><button type="button" onClick={() => routeConsentAudience("staff")} className="rounded-lg border border-slate-200 px-4 py-3 text-left text-sm font-bold text-[#142846]">{language === "es" ? "Equipo de atención / personal" : "Care team / staff"}<span className="mt-1 block text-xs font-normal text-slate-500">{language === "es" ? "Acceso para el personal" : "Open staff sign-in and portal"}</span></button><button type="button" onClick={() => routeConsentAudience("researcher")} className="rounded-lg border border-slate-200 px-4 py-3 text-left text-sm font-bold text-[#142846]">{language === "es" ? "Investigador" : "Researcher"}<span className="mt-1 block text-xs font-normal text-slate-500">{language === "es" ? "Acceso para investigadores" : "Open researcher sign-in"}</span></button><button type="button" onClick={() => routeConsentAudience("admin")} className="rounded-lg border border-slate-200 px-4 py-3 text-left text-sm font-bold text-[#142846]">{language === "es" ? "Administrador" : "Administrator"}<span className="mt-1 block text-xs font-normal text-slate-500">{language === "es" ? "Acceso protegido de administración" : "Open protected admin access"}</span></button></div></>}</section></div>}
+        {quickGuideOpen && <ClientQuickGuideModal providers={guideProviders} language={language} onClose={() => setQuickGuideOpen(false)} onOpenDirectory={() => { setQuickGuideOpen(false); navigate("county-directory"); }} />}{landingConsent && <div className="fixed inset-0 z-[450] flex items-end justify-center bg-[var(--zs-color-overlay)] p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="landing-consent-title" ref={consentDialogRef}><section className="zs-dialog-panel w-full max-w-xl rounded-t-3xl bg-[var(--zs-theme-surface)] p-6 text-[var(--zs-theme-text)] shadow-2xl sm:rounded-3xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.16em] text-brand">{landingConsent === "privacy" ? (language === "es" ? "Privacidad primero" : "Privacy first") : (language === "es" ? "Participación informada" : "Informed participation")}</p><h2 id="landing-consent-title" className="mt-1 text-2xl font-black">{landingConsent === "privacy" ? (language === "es" ? "Revisa la privacidad antes de continuar" : "Review privacy before continuing") : (language === "es" ? "Elige tu portal de consentimiento" : "Choose your consent portal")}</h2></div><button type="button" onClick={() => setLandingConsent(null)} className="rounded-lg border border-[var(--zs-color-border)] p-2 text-[var(--zs-theme-muted)]" aria-label={language === "es" ? "Cerrar" : "Close consent popup"}><X size={18} aria-hidden="true" /></button></div>{landingConsent === "privacy" ? <><p className="mt-4 text-sm leading-6 text-[var(--zs-theme-muted)]">{language === "es" ? "ZipShift usa la información mínima necesaria para conectar a las personas con recursos. El consentimiento de servicios y el consentimiento de investigación son decisiones separadas." : "ZipShift uses the minimum information needed to connect people with resources. Service consent and research consent are separate decisions."}</p><div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => { setLandingConsent(null); navigate("privacy"); }} className="rounded-lg border border-[var(--zs-color-border)] px-4 py-2.5 text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Leer política" : "Read privacy policy"}</button><button type="button" onClick={() => routeConsentAudience(sessionUser?.role === "admin" ? "admin" : sessionUser?.role === "researcher" ? "researcher" : sessionUser?.role === "client" ? "client" : "client")} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white">{language === "es" ? "Continuar al portal" : "Continue to portal"}</button></div></> : <><p className="mt-4 text-sm leading-6 text-[var(--zs-theme-muted)]">{language === "es" ? "Clientes revisan las opciones en su perfil. El personal, investigadores y administradores deben entrar a su espacio protegido." : "Clients review options in their profile. Staff, researchers, and administrators enter their protected workspace."}</p><div className="mt-5 grid gap-2 sm:grid-cols-2"><button type="button" onClick={() => routeConsentAudience("client")} className="rounded-lg border border-[var(--zs-color-border)] bg-[var(--zs-theme-primary-soft)] px-4 py-3 text-left text-sm font-bold text-brand-strong">{language === "es" ? "Cliente / participante" : "Client / participant"}<span className="mt-1 block text-xs font-normal text-[var(--zs-theme-muted)]">{language === "es" ? "Revisar el consentimiento" : "Review client consent"}</span></button><button type="button" onClick={() => routeConsentAudience("staff")} className="rounded-lg border border-[var(--zs-color-border)] px-4 py-3 text-left text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Equipo de atención / personal" : "Care team / staff"}<span className="mt-1 block text-xs font-normal text-[var(--zs-theme-muted)]">{language === "es" ? "Acceso para el personal" : "Open staff sign-in and portal"}</span></button><button type="button" onClick={() => routeConsentAudience("researcher")} className="rounded-lg border border-[var(--zs-color-border)] px-4 py-3 text-left text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Investigador" : "Researcher"}<span className="mt-1 block text-xs font-normal text-[var(--zs-theme-muted)]">{language === "es" ? "Acceso para investigadores" : "Open researcher sign-in"}</span></button><button type="button" onClick={() => routeConsentAudience("admin")} className="rounded-lg border border-[var(--zs-color-border)] px-4 py-3 text-left text-sm font-bold text-[var(--zs-theme-text)]">{language === "es" ? "Administrador" : "Administrator"}<span className="mt-1 block text-xs font-normal text-[var(--zs-theme-muted)]">{language === "es" ? "Acceso protegido de administración" : "Open protected admin access"}</span></button></div></>}</section></div>}
       </div>
     );
   }
   // ─── SEARCH RESULTS ───────────────────────────────────────────────────────
   if (screen === "search-results") {
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
+      <div className="zs-frame zs-page zs-theme-fade" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
         <RenderSlot render={FiltersDrawer} />
         <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{t.searchResultsTitle}</span>} showBack />
@@ -1363,7 +1322,7 @@ export default function Home() {
           <button type="button" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog" aria-expanded={filtersOpen} style={{
             padding: "8px 14px", background: selectedCategories.length > 0 ? "var(--zs-color-brand)" : cardBg,
             border: `1px solid ${selectedCategories.length > 0 ? "var(--zs-color-brand)" : borderColor}`,
-            borderRadius: 10, color: selectedCategories.length > 0 ? "#fff" : fg,
+            borderRadius: 10, color: selectedCategories.length > 0 ? "var(--zs-theme-surface)" : fg,
             fontSize: 13, fontWeight: 600, cursor: "pointer",
           }}><SlidersHorizontal size={15} aria-hidden="true" /> {t.filters}{selectedCategories.length > 0 ? ` (${selectedCategories.length})` : ""}</button>
         </div>
@@ -1373,7 +1332,7 @@ export default function Home() {
             { label: language === "es" ? "Sin cita" : "Walk-ins OK", active: walkInOnly, toggle: () => setWalkInOnly((value) => !value) },
             { label: language === "es" ? "No necesita ID" : "No ID needed", active: noIdOnly, toggle: () => setNoIdOnly((value) => !value) },
             { label: language === "es" ? "Abierto ahora" : "Open now", active: openNow, toggle: () => setOpenNow((value) => !value) },
-          ]).map((chip) => <button key={chip.label} type="button" aria-pressed={chip.active} onClick={chip.toggle} style={{ minHeight: 44, padding: "8px 14px", borderRadius: 999, border: `2px solid ${chip.active ? "var(--zs-color-brand)" : borderColor}`, background: chip.active ? "var(--zs-color-brand)" : cardBg, color: chip.active ? "#fff" : fg, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{chip.active ? "✓ " : ""}{chip.label}</button>)}
+          ]).map((chip) => <button key={chip.label} type="button" aria-pressed={chip.active} onClick={chip.toggle} style={{ minHeight: 44, padding: "8px 14px", borderRadius: 999, border: `2px solid ${chip.active ? "var(--zs-color-brand)" : borderColor}`, background: chip.active ? "var(--zs-color-brand)" : cardBg, color: chip.active ? "var(--zs-theme-surface)" : fg, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{chip.active ? "✓ " : ""}{chip.label}</button>)}
         </div>
         <div style={{ padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span role="status" aria-live="polite" style={{ fontSize: 13, color: subFg }}>{filteredProviders.length} {t.results}</span>
@@ -1383,8 +1342,8 @@ export default function Home() {
           <h2 style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 800, color: fg }}>{language === "es" ? "No encontramos lugares con esos filtros" : "No places match these filters"}</h2>
           <p style={{ margin: "0 0 12px", fontSize: 14, color: subFg, lineHeight: 1.5 }}>{language === "es" ? "Quite filtros para ver más, o llame al 211 para hablar con alguien." : "Clear filters to see more, or call 211 to talk to someone."}</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <button type="button" onClick={() => { setSearchQuery(""); setSelectedCategories([]); setMaxDistance(25); setOpenNow(false); setWalkInOnly(false); setNoIdOnly(false); setSelectedZip("all"); announce(language === "es" ? "Filtros borrados" : "Filters cleared"); }} style={{ minHeight: 44, padding: "10px 16px", borderRadius: 10, border: "none", background: "var(--zs-color-brand)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Borrar filtros" : "Clear filters"}</button>
-            <a href="tel:211" style={{ minHeight: 44, display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 16px", borderRadius: 10, border: "2px solid #15803d", color: "#15803d", fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Phone size={16} aria-hidden="true" /> {language === "es" ? "Llamar al 211" : "Call 211"}</a>
+            <button type="button" onClick={() => { setSearchQuery(""); setSelectedCategories([]); setMaxDistance(25); setOpenNow(false); setWalkInOnly(false); setNoIdOnly(false); setSelectedZip("all"); announce(language === "es" ? "Filtros borrados" : "Filters cleared"); }} style={{ minHeight: 44, padding: "10px 16px", borderRadius: 10, border: "none", background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Borrar filtros" : "Clear filters"}</button>
+            <a href="tel:211" style={{ minHeight: 44, display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 16px", borderRadius: 10, border: "2px solid var(--zs-color-success-text)", color: "var(--zs-color-success-text)", fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Phone size={16} aria-hidden="true" /> {language === "es" ? "Llamar al 211" : "Call 211"}</a>
           </div>
         </div>}
         {/* Provider list */}
@@ -1415,16 +1374,16 @@ export default function Home() {
                     <div style={{ fontSize: 12, marginTop: 2 }}>
                       <span style={{ color: status.color, fontWeight: 600 }}>{status.word}</span>{status.label ? <>{" · "}<span style={{ color: subFg }}>{status.label}</span></> : null}
                     </div>
-                    {(() => { const prov = provenance(p); return prov.sample || prov.stale ? <div style={{ fontSize: 12, color: "#92400e", marginTop: 2 }}>{prov.sample ? (language === "es" ? "Datos de muestra" : "Sample data") : null}{prov.sample && prov.stale ? " · " : null}{prov.stale ? (language === "es" ? "puede estar desactualizado" : "may be out of date") : null}</div> : null; })()}
+                    {(() => { const prov = provenance(p); return prov.sample || prov.stale ? <div style={{ fontSize: 12, color: "var(--zs-color-warning-text)", marginTop: 2 }}>{prov.sample ? (language === "es" ? "Datos de muestra" : "Sample data") : null}{prov.sample && prov.stale ? " · " : null}{prov.stale ? (language === "es" ? "puede estar desactualizado" : "may be out of date") : null}</div> : null; })()}
                     {(acceptsWalkIns(p) || noIdRequired(p)) && <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
-                      {acceptsWalkIns(p) && <span style={{ borderRadius: 999, background: "#dcfce7", color: "#14532d", padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{language === "es" ? "Sin cita" : "Walk-ins OK"}</span>}
-                      {noIdRequired(p) && <span style={{ borderRadius: 999, background: "#dcfce7", color: "#14532d", padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{language === "es" ? "No necesita ID" : "No ID needed"}</span>}
+                      {acceptsWalkIns(p) && <span style={{ borderRadius: 999, background: "var(--zs-color-success-soft)", color: "var(--zs-color-success-strong)", padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{language === "es" ? "Sin cita" : "Walk-ins OK"}</span>}
+                      {noIdRequired(p) && <span style={{ borderRadius: 999, background: "var(--zs-color-success-soft)", color: "var(--zs-color-success-strong)", padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{language === "es" ? "No necesita ID" : "No ID needed"}</span>}
                     </div>}
                   </div>
                 </button>
                 <button onClick={() => toggleSave(p.record_id)} style={{
                   background: "none", border: "none", cursor: "pointer", fontSize: 22,
-                  color: isSaved ? "#dc2626" : subFg, flexShrink: 0, minWidth: 44, minHeight: 44,
+                  color: isSaved ? "var(--zs-color-danger-text)" : subFg, flexShrink: 0, minWidth: 44, minHeight: 44,
                 }} aria-label={`${isSaved ? "Remove" : "Save"} ${p.org_name}`} aria-pressed={isSaved}><Heart className="zs-heart" aria-hidden="true" size={20} fill={isSaved ? "currentColor" : "none"} strokeWidth={1.8} /></button>
               </div>
             );
@@ -1457,7 +1416,7 @@ export default function Home() {
         {/* Map/List toggle */}
         <div role="group" aria-label={language === "es" ? "Vista" : "View"} style={{ display: "flex", gap: 0, padding: "8px 16px", background: bg }}>
           <button type="button" aria-pressed="true" style={{
-            flex: 1, padding: "8px 0", background: "var(--zs-color-brand)", color: "#fff",
+            flex: 1, padding: "8px 0", background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)",
             border: "none", borderRadius: "8px 0 0 8px", fontWeight: 600, fontSize: 14, cursor: "pointer",
           }}>{language === "es" ? "Mapa" : "Map"}</button>
           <button type="button" aria-pressed="false" onClick={() => navigate("search-results")} style={{
@@ -1473,6 +1432,7 @@ export default function Home() {
             onProviderSelect={openProvider}
             darkMode={darkMode}
             selectedCity={selectedCity}
+            language={language}
             label={language === "es" ? "Mapa de recursos comunitarios" : "Community resource map"}
           />
         </div>
@@ -1499,15 +1459,15 @@ export default function Home() {
     const routes = alternateRoutes(p, language);
     const similar = similarServices(p, providers, getCategoryForProvider);
     const docTone: Record<DocumentState, { bg: string; fg: string }> = {
-      required: { bg: "#fee2e2", fg: "#7f1d1d" },
-      alternative_accepted: { bg: "#dcfce7", fg: "#14532d" },
-      not_required: { bg: "#dcfce7", fg: "#14532d" },
-      not_stated: { bg: "#f3f4f6", fg: "#374151" },
-      unknown: { bg: "#fef3c7", fg: "#78350f" },
+      required: { bg: "var(--zs-color-danger-soft)", fg: "var(--zs-color-danger-text)" },
+      alternative_accepted: { bg: "var(--zs-color-success-soft)", fg: "var(--zs-color-success-strong)" },
+      not_required: { bg: "var(--zs-color-success-soft)", fg: "var(--zs-color-success-strong)" },
+      not_stated: { bg: "var(--zs-theme-surface-muted)", fg: "var(--zs-color-border)" },
+      unknown: { bg: "var(--zs-color-warning-soft)", fg: "var(--zs-color-warning-text)" },
     };
     const sectionLabel = { fontWeight: 700, fontSize: 12, color: subFg, letterSpacing: 0.5, marginBottom: 8 } as const;
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 100 }}>
+      <div className="zs-frame zs-page zs-theme-fade" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
         <RenderSlot render={Header}
           title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{es ? "Detalle" : "Resource Detail"}</span>}
@@ -1529,20 +1489,20 @@ export default function Home() {
               <h2 style={{ fontSize: 18, fontWeight: 700, color: fg, margin: "0 0 4px" }}>{p.org_name}</h2>
               <div data-provenance style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
                 {prov.sample
-                  ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "#92400e", fontWeight: 700 }}><Info size={14} aria-hidden="true" /> {es ? "Datos de muestra — no revisados por personal" : "Sample data — not checked by staff"}</span>
+                  ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--zs-color-warning-text)", fontWeight: 700 }}><Info size={14} aria-hidden="true" /> {es ? "Datos de muestra — no revisados por personal" : "Sample data — not checked by staff"}</span>
                   : fresh && prov.lastVerified
-                    ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "#15803d", fontWeight: 600 }}><CheckCircle2 size={14} aria-hidden="true" /> {t.verified} · {formatDay(prov.lastVerified, language)}</span>
-                    : <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "#b45309", fontWeight: 600 }}><Info size={14} aria-hidden="true" /> {es ? "No revisado — llame para confirmar" : "Not checked — call to confirm"}</span>}
-                {prov.stale && <span data-stale-label style={{ borderRadius: 999, background: "#fef3c7", color: "#78350f", padding: "2px 8px", fontSize: 12, fontWeight: 800 }}>{es ? "Puede estar desactualizado" : "May be out of date"}</span>}
+                    ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--zs-color-success-text)", fontWeight: 600 }}><CheckCircle2 size={14} aria-hidden="true" /> {t.verified} · {formatDay(prov.lastVerified, language)}</span>
+                    : <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--zs-color-warning-text)", fontWeight: 600 }}><Info size={14} aria-hidden="true" /> {es ? "No revisado — llame para confirmar" : "Not checked — call to confirm"}</span>}
+                {prov.stale && <span data-stale-label style={{ borderRadius: 999, background: "var(--zs-color-warning-soft)", color: "var(--zs-color-warning-text)", padding: "2px 8px", fontSize: 12, fontWeight: 800 }}>{es ? "Puede estar desactualizado" : "May be out of date"}</span>}
               </div>
               <div style={{ fontSize: 12, color: subFg, marginTop: 4 }}>
                 {orNotStated(p.address, language)} · <span style={{ color: fg }}>{getDistanceLabel(p)}</span>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
-                {p.language_access && !/^unknown$/i.test(p.language_access.trim()) && <span style={{ borderRadius: 999, background: "#eef2ff", color: "#4338ca", padding: "4px 8px", fontSize: 11, fontWeight: 700 }}>{language === "es" ? `Idiomas: ${p.language_access}` : `Languages: ${p.language_access}`}</span>}
-                {p.ada_access && <span style={{ borderRadius: 999, background: "#fff7ed", color: "#9a3412", padding: "4px 8px", fontSize: 11, fontWeight: 700 }}>{language === "es" ? `Acceso: ${p.ada_access}` : `Access: ${p.ada_access}`}</span>}
-                {acceptsWalkIns(p) && <span style={{ borderRadius: 999, background: "#dcfce7", color: "#14532d", padding: "4px 8px", fontSize: 12, fontWeight: 800 }}>{language === "es" ? "Sin cita" : "Walk-ins OK"}</span>}
-                {noIdRequired(p) && <span style={{ borderRadius: 999, background: "#dcfce7", color: "#14532d", padding: "4px 8px", fontSize: 12, fontWeight: 800 }}>{language === "es" ? "No necesita ID" : "No ID needed"}</span>}
+                {p.language_access && !/^unknown$/i.test(p.language_access.trim()) && <span style={{ borderRadius: 999, background: "var(--zs-theme-primary-soft)", color: "var(--zs-color-accent-purple)", padding: "4px 8px", fontSize: 11, fontWeight: 700 }}>{language === "es" ? `Idiomas: ${p.language_access}` : `Languages: ${p.language_access}`}</span>}
+                {p.ada_access && <span style={{ borderRadius: 999, background: "var(--zs-color-warning-soft)", color: "var(--zs-color-warning-text)", padding: "4px 8px", fontSize: 11, fontWeight: 700 }}>{language === "es" ? `Acceso: ${p.ada_access}` : `Access: ${p.ada_access}`}</span>}
+                {acceptsWalkIns(p) && <span style={{ borderRadius: 999, background: "var(--zs-color-success-soft)", color: "var(--zs-color-success-strong)", padding: "4px 8px", fontSize: 12, fontWeight: 800 }}>{language === "es" ? "Sin cita" : "Walk-ins OK"}</span>}
+                {noIdRequired(p) && <span style={{ borderRadius: 999, background: "var(--zs-color-success-soft)", color: "var(--zs-color-success-strong)", padding: "4px 8px", fontSize: 12, fontWeight: 800 }}>{language === "es" ? "No necesita ID" : "No ID needed"}</span>}
               </div>
             </div>
           </div>
@@ -1580,7 +1540,7 @@ export default function Home() {
             ].map((btn) => (
               <button key={btn.label} type="button" onClick={btn.action} aria-pressed={btn.icon === Heart ? isSaved : undefined} style={{
                 flex: "1 1 72px", minHeight: 56, display: "flex", flexDirection: "column", alignItems: "center",
-                gap: 4, padding: "10px 4px", background: "var(--zs-color-brand)", color: "#fff",
+                gap: 4, padding: "10px 4px", background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)",
                 border: "none", borderRadius: 10, cursor: "pointer", fontSize: 11, fontWeight: 600,
               }}>
                 <btn.icon size={20} strokeWidth={1.8} fill={btn.icon === Heart && isSaved ? "currentColor" : "none"} aria-hidden="true" />
@@ -1601,18 +1561,18 @@ export default function Home() {
               { label: "Apple Maps", href: `https://maps.apple.com/?${origin ? `saddr=${encodeURIComponent(origin)}&` : ""}daddr=${encodeURIComponent(destinationText)}&dirflg=d` },
               { label: "Waze", href: `https://www.waze.com/ul?ll=${encodeURIComponent(destinationText)}&navigate=yes` },
             ];
-            return <div style={{ marginBottom: 20, padding: "12px 14px", background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 12 }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><div><div style={{ fontWeight: 800, fontSize: 13, color: fg }}>{estimate ? (language === "es" ? `${estimate.toFixed(1)} mi · ~${Math.max(1, Math.round(estimate / 30 * 60))} min en carro` : `${estimate.toFixed(1)} mi · ~${Math.max(1, Math.round(estimate / 30 * 60))} min drive`) : locationStatus === "locating" ? (language === "es" ? "Buscando su ubicación…" : "Finding your location…") : locationStatus === "geocoding" ? (language === "es" ? "Buscando esa dirección…" : "Finding that address…") : locationStatus === "denied" ? (language === "es" ? "No dio permiso de ubicación. Escriba un código postal o dirección abajo." : "Location permission declined. Enter a ZIP or address below.") : locationStatus === "error" ? (language === "es" ? "No encontramos ese lugar. Revise el código postal o la dirección." : "We could not find that place. Check the ZIP or address.") : (language === "es" ? "Permita su ubicación o escriba un código postal o dirección para calcular la distancia." : "Allow location or enter a ZIP or address to see how far it is.")}</div><div style={{ fontSize: 11, color: subFg, marginTop: 3 }}>{language === "es" ? "Elija una app de mapas" : "Choose a map app"}</div></div><button onClick={() => setDirectionsOpen(false)} style={{ border: 0, background: "transparent", color: subFg, cursor: "pointer", fontSize: 12 }}>{language === "es" ? "Cerrar" : "Close"}</button></div><div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}><input value={manualLocation} onChange={(event) => { setManualLocation(event.target.value); setManualCoordinates(null); setLocationStatus("idle"); }} placeholder={language === "es" ? "Código postal o dirección" : "ZIP code or address"} aria-label={language === "es" ? "Código postal o dirección" : "ZIP code or address"} style={{ flex: "1 1 210px", minWidth: 180, border: `1px solid ${borderColor}`, borderRadius: 8, padding: "9px 10px", background: "#fff", color: fg, fontSize: 12 }} /><button onClick={async () => { const query = manualLocation.trim(); if (!query) return; setLocationStatus("geocoding"); try { const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(query)}`); const results = await response.json() as Array<{ lat: string; lon: string }>; const match = results[0]; if (!match) throw new Error("not-found"); setManualCoordinates({ lat: Number(match.lat), lng: Number(match.lon) }); setUserLocation(null); setLocationStatus("ready"); } catch { setLocationStatus("error"); } }} style={{ border: `1px solid ${borderColor}`, borderRadius: 8, background: "#fff", color: "var(--zs-color-brand-strong)", padding: "9px 12px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{language === "es" ? "Usar este lugar" : "Use location"}</button></div><div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>{routes.map((route) => <button key={route.label} onClick={() => window.open(route.href, "_blank", "noopener,noreferrer")} style={{ flex: 1, minWidth: 100, border: `1px solid ${borderColor}`, borderRadius: 8, background: "#fff", color: "var(--zs-color-brand-strong)", padding: "9px 8px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{route.label}</button>)}</div></div>;
+            return <div style={{ marginBottom: 20, padding: "12px 14px", background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 12 }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><div><div style={{ fontWeight: 800, fontSize: 13, color: fg }}>{estimate ? (language === "es" ? `${estimate.toFixed(1)} mi · ~${Math.max(1, Math.round(estimate / 30 * 60))} min en carro` : `${estimate.toFixed(1)} mi · ~${Math.max(1, Math.round(estimate / 30 * 60))} min drive`) : locationStatus === "locating" ? (language === "es" ? "Buscando su ubicación…" : "Finding your location…") : locationStatus === "geocoding" ? (language === "es" ? "Buscando esa dirección…" : "Finding that address…") : locationStatus === "denied" ? (language === "es" ? "No dio permiso de ubicación. Escriba un código postal o dirección abajo." : "Location permission declined. Enter a ZIP or address below.") : locationStatus === "error" ? (language === "es" ? "No encontramos ese lugar. Revise el código postal o la dirección." : "We could not find that place. Check the ZIP or address.") : (language === "es" ? "Permita su ubicación o escriba un código postal o dirección para calcular la distancia." : "Allow location or enter a ZIP or address to see how far it is.")}</div><div style={{ fontSize: 11, color: subFg, marginTop: 3 }}>{language === "es" ? "Elija una app de mapas" : "Choose a map app"}</div></div><button onClick={() => setDirectionsOpen(false)} style={{ border: 0, background: "transparent", color: subFg, cursor: "pointer", fontSize: 12 }}>{language === "es" ? "Cerrar" : "Close"}</button></div><div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}><input value={manualLocation} onChange={(event) => { setManualLocation(event.target.value); setManualCoordinates(null); setLocationStatus("idle"); }} placeholder={language === "es" ? "Código postal o dirección" : "ZIP code or address"} aria-label={language === "es" ? "Código postal o dirección" : "ZIP code or address"} style={{ flex: "1 1 210px", minWidth: 180, border: `1px solid ${borderColor}`, borderRadius: 8, padding: "9px 10px", background: "var(--zs-theme-surface)", color: fg, fontSize: 12 }} /><button onClick={async () => { const query = manualLocation.trim(); if (!query) return; setLocationStatus("geocoding"); try { const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(query)}`); const results = await response.json() as Array<{ lat: string; lon: string }>; const match = results[0]; if (!match) throw new Error("not-found"); setManualCoordinates({ lat: Number(match.lat), lng: Number(match.lon) }); setUserLocation(null); setLocationStatus("ready"); } catch { setLocationStatus("error"); } }} style={{ border: `1px solid ${borderColor}`, borderRadius: 8, background: "var(--zs-theme-surface)", color: "var(--zs-color-brand-strong)", padding: "9px 12px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{language === "es" ? "Usar este lugar" : "Use location"}</button></div><div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>{routes.map((route) => <button key={route.label} onClick={() => window.open(route.href, "_blank", "noopener,noreferrer")} style={{ flex: 1, minWidth: 100, border: `1px solid ${borderColor}`, borderRadius: 8, background: "var(--zs-theme-surface)", color: "var(--zs-color-brand-strong)", padding: "9px 8px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{route.label}</button>)}</div></div>;
           })()}
           {shareStatus && <p role="status" style={{ margin: "-8px 0 14px", fontSize: 13, color: "var(--zs-color-brand-strong)", fontWeight: 600 }}>{shareStatus}</p>}
           {/* Next step: one clear action, so viewing a listing leads somewhere */}
-          <section aria-labelledby="zs-next-step" style={{ marginBottom: 20, padding: "14px", border: "2px solid #16a34a", borderRadius: 12, background: darkMode ? "#052e16" : "#f0fdf4" }}>
+          <section aria-labelledby="zs-next-step" style={{ marginBottom: 20, padding: "14px", border: "2px solid var(--zs-color-success-text)", borderRadius: 12, background: "var(--zs-color-success-soft)" }}>
             <h2 id="zs-next-step" style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 800, color: fg }}>{language === "es" ? "Siguiente paso" : "Your next step"}</h2>
             <p style={{ margin: "0 0 12px", fontSize: 14, color: fg, lineHeight: 1.5 }}>
               {nextStepText(p)}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {p.phone && <a href={`tel:${p.phone}`} onClick={() => sendFieldEvent("resource_call", p.record_id)} style={{ flex: "1 1 160px", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: 6, minHeight: 48, padding: "12px 14px", borderRadius: 10, background: status.state === "open" && fresh ? "transparent" : "#15803d", color: status.state === "open" && fresh ? "#15803d" : "#fff", border: "2px solid #15803d", fontWeight: 800, fontSize: 16, textDecoration: "none" }}><Phone size={18} aria-hidden="true" /> {language === "es" ? `Llamar ${p.phone}` : `Call ${p.phone}`}</a>}
-              <button type="button" onClick={() => { sendFieldEvent("before_you_go_open", p.record_id); navigate("before-you-go"); }} style={{ flex: "1 1 160px", minHeight: 48, padding: "12px 14px", borderRadius: 10, background: status.state === "open" && fresh ? "#15803d" : "transparent", color: status.state === "open" && fresh ? "#fff" : "#15803d", border: "2px solid #15803d", fontWeight: 800, fontSize: 16, cursor: "pointer" }}>{t.iNeedThisHelp}</button>
+              {p.phone && <a href={`tel:${p.phone}`} onClick={() => sendFieldEvent("resource_call", p.record_id)} style={{ flex: "1 1 160px", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: 6, minHeight: 48, padding: "12px 14px", borderRadius: 10, background: status.state === "open" && fresh ? "transparent" : "var(--zs-color-success-text)", color: status.state === "open" && fresh ? "var(--zs-color-success-text)" : "var(--zs-theme-surface)", border: "2px solid var(--zs-color-success-text)", fontWeight: 800, fontSize: 16, textDecoration: "none" }}><Phone size={18} aria-hidden="true" /> {language === "es" ? `Llamar ${p.phone}` : `Call ${p.phone}`}</a>}
+              <button type="button" onClick={() => { sendFieldEvent("before_you_go_open", p.record_id); navigate("before-you-go"); }} style={{ flex: "1 1 160px", minHeight: 48, padding: "12px 14px", borderRadius: 10, background: status.state === "open" && fresh ? "var(--zs-color-success-text)" : "transparent", color: status.state === "open" && fresh ? "var(--zs-theme-surface)" : "var(--zs-color-success-text)", border: "2px solid var(--zs-color-success-text)", fontWeight: 800, fontSize: 16, cursor: "pointer" }}>{t.iNeedThisHelp}</button>
             </div>
           </section>
           {/* Try Next: other routes and a fallback after a dead end (brief (c)6) */}
@@ -1625,7 +1585,7 @@ export default function Home() {
             </ul>
             <h3 style={{ margin: "14px 0 8px", fontSize: 15, fontWeight: 800, color: fg }}>{es ? "¿No funcionó?" : "Didn't work?"}</h3>
             <div role="group" aria-label={es ? "¿Qué pasó?" : "What happened?"} style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {FAILURE_REASONS.map((reason) => <button key={reason} type="button" aria-pressed={tryNextReason === reason} onClick={() => setTryNextReason((current) => current === reason ? null : reason)} style={{ minHeight: 44, padding: "8px 12px", borderRadius: 999, border: `2px solid ${tryNextReason === reason ? "#b45309" : borderColor}`, background: tryNextReason === reason ? "#fef3c7" : bg, color: tryNextReason === reason ? "#78350f" : fg, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{FAILURE_COPY[language][reason].button}</button>)}
+              {FAILURE_REASONS.map((reason) => <button key={reason} type="button" aria-pressed={tryNextReason === reason} onClick={() => setTryNextReason((current) => current === reason ? null : reason)} style={{ minHeight: 44, padding: "8px 12px", borderRadius: 999, border: `2px solid ${tryNextReason === reason ? "var(--zs-color-warning-text)" : borderColor}`, background: tryNextReason === reason ? "var(--zs-color-warning-soft)" : bg, color: tryNextReason === reason ? "var(--zs-color-warning-text)" : fg, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{FAILURE_COPY[language][reason].button}</button>)}
             </div>
             {tryNextReason && <div data-try-next-fallback role="status" style={{ marginTop: 12 }}>
               <p style={{ margin: "0 0 10px", fontSize: 14, color: fg, lineHeight: 1.5 }}>{FAILURE_COPY[language][tryNextReason].message}</p>
@@ -1635,7 +1595,7 @@ export default function Home() {
                   {similar.map((item) => <li key={item.record_id}><button type="button" onClick={() => openProvider(item)} style={{ display: "flex", width: "100%", minHeight: 44, alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 12px", borderRadius: 10, border: `1px solid ${borderColor}`, background: cardBg, color: fg, fontWeight: 700, fontSize: 14, cursor: "pointer", textAlign: "left" }}><span>{item.org_name}</span><span aria-hidden="true">›</span></button></li>)}
                 </ul>
               </>}
-              <a href="tel:211" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "2px solid #15803d", color: "#15803d", fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Phone size={16} aria-hidden="true" /> {es ? "Llamar al 211" : "Call 211"}</a>
+              <a href="tel:211" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "2px solid var(--zs-color-success-text)", color: "var(--zs-color-success-text)", fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Phone size={16} aria-hidden="true" /> {es ? "Llamar al 211" : "Call 211"}</a>
             </div>}
           </section>
           {/* Session-only step log with optional anonymous self-report (brief (c)7) */}
@@ -1673,7 +1633,7 @@ export default function Home() {
             <div style={{ fontWeight: 700, fontSize: 12, color: subFg, letterSpacing: 0.5, marginBottom: 6 }}>{language === "es" ? "UBICACIÓN" : "LOCATION"}</div>
             <div style={{ fontSize: 14, color: fg }}>{p.address}</div>
             <div style={{ fontSize: 12, color: subFg, marginTop: 4 }}>{p.city}, CA</div>
-            {p.ada_access && <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "#15803d", marginTop: 4 }}><Accessibility size={14} aria-hidden="true" /> {language === "es" ? `Acceso: ${p.ada_access}` : p.ada_access}</div>}
+            {p.ada_access && <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--zs-color-success-text)", marginTop: 4 }}><Accessibility size={14} aria-hidden="true" /> {language === "es" ? `Acceso: ${p.ada_access}` : p.ada_access}</div>}
           </div>
           {/* Additional info */}
           <div style={{ marginBottom: 20 }}>
@@ -1689,7 +1649,7 @@ export default function Home() {
             <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Fuente" : "Source"}: {prov.sample ? (es ? "datos de muestra" : "sample data") : prov.sourceUrl ? <a href={prov.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--zs-color-brand-strong)", fontWeight: 700 }}>{prov.sourceLabel || prov.sourceUrl}</a> : orNotStated(prov.sourceLabel, language)}</div>
             <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Última revisión" : "Last checked"}: {prov.lastVerified ? formatDay(prov.lastVerified, language) : prov.sample ? (es ? "No revisado por personal" : "Not checked by staff") : orNotStated(null, language)}</div>
             {prov.sample && p.compiled_date && <div style={{ fontSize: 13, color: fg, marginBottom: 4 }}>{es ? "Registro de muestra creado" : "Sample record made"}: {formatDay(p.compiled_date, language)}</div>}
-            {prov.stale && <div style={{ fontSize: 13, color: "#78350f", fontWeight: 700, marginBottom: 4 }}>{es ? `Puede estar desactualizado (más de 90 días o sin fecha).` : `May be out of date (over 90 days old, or no date).`}</div>}
+            {prov.stale && <div style={{ fontSize: 13, color: "var(--zs-color-warning-text)", fontWeight: 700, marginBottom: 4 }}>{es ? `Puede estar desactualizado (más de 90 días o sin fecha).` : `May be out of date (over 90 days old, or no date).`}</div>}
             <p style={{ margin: "6px 0 0", fontSize: 13, color: fg, lineHeight: 1.5 }}>{es ? "Esto no es información en vivo. Estar en la lista no garantiza el servicio. Llame o pregunte antes de ir." : "This is not live information. A listing does not guarantee service. Call or ask before you go."}</p>
           </section>
         </div>
@@ -1751,49 +1711,49 @@ export default function Home() {
       { key: "chk:route", label: es ? "Planee cómo llegar" : "Plan how to get there", desc: es ? "Autobús, a pie o con alguien" : "Bus, walking, or a ride" },
     ];
     const box = (item: { key: string; label: string; desc: string }) => (
-      <label key={item.key} style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 14, cursor: "pointer" }}>
-        <input type="checkbox" checked={Boolean(checklist[item.key])} onChange={() => setChecklist((prev) => ({ ...prev, [item.key]: !prev[item.key] }))} style={{ width: 22, height: 22, marginTop: 1, accentColor: "var(--zs-color-brand)", flexShrink: 0 }} />
-        <div>
-          <div style={{ fontSize: 15, fontWeight: 600, color: fg }}>{item.label}</div>
-          <div style={{ fontSize: 13, color: subFg, marginTop: 2 }}>{item.desc}</div>
-        </div>
+      <label key={item.key} className="zs-check zs-list-row" style={{ cursor: "pointer" }}>
+        <input type="checkbox" checked={Boolean(checklist[item.key])} onChange={() => setChecklist((prev) => ({ ...prev, [item.key]: !prev[item.key] }))} />
+        <span><span className="zs-list-row__title">{item.label}</span><span className="zs-check__desc">{item.desc}</span></span>
       </label>
     );
+    const getThereHelp = es ? "Marque lo que ya tiene. Esta lista no se envía a nadie. Luego toque Listo para ir y le mostramos cómo llegar." : "Tick what you already have. This list is not sent anywhere. Then tap Ready to go and we show you how to get there.";
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 100 }}>
+      <div className="zs-flow" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
-        <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{t.beforeYouGo}</span>} showBack />
-        <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
-        {p && <Breadcrumbs style={{ padding: "10px 16px 0" }} items={[{ label: t.home, onSelect: () => navigate("home") }, { label: p.org_name, onSelect: () => navigate("resource-detail") }, { label: t.beforeYouGo }]} />}
-        <div style={{ padding: "16px" }}>
-          {p && <div style={{ padding: "12px 14px", background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 10, marginBottom: 16 }}>
-            <div style={{ fontWeight: 800, fontSize: 16, color: fg }}>{p.org_name}</div>
-            <div style={{ fontSize: 14, color: fg, marginTop: 4 }}>{p.address}</div>
-            {status && <div style={{ fontSize: 14, marginTop: 6 }}><span style={{ color: status.color, fontWeight: 700 }}>{status.word}</span>{status.state === "open" && <span style={{ color: subFg }}> · {status.label}</span>}</div>}
-          </div>}
-          {idOptional && <div role="note" style={{ padding: "12px 14px", borderRadius: 10, background: darkMode ? "#052e16" : "#dcfce7", color: darkMode ? "#bbf7d0" : "#14532d", fontWeight: 700, fontSize: 15, marginBottom: 16 }}>{es ? "Puede ir aunque no tenga identificación." : "You can go even if you don't have ID."}</div>}
-          {notStated && <div role="note" data-doc-not-stated style={{ padding: "12px 14px", borderRadius: 10, background: cardBg, border: `1px solid ${borderColor}`, color: fg, fontSize: 14, lineHeight: 1.5, marginBottom: 16 }}>{es ? "Este lugar no dice públicamente qué papeles pide. Lleve la identificación que tenga y pregunte cuando llame." : "This place does not say what papers you need. Bring any ID you have, and ask when you call."}</div>}
-          <h2 style={{ fontWeight: 700, fontSize: 13, color: subFg, letterSpacing: 0.5, margin: "0 0 12px" }}>{t.checklist}</h2>
-          <p style={{ margin: "-6px 0 12px", fontSize: 13, color: subFg }}>{es ? "Esta lista se queda en esta pantalla. No se envía a nadie y no se sube ningún archivo." : "This list stays on this screen. Nothing is sent, and nothing is uploaded."}</p>
-          {checklistItems.map(box)}
-          {!idOptional && idHelpRelevant(docs) && <div role="note" style={{ padding: "12px 14px", borderRadius: 10, border: `1px dashed ${borderColor}`, marginBottom: 16 }}>
-            <div style={{ fontWeight: 800, fontSize: 14, color: fg }}>{ID_FEE_HELP[language].title}</div>
-            <p style={{ margin: "4px 0 0", fontSize: 14, color: fg, lineHeight: 1.5 }}>{ID_FEE_HELP[language].body}</p>
-          </div>}
-          {!idOptional && alternatives.length > 0 && <div style={{ padding: "12px 14px", borderRadius: 10, border: `1px solid ${borderColor}`, marginBottom: 16 }}>
-            <div style={{ fontWeight: 700, fontSize: 14, color: fg, marginBottom: 6 }}>{es ? "¿No tiene ID o documentos? Pregunte:" : "No ID or papers? Ask about:"}</div>
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, color: fg, lineHeight: 1.6 }}>{alternatives.map((item) => <li key={item}>{item}</li>)}</ul>
-          </div>}
-          <h2 style={{ fontWeight: 700, fontSize: 13, color: subFg, letterSpacing: 0.5, margin: "20px 0 12px" }}>{t.whatToCheck}</h2>
-          {whatToCheck.map(box)}
-          {p?.phone && <a href={`tel:${p.phone}`} onClick={() => sendFieldEvent("resource_call", p.record_id, { from: "before-you-go" })} style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8, width: "100%", minHeight: 52, boxSizing: "border-box", padding: "14px 0", background: status?.state === "open" ? "transparent" : "#15803d", color: status?.state === "open" ? "#15803d" : "#fff", border: "2px solid #15803d", borderRadius: 10, fontWeight: 800, fontSize: 16, textDecoration: "none", marginBottom: 12 }}><Phone size={18} aria-hidden="true" /> {es ? `Llamar ${p.phone}` : `Call ${p.phone}`}</a>}
-          <button type="button" onClick={() => navigate("directions")} style={{
-            width: "100%", minHeight: 52, padding: "16px 0", background: "var(--zs-color-brand)", color: "#fff",
-            border: "none", borderRadius: 10, fontWeight: 700, fontSize: 16, cursor: "pointer", marginBottom: 12,
-          }}>{t.iReadyToGo}</button>
+        <FlowHeader title={t.beforeYouGo} step={1} total={2} onBack={goBack} helpText={getThereHelp} language={language}
+          trailing={<button type="button" className="zs-flow-end-session" onClick={endSession} data-end-session aria-label={FLOW_COPY[language].endSession} title={FLOW_COPY[language].endSession}><LogOut size={18} aria-hidden="true" /></button>} />
+        {!online && <OfflineBanner language={language} asOf={listingsAsOf} />}
+        <main id="main-content" key={screen} tabIndex={-1} className="zs-screen zs-flow-body">
+        {p && <Breadcrumbs style={{ padding: "8px 0 0" }} items={[{ label: t.home, onSelect: () => navigate("home") }, { label: p.org_name, onSelect: () => navigate("resource-detail") }, { label: t.beforeYouGo }]} />}
+        <div className="zs-stack zs-stagger" style={{ marginTop: 12 }}>
+          {p && <section className="zs-card" aria-label={p.org_name}>
+            <h2 className="zs-card__title">{p.org_name}</h2>
+            <p className="zs-card__sub">{p.address}</p>
+            {status && <p className="zs-card__sub"><span style={{ color: status.color, fontWeight: 700 }}>{status.word}</span>{status.state === "open" && <span> · {status.label}</span>}</p>}
+          </section>}
+          {idOptional && <p role="note" className="zs-notice zs-notice--success" style={{ fontWeight: 700 }}>{es ? "Puede ir aunque no tenga identificación." : "You can go even if you don't have ID."}</p>}
+          {notStated && <p role="note" data-doc-not-stated className="zs-notice">{es ? "Este lugar no dice públicamente qué papeles pide. Lleve la identificación que tenga y pregunte cuando llame." : "This place does not say what papers you need. Bring any ID you have, and ask when you call."}</p>}
+          <div>
+            <div className="zs-section-h"><h2 className="zs-section-h__title">{t.checklist}</h2></div>
+            <p className="zs-card__sub" style={{ margin: "0 0 8px" }}>{es ? "Esta lista se queda en esta pantalla. No se envía a nadie y no se sube ningún archivo." : "This list stays on this screen. Nothing is sent, and nothing is uploaded."}</p>
+            <div className="zs-list">{checklistItems.map(box)}</div>
+          </div>
+          {!idOptional && idHelpRelevant(docs) && <section role="note" className="zs-card zs-card--flat">
+            <h3 className="zs-card__title" style={{ fontSize: 15 }}>{ID_FEE_HELP[language].title}</h3>
+            <p className="zs-card__sub">{ID_FEE_HELP[language].body}</p>
+          </section>}
+          {!idOptional && alternatives.length > 0 && <section className="zs-card zs-card--flat">
+            <h3 className="zs-card__title" style={{ fontSize: 15 }}>{es ? "¿No tiene ID o documentos? Pregunte:" : "No ID or papers? Ask about:"}</h3>
+            <ul className="zs-card__sub" style={{ paddingLeft: 18 }}>{alternatives.map((item) => <li key={item}>{item}</li>)}</ul>
+          </section>}
+          <div>
+            <div className="zs-section-h"><h2 className="zs-section-h__title">{t.whatToCheck}</h2></div>
+            <div className="zs-list">{whatToCheck.map(box)}</div>
+          </div>
+          {p?.phone && <a href={`tel:${p.phone}`} onClick={() => sendFieldEvent("resource_call", p.record_id, { from: "before-you-go" })} className={`zs-btn zs-btn--block ${status?.state === "open" ? "zs-btn--success-outline" : "zs-btn--success"}`}><Phone size={18} aria-hidden="true" /> {es ? `Llamar ${p.phone}` : `Call ${p.phone}`}</a>}
         </div>
         </main>
-        <RenderSlot render={BottomNav} />
+        <FlowFooter backLabel={FLOW_COPY[language].back} onBack={goBack} continueLabel={t.iReadyToGo} onContinue={() => navigate("directions")} />
       </div>
     );
   }
@@ -1817,43 +1777,42 @@ export default function Home() {
       window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=${mode}`, "_blank", "noopener,noreferrer");
     };
     const status = p ? hoursDisplay(p, language) : null;
+    const directionsHelp = es ? "Copie la dirección o ábrala en Google Maps. Elija autobús, a pie, auto o bicicleta." : "Copy the address or open it in Google Maps. Pick bus, walking, car or bike.";
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 100 }}>
+      <div className="zs-flow" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
-        <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{t.directions}</span>} showBack />
-        <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
-        {p && <Breadcrumbs style={{ padding: "10px 16px 0" }} items={[{ label: t.home, onSelect: () => navigate("home") }, { label: p.org_name, onSelect: () => navigate("resource-detail") }, { label: t.directions }]} />}
-        <div style={{ padding: "16px" }}>
-          {!p ? <p style={{ fontSize: 15, color: fg }}>{es ? "Elija un lugar primero." : "Choose a place first."}</p> : <>
-          <section aria-labelledby="zs-destination" style={{ background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 12, padding: "16px", marginBottom: 16 }}>
-            <h2 id="zs-destination" style={{ margin: 0, fontSize: 13, color: subFg, fontWeight: 700, letterSpacing: 0.5 }}>{es ? "VAYA A" : "GO TO"}</h2>
-            <div style={{ fontSize: 18, fontWeight: 800, color: fg, marginTop: 6 }}>{p.org_name}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: fg, marginTop: 4, lineHeight: 1.35 }}>{p.address}</div>
-            {status && <div style={{ fontSize: 14, marginTop: 8 }}><span style={{ color: status.color, fontWeight: 700 }}>{status.word}</span>{status.state === "open" && <span style={{ color: subFg }}> · {status.label}</span>}</div>}
-            <p style={{ margin: "10px 0 0", fontSize: 13, color: subFg }}>{es ? "Puede mostrarle esta dirección al chofer del autobús." : "You can show this address to the bus driver."}</p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-              <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`${p.org_name}, ${p.address}`); setShareStatus(es ? "Dirección copiada." : "Address copied."); announce(es ? "Dirección copiada" : "Address copied"); } catch { setShareStatus(es ? `Anote: ${p.address}` : `Write down: ${p.address}`); } }} style={{ flex: "1 1 140px", minHeight: 44, border: `1px solid ${borderColor}`, borderRadius: 8, background: bg, color: fg, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{es ? "Copiar dirección" : "Copy address"}</button>
-              {p.phone && <a href={`tel:${p.phone}`} onClick={() => sendFieldEvent("resource_call", p.record_id, { from: "directions" })} style={{ flex: "1 1 140px", minHeight: 44, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, border: "2px solid #15803d", borderRadius: 8, color: "#15803d", fontWeight: 800, fontSize: 14, textDecoration: "none" }}><Phone size={16} aria-hidden="true" /> {es ? "Llamar" : "Call"}</a>}
+        <FlowHeader title={t.directions} step={2} total={2} onBack={goBack} helpText={directionsHelp} language={language}
+          trailing={<button type="button" className="zs-flow-end-session" onClick={endSession} data-end-session aria-label={FLOW_COPY[language].endSession} title={FLOW_COPY[language].endSession}><LogOut size={18} aria-hidden="true" /></button>} />
+        {!online && <OfflineBanner language={language} asOf={listingsAsOf} />}
+        <main id="main-content" key={screen} tabIndex={-1} className="zs-screen zs-flow-body">
+        {p && <Breadcrumbs style={{ padding: "8px 0 0" }} items={[{ label: t.home, onSelect: () => navigate("home") }, { label: p.org_name, onSelect: () => navigate("resource-detail") }, { label: t.directions }]} />}
+        <div className="zs-stack zs-stagger" style={{ marginTop: 12 }}>
+          {!p ? <section className="zs-state" data-state="empty"><h2 className="zs-state__title">{es ? "Elija un lugar primero." : "Choose a place first."}</h2></section> : <>
+          <section aria-labelledby="zs-destination" className="zs-card">
+            <h2 id="zs-destination" className="zs-section-h__title">{es ? "VAYA A" : "GO TO"}</h2>
+            <p className="zs-card__title" style={{ marginTop: 6 }}>{p.org_name}</p>
+            <p className="zs-card__title" style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>{p.address}</p>
+            {status && <p className="zs-card__sub"><span style={{ color: status.color, fontWeight: 700 }}>{status.word}</span>{status.state === "open" && <span> · {status.label}</span>}</p>}
+            <p className="zs-card__sub">{es ? "Puede mostrarle esta dirección al chofer del autobús." : "You can show this address to the bus driver."}</p>
+            <div className="zs-btn-row" style={{ marginTop: 12 }}>
+              <button type="button" className="zs-btn zs-btn--secondary zs-btn--sm" onClick={async () => { try { await navigator.clipboard.writeText(`${p.org_name}, ${p.address}`); setShareStatus(es ? "Dirección copiada." : "Address copied."); announce(es ? "Dirección copiada" : "Address copied"); } catch { setShareStatus(es ? `Anote: ${p.address}` : `Write down: ${p.address}`); } }}>{es ? "Copiar dirección" : "Copy address"}</button>
+              {p.phone && <a href={`tel:${p.phone}`} onClick={() => sendFieldEvent("resource_call", p.record_id, { from: "directions" })} className="zs-btn zs-btn--success-outline zs-btn--sm"><Phone size={16} aria-hidden="true" /> {es ? "Llamar" : "Call"}</a>}
             </div>
-            {shareStatus && <p role="status" style={{ margin: "8px 0 0", fontSize: 13, color: "var(--zs-color-brand-strong)", fontWeight: 600 }}>{shareStatus}</p>}
+            {shareStatus && <p role="status" className="zs-notice zs-notice--success" style={{ marginTop: 8 }}>{shareStatus}</p>}
           </section>
-          <h2 style={{ fontWeight: 700, fontSize: 13, color: subFg, letterSpacing: 0.5, margin: "0 0 10px" }}>{es ? "ABRIR RUTA EN GOOGLE MAPS" : "OPEN A ROUTE IN GOOGLE MAPS"}</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginBottom: 12 }}>
+          <div className="zs-section-h"><h2 className="zs-section-h__title">{es ? "ABRIR RUTA EN GOOGLE MAPS" : "OPEN A ROUTE IN GOOGLE MAPS"}</h2></div>
+          <div className="zs-grid-2" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
             {modes.map((mode) => (
-              <button key={mode.id} type="button" onClick={() => openRoute(mode.mode)} style={{ minHeight: 56, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 10, background: mode.id === "transit" ? "var(--zs-color-brand)" : cardBg, border: `1px solid ${mode.id === "transit" ? "var(--zs-color-brand)" : borderColor}`, color: mode.id === "transit" ? "#fff" : fg, cursor: "pointer", fontSize: 16, fontWeight: 700 }}>
+              <button key={mode.id} type="button" onClick={() => openRoute(mode.mode)} className={`zs-btn ${mode.id === "transit" ? "zs-btn--primary" : "zs-btn--secondary"}`} style={{ minHeight: 56 }}>
                 <mode.icon size={20} strokeWidth={1.8} aria-hidden="true" />{mode.label}
               </button>
             ))}
           </div>
-          <p style={{ fontSize: 12, color: subFg, margin: "0 0 16px" }}>{es ? "Se abre en una página nueva. Los horarios de autobús vienen de Google Maps." : "Opens in a new page. Bus times come from Google Maps."}</p>
-          {!lowData && <button type="button" onClick={() => navigate("map")} style={{
-            width: "100%", minHeight: 48, padding: "14px 0", background: cardBg, color: "var(--zs-color-brand)",
-            border: "2px solid var(--zs-color-brand)", borderRadius: 10, fontWeight: 700, fontSize: 15, cursor: "pointer",
-          }}><Map size={17} strokeWidth={1.8} aria-hidden="true" /> {t.viewOnMap}</button>}
+          <p className="zs-card__sub" style={{ marginTop: 0 }}>{es ? "Se abre en una página nueva. Los horarios de autobús vienen de Google Maps." : "Opens in a new page. Bus times come from Google Maps."}</p>
           </>}
         </div>
         </main>
-        <RenderSlot render={BottomNav} />
+        <FlowFooter backLabel={FLOW_COPY[language].back} onBack={goBack} continueLabel={!lowData && p ? t.viewOnMap : undefined} onContinue={!lowData && p ? () => navigate("map") : undefined} />
       </div>
     );
   }
@@ -1864,7 +1823,7 @@ export default function Home() {
     const recentList = providers.filter((p) => recentlyViewed.includes(p.record_id));
     const displayList = favTab === "favorites" ? savedList : recentList;
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
+      <div className="zs-frame zs-page zs-theme-fade" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
         <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 18, color: fg }}>{t.saved}</span>} />
         <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
@@ -1873,14 +1832,14 @@ export default function Home() {
           <button onClick={() => setFavTab("favorites")} style={{
             padding: "8px 20px", borderRadius: 20,
             background: favTab === "favorites" ? "var(--zs-color-brand)" : cardBg,
-            color: favTab === "favorites" ? "#fff" : fg,
+            color: favTab === "favorites" ? "var(--zs-theme-surface)" : fg,
             border: `1px solid ${favTab === "favorites" ? "var(--zs-color-brand)" : borderColor}`,
             fontWeight: 600, fontSize: 14, cursor: "pointer",
           }}>{t.favorites}</button>
           <button onClick={() => setFavTab("recent")} style={{
             padding: "8px 20px", borderRadius: 20,
             background: favTab === "recent" ? "var(--zs-color-brand)" : cardBg,
-            color: favTab === "recent" ? "#fff" : fg,
+            color: favTab === "recent" ? "var(--zs-theme-surface)" : fg,
             border: `1px solid ${favTab === "recent" ? "var(--zs-color-brand)" : borderColor}`,
             fontWeight: 600, fontSize: 14, cursor: "pointer",
           }}>{t.recentlyViewed}</button>
@@ -1916,7 +1875,7 @@ export default function Home() {
                       <span style={{ color: status.color, fontWeight: 600 }}>{status.word}</span>{status.label ? <>{" · "}<span style={{ color: subFg }}>{status.label}</span></> : null}
                     </div>
                   </div>
-                  <Heart size={20} color="#dc2626" fill="currentColor" aria-hidden="true" />
+                  <Heart size={20} color="var(--zs-color-danger-text)" fill="currentColor" aria-hidden="true" />
                 </button>
               );
             })
@@ -1988,15 +1947,15 @@ export default function Home() {
                           minHeight: 44, padding: "8px 14px", borderRadius: 22,
                           background: selected ? "var(--zs-color-brand)" : cardBg,
                           border: `1px solid ${selected ? "var(--zs-color-brand)" : borderColor}`,
-                          color: selected ? "#fff" : fg,
+                          color: selected ? "var(--zs-theme-surface)" : fg,
                           fontWeight: selected ? 600 : 400, cursor: "pointer", fontSize: 13,
                         }}>{language === "es" ? (AOR_NEED_LABELS_ES[need] || need) : need}</button>
                       );
                     })}
                   </div>
                   <div style={{ marginBottom: 16 }}>
-                    <div style={{ fontWeight: 600, fontSize: 14, color: fg, marginBottom: 8 }}>{language === "es" ? "Cuéntenos un poco más (opcional)" : "Tell us a little more (optional)"}</div>
-                    <textarea value={aorData.situation} maxLength={INTAKE_SITUATION_MAX} aria-describedby="zs-aor-situation-hint" onChange={(e) => setAorData((prev) => ({ ...prev, situation: e.target.value }))}
+                    <label htmlFor="zs-aor-situation" style={{ display: "block", fontWeight: 600, fontSize: 14, color: fg, marginBottom: 8 }}>{language === "es" ? "Cuéntenos un poco más (opcional)" : "Tell us a little more (optional)"}</label>
+                    <textarea id="zs-aor-situation" value={aorData.situation} maxLength={INTAKE_SITUATION_MAX} aria-describedby="zs-aor-situation-hint" onChange={(e) => setAorData((prev) => ({ ...prev, situation: e.target.value }))}
                       placeholder={language === "es" ? "No escriba nombres, teléfonos ni números de identificación." : "Don't write names, phone numbers, or ID numbers."}
                       style={{
                         width: "100%", minHeight: 100, padding: "12px", borderRadius: 10,
@@ -2016,7 +1975,7 @@ export default function Home() {
                   <input id="zs-aor-name" type="text" autoComplete="given-name" value={aorData.name} onChange={(e) => setAorData((prev) => ({ ...prev, name: e.target.value }))} style={{ ...{ width: "100%", minHeight: 48, padding: "12px 14px", borderRadius: 10, border: `1px solid ${borderColor}`, background: cardBg, color: fg, fontSize: 16, boxSizing: "border-box" as const }, marginBottom: 16 }} />
                   <fieldset style={{ border: 0, padding: 0, margin: "0 0 16px" }}>
                     <legend style={{ fontWeight: 600, fontSize: 14, color: fg, marginBottom: 8 }}>{language === "es" ? "La mejor forma de contactarle" : "Best way to reach you"}</legend>
-                    {CONTACT_PREFERENCES.map((preference) => <label key={preference} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: "8px 12px", marginBottom: 6, borderRadius: 10, border: `1px solid ${aorData.contactPreference === preference ? "var(--zs-color-brand)" : borderColor}`, background: aorData.contactPreference === preference ? (darkMode ? "var(--zs-color-brand-soft)" : "var(--zs-color-brand-soft)") : cardBg, cursor: "pointer", fontSize: 15, color: fg }}>
+                    {CONTACT_PREFERENCES.map((preference) => <label key={preference} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: "8px 12px", marginBottom: 6, borderRadius: 10, border: `1px solid ${aorData.contactPreference === preference ? "var(--zs-color-brand)" : borderColor}`, background: aorData.contactPreference === preference ? "var(--zs-color-brand-soft)" : cardBg, cursor: "pointer", fontSize: 15, color: fg }}>
                       <input type="radio" name="zs-aor-contact" value={preference} checked={aorData.contactPreference === preference} onChange={() => setAorData((prev) => ({ ...prev, contactPreference: preference }))} style={{ width: 20, height: 20, accentColor: "var(--zs-color-brand)" }} />
                       {CONTACT_PREFERENCE_LABELS[preference][language]}
                     </label>)}
@@ -2040,7 +1999,7 @@ export default function Home() {
 
               {aorStep === 2 && (
                 <div>
-                  <h2 className="zs-flow-heading">{language === "es" ? "Revise y envíe" : "Check and send"}</h2>{aorSubmitError && <div style={{ marginBottom: 12, padding: "10px 12px", borderRadius: 9, background: "#fef2f2", color: "#b91c1c", fontSize: 13 }}>{aorSubmitError}</div>}
+                  <h2 className="zs-flow-heading">{language === "es" ? "Revise y envíe" : "Check and send"}</h2>{aorSubmitError && <div style={{ marginBottom: 12, padding: "10px 12px", borderRadius: 9, background: "var(--zs-color-danger-soft)", color: "var(--zs-color-danger-text)", fontSize: 13 }}>{aorSubmitError}</div>}
                   <div style={{ fontSize: 13, color: subFg, marginBottom: 16 }}>{language === "es" ? "Revise su información antes de enviarla." : "Check your information before you send it."}</div>
                   <div style={{ background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 12, padding: "14px", marginBottom: 16 }}>
                     <div style={{ fontWeight: 600, fontSize: 13, color: subFg, marginBottom: 8 }}>{language === "es" ? "LO QUE NECESITA" : "WHAT YOU NEED"}</div>
@@ -2083,97 +2042,76 @@ export default function Home() {
   }
 
   // ─── MORE / PROFILE ───────────────────────────────────────────────────────
-  if (screen === "more") {
+  /** Settings and more: one layout for the "more" and "settings" screens, built from the shared kit. */
+  const settingsContent = (withLinks: boolean) => {
+    const es = language === "es";
+    const links = [
+      { icon: UsersRound, label: es ? "Acceso para personal" : "Staff sign-in", dest: "role-portal" as Screen },
+      { icon: CalendarDays, label: es ? "Mis referencias" : "My referrals", dest: "referral-history" as Screen },
+      { icon: Landmark, label: es ? "Directorio completo" : "Full service directory", dest: "client-directory" as Screen },
+      { icon: CircleHelp, label: t.helpCenter, dest: "gethelp" as Screen },
+      { icon: ClipboardList, label: t.checkReferral, dest: "referral-status" as Screen },
+      { icon: MessageSquare, label: t.feedback, dest: "feedback" as Screen },
+      { icon: Info, label: t.aboutApp, dest: "about" as Screen },
+      { icon: ShieldCheck, label: t.privacy, dest: "privacy" as Screen },
+      { icon: FileText, label: t.terms, dest: "terms" as Screen },
+    ];
+    const prefs = [
+      { label: t.largeText, value: largeText, toggle: () => setLargeText(!largeText) },
+      { label: t.darkMode, value: darkMode, toggle: () => setDarkMode(!darkMode) },
+      { label: t.reduceMotion, value: reduceMotion, toggle: () => setReduceMotion(!reduceMotion) },
+      { label: es ? "Modo de pocos datos" : "Low-data mode", value: lowData, toggle: () => setLowData(!lowData) },
+      { label: es ? "Recordar en este dispositivo" : "Remember on this device", value: rememberDevice, toggle: toggleRememberDevice },
+    ];
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
-        <RenderSlot render={HamburgerMenu} />
-        <RenderSlot render={Header} title={<img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" style={{ height: 28 }} />} />
-        <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
-        <div style={{ padding: "16px" }}>
-          {/* Profile card */}
-          <div style={{
-            background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 14,
-            padding: "20px", marginBottom: 20, textAlign: "center",
-          }}>
-            <div style={{
-              width: 64, height: 64, borderRadius: "50%", background: "var(--zs-color-brand-soft)", color: "var(--zs-color-brand-strong)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              margin: "0 auto 12px",
-            }}><UserCircle size={34} strokeWidth={1.7} aria-hidden="true" /></div>
-            <div style={{ fontWeight: 700, fontSize: 16, color: fg, marginBottom: 6 }}>{clientUser?.displayName || t.helloThere}</div>
-            <div style={{ fontSize: 13, color: subFg, marginBottom: 14 }}>{clientUser ? (language === "es" ? "Vea sus lugares guardados, sus referencias y sus opciones de accesibilidad." : "See your saved places, your referrals, and your access settings.") : t.signInDesc}</div>
-            <button onClick={startProfileSignIn} style={{
-              padding: "10px 24px", background: "var(--zs-color-brand)", color: "#fff",
-              border: "none", borderRadius: 8, fontWeight: 600, fontSize: 14, cursor: "pointer",
-            }}>{clientUser ? (language === "es" ? "Ver perfil" : "View profile") : t.signIn}</button>
+      <div className="zs-page"><div className="zs-page__body zs-stagger">
+        {withLinks && <section className="zs-card" aria-label={t.profile} style={{ textAlign: "center" }}>
+          <span className="zs-state__icon zs-success-pop" style={{ margin: "0 auto 10px" }} aria-hidden="true"><UserCircle size={30} strokeWidth={1.7} /></span>
+          <h2 className="zs-card__title">{clientUser?.displayName || t.helloThere}</h2>
+          <p className="zs-card__sub">{clientUser ? (es ? "Vea sus lugares guardados, sus referencias y sus opciones de accesibilidad." : "See your saved places, your referrals, and your access settings.") : t.signInDesc}</p>
+          <div className="zs-card__actions" style={{ justifyContent: "center" }}><button type="button" className="zs-btn zs-btn--primary zs-btn--sm" onClick={startProfileSignIn}>{clientUser ? (es ? "Ver perfil" : "View profile") : t.signIn}</button></div>
+        </section>}
+        <div>
+          <div className="zs-section-h"><h2 className="zs-section-h__title">{t.language}</h2></div>
+          <div className="zs-segmented" role="group" aria-label={t.language}>
+            {(["en", "es"] as const).map((lang) => (
+              <button key={lang} type="button" lang={lang} aria-pressed={language === lang} onClick={() => { setLanguage(lang); announce(lang === "es" ? "Idioma: Español" : "Language: English"); }}>{lang === "en" ? "English" : "Español"}</button>
+            ))}
           </div>
-          {[
-            { icon: UsersRound, label: language === "es" ? "Acceso para personal" : "Staff sign-in", dest: "role-portal" as Screen },
-            { icon: CalendarDays, label: language === "es" ? "Mis referencias" : "Referral history", dest: "referral-history" as Screen },
-            { icon: Landmark, label: language === "es" ? "Directorio completo" : "Full service directory", dest: "client-directory" as Screen },
-            { icon: CircleHelp, label: t.helpCenter, dest: "gethelp" as Screen },
-            { icon: ClipboardList, label: t.checkReferral, dest: "referral-status" as Screen },
-            { icon: MessageSquare, label: t.feedback, dest: "feedback" as Screen },
-            { icon: Info, label: t.aboutApp, dest: "about" as Screen },
-            { icon: ShieldCheck, label: t.privacy, dest: "privacy" as Screen },
-            { icon: FileText, label: t.terms, dest: "terms" as Screen },
-          ].map((item) => (
-            <button key={item.label} onClick={() => navigate(item.dest)} style={{
-              display: "flex", alignItems: "center", gap: 14, padding: "14px 0",
-              background: "none", border: "none", borderBottom: `1px solid ${borderColor}`,
-              cursor: "pointer", color: fg, fontSize: 15, width: "100%", textAlign: "left",
-            }}>
-              <item.icon size={20} strokeWidth={1.8} aria-hidden="true" />
-              <span style={{ flex: 1 }}>{item.label}</span>
-              <span style={{ color: subFg }}>›</span>
-            </button>
-          ))}
-          {/* Language */}
-          <div style={{ padding: "14px 0", borderBottom: `1px solid ${borderColor}` }}>
-            <div style={{ color: subFg, fontSize: 12, marginBottom: 8, fontWeight: 600 }}>{t.language}</div>
-            <div style={{ display: "flex", gap: 8 }}>
-              {(["en", "es"] as const).map((lang) => (
-                <button key={lang} type="button" lang={lang} aria-pressed={language === lang} onClick={() => { setLanguage(lang); announce(lang === "es" ? "Idioma: Español" : "Language: English"); }} style={{
-                  flex: 1, padding: "8px 0", borderRadius: 8,
-                  border: `2px solid ${language === lang ? "var(--zs-color-brand)" : borderColor}`,
-                  background: language === lang ? "var(--zs-color-brand-soft)" : bg,
-                  color: language === lang ? "var(--zs-color-brand)" : fg,
-                  fontWeight: language === lang ? 700 : 400, cursor: "pointer", fontSize: 14,
-                }}>{lang === "en" ? "English" : "Español"}</button>
-              ))}
-            </div>
-          </div>
-          {/* Accessibility */}
-          <div style={{ padding: "14px 0" }}>
-            <div style={{ color: subFg, fontSize: 12, marginBottom: 10, fontWeight: 600 }}>{t.accessibility}</div>
-            {[
-              { label: t.largeText, value: largeText, toggle: () => setLargeText(!largeText) },
-              { label: t.darkMode, value: darkMode, toggle: () => setDarkMode(!darkMode) },
-                { label: t.reduceMotion, value: reduceMotion, toggle: () => setReduceMotion(!reduceMotion) },
-              { label: language === "es" ? "Modo de pocos datos" : "Low-data mode", value: lowData, toggle: () => setLowData(!lowData) },
-              { label: language === "es" ? "Recordar en este dispositivo" : "Remember on this device", value: rememberDevice, toggle: toggleRememberDevice },
-            ].map((opt) => (
-              <div key={opt.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                <span style={{ color: fg, fontSize: 14 }}>{opt.label}</span>
+        </div>
+        <div>
+          <div className="zs-section-h"><h2 className="zs-section-h__title">{t.accessibility}</h2></div>
+          <div className="zs-card" style={{ paddingTop: 6, paddingBottom: 6 }}>
+            {prefs.map((opt) => (
+              <div key={opt.label} className="zs-pref-row">
+                <span>{opt.label}</span>
                 <button type="button" role="switch" aria-checked={opt.value} aria-label={opt.label} onClick={opt.toggle} className="zs-switch" />
               </div>
             ))}
-          <p role="note" style={{ margin: "4px 0 10px", fontSize: 13, lineHeight: 1.5, color: subFg }}>{rememberDevice
-            ? (language === "es" ? "Cuidado: sus lugares guardados y lo que vio se quedan en este dispositivo. Cualquier persona que use este teléfono los puede ver. Úselo solo en su propio teléfono." : "Careful: your saved places and what you looked at stay on this device. Anyone who uses this phone can see them. Only use this on your own phone.")
-            : (language === "es" ? "Solo por esta sesión: nada se guarda después de cerrar esta página o tocar Terminar sesión." : "This session only: nothing is kept after you close this page or tap End session.")}</p>
-          <button type="button" onClick={endSession} style={{ marginTop: 8, width: "100%", minHeight: 48, borderRadius: 10, border: "2px solid #b91c1c", background: "transparent", color: "#b91c1c", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Terminar sesión y borrar este teléfono" : "End session and clear this phone"}</button>
           </div>
+          <p role="note" className="zs-card__sub">{rememberDevice
+            ? (es ? "Cuidado: sus lugares guardados y lo que vio se quedan en este dispositivo. Cualquier persona que use este teléfono los puede ver. Úselo solo en su propio teléfono." : "Careful: your saved places and what you looked at stay on this device. Anyone who uses this phone can see them. Only use this on your own phone.")
+            : (es ? "Solo por esta sesión: nada se guarda después de cerrar esta página o tocar Terminar sesión." : "This session only: nothing is kept after you close this page or tap End session.")}</p>
         </div>
-        </main>
-        <RenderSlot render={BottomNav} />
-      </div>
+        {withLinks && <div>
+          <div className="zs-section-h"><h2 className="zs-section-h__title">{es ? "Más" : "More"}</h2></div>
+          <ul className="zs-list">
+            {links.map((item) => <li key={item.label}><button type="button" className="zs-list-row" onClick={() => navigate(item.dest)}><span className="zs-list-row__icon" aria-hidden="true"><item.icon size={20} strokeWidth={1.8} /></span><span className="zs-list-row__text"><span className="zs-list-row__title">{item.label}</span></span><ChevronRight className="zs-list-row__chevron" size={18} aria-hidden="true" /></button></li>)}
+          </ul>
+        </div>}
+        <button type="button" className="zs-btn zs-btn--danger zs-btn--block" onClick={endSession}>{es ? "Terminar sesión y borrar este teléfono" : "End session and clear this phone"}</button>
+      </div></div>
     );
+  };
+
+  if (screen === "more") {
+    return screenFrame(settingsContent(true), { title: FLOW_COPY[language].home.settings, back: false });
   }
 
   // ─── ABOUT ────────────────────────────────────────────────────────────────
   if (screen === "about") {
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
+      <div className="zs-frame zs-page zs-theme-fade" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
         <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{t.aboutApp}</span>} showBack />
         <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
@@ -2206,7 +2144,7 @@ export default function Home() {
             </div>
           </div>
           <button onClick={() => navigate("feedback")} style={{
-            width: "100%", padding: "14px 0", background: "var(--zs-color-brand)", color: "#fff",
+            width: "100%", padding: "14px 0", background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)",
             border: "none", borderRadius: 10, fontWeight: 700, fontSize: 15, cursor: "pointer",
           }}><MessageSquare size={17} strokeWidth={1.8} aria-hidden="true" /> {language === "es" ? "Enviar comentarios" : "Send feedback"}</button>
         </div>
@@ -2232,7 +2170,7 @@ export default function Home() {
       }
     };
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
+      <div className="zs-frame zs-page zs-theme-fade" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
         <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{t.feedback}</span>} showBack />
         <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
@@ -2243,11 +2181,11 @@ export default function Home() {
               <h2 style={{ fontWeight: 700, fontSize: 20, color: fg, margin: "0 0 8px" }}>{es ? "¡Gracias!" : "Thank you!"}</h2>
               <p style={{ fontSize: 14, color: subFg, margin: "0 0 24px" }}>{es ? "Sus comentarios nos ayudan a ver qué impide recibir ayuda." : "Your feedback helps us see what gets in the way of help."}</p>
               <button onClick={() => { setFeedbackSubmitted(false); setFeedbackAccess(null); setFeedbackBarriers([]); setFeedbackText(""); setFeedbackError(""); navigate("home"); }}
-                style={{ padding: "14px 32px", background: "var(--zs-color-brand)", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{es ? "Volver al inicio" : "Return Home"}</button>
+                style={{ padding: "14px 32px", background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)", border: "none", borderRadius: 10, fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{es ? "Volver al inicio" : "Return Home"}</button>
             </div>
           ) : (
             <>
-              {feedbackError && <div role="alert" style={{ marginBottom: 14, padding: "10px 12px", border: "1px solid #fecaca", borderRadius: 9, background: "#fef2f2", color: "#b91c1c", fontSize: 13 }}>{feedbackError}</div>}
+              {feedbackError && <div role="alert" style={{ marginBottom: 14, padding: "10px 12px", border: "1px solid var(--zs-color-danger-soft)", borderRadius: 9, background: "var(--zs-color-danger-soft)", color: "var(--zs-color-danger-text)", fontSize: 13 }}>{feedbackError}</div>}
               <h2 style={{ fontWeight: 700, fontSize: 17, color: fg, margin: "0 0 8px" }}>{es ? "¿Fue fácil recibir ayuda?" : "Was it easy to get help?"}</h2>
               <p style={{ color: subFg, fontSize: 13, lineHeight: 1.5, margin: "0 0 14px" }}>{es ? "Esto es anónimo. Nos ayuda a ver qué impide recibir ayuda." : "This is anonymous. It helps us see what gets in the way."}</p>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20 }}>
@@ -2260,7 +2198,7 @@ export default function Home() {
               <label htmlFor="zs-feedback-note" style={{ display: "block", fontWeight: 700, fontSize: 14, color: fg, marginBottom: 6 }}>{es ? "Nota (opcional)" : "Note (optional)"}</label>
               <p id="zs-feedback-note-hint" style={{ margin: "0 0 6px", fontSize: 12, color: subFg }}>{es ? "No escriba nombres, teléfonos, correos ni números de identificación." : "Don't write names, phone numbers, emails, or ID numbers."}</p>
               <textarea id="zs-feedback-note" aria-describedby="zs-feedback-note-hint" value={feedbackText} onChange={(e) => setFeedbackText(e.target.value)} maxLength={500} style={{ width: "100%", minHeight: 100, padding: "12px", borderRadius: 10, border: `1px solid ${borderColor}`, background: cardBg, color: fg, fontSize: 14, resize: "vertical", boxSizing: "border-box" }} />
-              <button type="button" onClick={() => void submitFeedback()} style={{ marginTop: 16, width: "100%", padding: "14px 0", background: "var(--zs-color-brand)", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{es ? "Enviar comentarios" : "Send feedback"}</button>
+              <button type="button" onClick={() => void submitFeedback()} style={{ marginTop: 16, width: "100%", padding: "14px 0", background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)", border: "none", borderRadius: 10, fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{es ? "Enviar comentarios" : "Send feedback"}</button>
             </>
           )}
         </div>
@@ -2273,7 +2211,7 @@ export default function Home() {
   // ─── PRIVACY ──────────────────────────────────────────────────────────────
   if (screen === "privacy") {
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
+      <div className="zs-frame zs-page zs-theme-fade" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
         <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{t.privacy}</span>} showBack />
         <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
@@ -2300,7 +2238,7 @@ export default function Home() {
   // ─── TERMS ────────────────────────────────────────────────────────────────
   if (screen === "terms") {
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
+      <div className="zs-frame zs-page zs-theme-fade" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
         <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{t.terms}</span>} showBack />
         <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
@@ -2326,52 +2264,13 @@ export default function Home() {
 
   // ─── SETTINGS (fallback) ──────────────────────────────────────────────────
   if (screen === "settings") {
-    return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
-        <RenderSlot render={HamburgerMenu} />
-        <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{language === "es" ? "Configuración" : "Settings"}</span>} showBack />
-        <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
-        <div style={{ padding: "16px" }}>
-          <div style={{ color: subFg, fontSize: 12, fontWeight: 600, marginBottom: 10 }}>{t.language}</div>
-          <div style={{ display: "flex", gap: 8, marginBottom: 24 }}>
-            {(["en", "es"] as const).map((lang) => (
-              <button key={lang} type="button" lang={lang} aria-pressed={language === lang} onClick={() => { setLanguage(lang); announce(lang === "es" ? "Idioma: Español" : "Language: English"); }} style={{
-                flex: 1, padding: "10px 0", borderRadius: 8,
-                border: `2px solid ${language === lang ? "var(--zs-color-brand)" : borderColor}`,
-                background: language === lang ? "var(--zs-color-brand-soft)" : bg,
-                color: language === lang ? "var(--zs-color-brand)" : fg,
-                fontWeight: language === lang ? 700 : 400, cursor: "pointer", fontSize: 14,
-              }}>{lang === "en" ? "English" : "Español"}</button>
-            ))}
-          </div>
-          <div style={{ color: subFg, fontSize: 12, fontWeight: 600, marginBottom: 10 }}>{t.accessibility}</div>
-          {[
-            { label: t.largeText, value: largeText, toggle: () => setLargeText(!largeText) },
-            { label: t.darkMode, value: darkMode, toggle: () => setDarkMode(!darkMode) },
-                { label: t.reduceMotion, value: reduceMotion, toggle: () => setReduceMotion(!reduceMotion) },
-            { label: language === "es" ? "Modo de pocos datos" : "Low-data mode", value: lowData, toggle: () => setLowData(!lowData) },
-            { label: language === "es" ? "Recordar en este dispositivo" : "Remember on this device", value: rememberDevice, toggle: toggleRememberDevice },
-          ].map((opt) => (
-            <div key={opt.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-              <span style={{ color: fg, fontSize: 15 }}>{opt.label}</span>
-              <button type="button" role="switch" aria-checked={opt.value} aria-label={opt.label} onClick={opt.toggle} className="zs-switch" />
-            </div>
-          ))}
-          <p role="note" style={{ margin: "4px 0 10px", fontSize: 13, lineHeight: 1.5, color: subFg }}>{rememberDevice
-            ? (language === "es" ? "Cuidado: sus lugares guardados y lo que vio se quedan en este dispositivo. Cualquier persona que use este teléfono los puede ver. Úselo solo en su propio teléfono." : "Careful: your saved places and what you looked at stay on this device. Anyone who uses this phone can see them. Only use this on your own phone.")
-            : (language === "es" ? "Solo por esta sesión: nada se guarda después de cerrar esta página o tocar Terminar sesión." : "This session only: nothing is kept after you close this page or tap End session.")}</p>
-          <button type="button" onClick={endSession} style={{ marginTop: 8, width: "100%", minHeight: 48, borderRadius: 10, border: "2px solid #b91c1c", background: "transparent", color: "#b91c1c", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>{language === "es" ? "Terminar sesión y borrar este teléfono" : "End session and clear this phone"}</button>
-        </div>
-        </main>
-        <RenderSlot render={BottomNav} />
-      </div>
-    );
+    return screenFrame(settingsContent(false), { title: language === "es" ? "Configuración" : "Settings" });
   }
 
   // ─── CHECK MY REFERRAL (brief (c)5) ────────────────────────────────────────
   if (screen === "referral-status") {
     return (
-      <div style={{ background: bg, minHeight: "100vh", fontSize, color: fg, paddingBottom: 80 }}>
+      <div className="zs-frame zs-page zs-theme-fade" style={{ fontSize }}>
         <RenderSlot render={HamburgerMenu} />
         <RenderSlot render={Header} title={<span style={{ fontWeight: 700, fontSize: 16, color: fg }}>{t.checkReferral}</span>} showBack />
         <main id="main-content" key={screen} tabIndex={-1} className="zs-screen">
@@ -2406,51 +2305,60 @@ export default function Home() {
   // Admin Dashboard Screen
   if (screen === "admin-dashboard") {
     return (
-      <div key={screen} className="zs-screen"><AdminDashboard
-        onBack={() => setScreen("home")}
+      staffFrame(<AdminDashboard
+        {...workspaceProps}
+        onBack={() => setScreen(staffSignedIn ? "staff-home" : "home")}
         onSessionChange={handleWorkspaceSession}
-      /></div>
+      />)
     );
   }
 
   // Researcher Analytics Screen
   if (screen === "researcher-analytics") {
     return (
-      <div key={screen} className="zs-screen"><ResearcherAnalytics
-        onBack={() => setScreen("home")}
+      staffFrame(<ResearcherAnalytics
+        {...workspaceProps}
+        onBack={() => setScreen(staffSignedIn ? "staff-home" : "home")}
         onSessionChange={handleWorkspaceSession}
-      /></div>
+      />)
     );
   }
 
+  if (screen === "staff-home") {
+    if (!staffSignedIn) return <div key={screen} className="zs-screen"><RolePortal user={sessionUser} onNavigate={(destination) => navigate(destination as Screen)} /></div>;
+    return staffFrame(<StaffHome ctx={navContext} language={language} onOpenRoute={openRoute} />);
+  }
   if (screen === "role-portal") {
-    return <div key={screen} className="zs-screen"><RolePortal user={sessionUser} onNavigate={(destination) => setScreen(destination as Screen)} /></div>;
+    return <div key={screen} className="zs-screen"><RolePortal user={sessionUser} onNavigate={(destination) => navigate(destination as Screen)} /></div>;
   }
   // Identified care workspaces are closed to research-only accounts (the API
   // answers 403); send them to the de-identified research workspace instead.
   if (isResearchOnly(sessionUser) && (screen === "staff-intake" || screen === "referrals-dispatch" || screen === "care-coordination" || screen === "specialist-dashboard")) {
-    return <div key="researcher-analytics" className="zs-screen"><ResearcherAnalytics onBack={() => setScreen("home")} onSessionChange={handleWorkspaceSession} /></div>;
+    return staffFrame(<ResearcherAnalytics {...workspaceProps} onBack={() => setScreen("home")} onSessionChange={handleWorkspaceSession} />);
   }
   if (screen === "staff-intake") {
-    return <div key={screen} className="zs-screen"><StaffIntakeFlow onBack={() => setScreen("role-portal")} onComplete={() => setScreen("referrals-dispatch")} /></div>;
+    return staffFrame(<StaffIntakeFlow onBack={() => setScreen(staffSignedIn ? "staff-home" : "role-portal")} onComplete={() => setScreen("referrals-dispatch")} />);
   }
   if (screen === "referrals-dispatch") {
-    return <div key={screen} className="zs-screen"><ReferralsDispatch onBack={() => setScreen("role-portal")} onNewReferral={() => setScreen("staff-intake")} onNotifications={() => setScreen("notifications")} /></div>;
+    return staffFrame(<ReferralsDispatch onBack={() => setScreen(staffSignedIn ? "staff-home" : "role-portal")} onNewReferral={() => setScreen("staff-intake")} onNotifications={() => setScreen("notifications")} />);
   }
   if (screen === "care-coordination") {
-    return <div key={screen} className="zs-screen"><CareCoordinationPortal onBack={() => setScreen("role-portal")} /></div>;
+    return staffFrame(<CareCoordinationPortal onBack={() => setScreen(staffSignedIn ? "staff-home" : "role-portal")} deepLink={{ caseNumber: routeParams?.caseNumber, focus: routeParams?.focus, documentId: routeParams?.documentId, fileId: routeParams?.fileId, handoffId: routeParams?.handoffId }} />);
   }
   if (screen === "specialist-dashboard") {
-    return <div key={screen} className="zs-screen"><SpecialistDashboard onBack={() => setScreen("role-portal")} onOpenPortal={() => setScreen("care-coordination")} /></div>;
+    return staffFrame(<SpecialistDashboard focus={routeParams?.focus} onOpenRoute={openRoute} onBack={() => setScreen(staffSignedIn ? "staff-home" : "role-portal")} onOpenPortal={() => setScreen("care-coordination")} />);
   }
   if (screen === "client-profile") {
-    return (
-      <main id="main-content" key={screen} className="zs-screen"><ClientProfile
-        providers={providers}
-        onBack={() => setScreen("more")}
-        onSessionChange={handleClientSession}
-      /></main>
-    );
+    return screenFrame(<ClientProfile
+      providers={providers}
+      language={language}
+      focus={routeParams?.focus}
+      consentId={routeParams?.consentId}
+      onOpenPrivacy={() => navigate("privacy")}
+      onOpenReferral={(caseId) => navigate("referral-history", { caseId, focus: "timeline" })}
+      onBack={() => setScreen("more")}
+      onSessionChange={handleClientSession}
+    />);
   }
 
   if (screen === "client-directory") {
@@ -2479,22 +2387,19 @@ export default function Home() {
     return <div key={screen} className="zs-screen"><CountyResourceDirectory language={language} onBack={() => setScreen("more")} /></div>;
   }
   if (screen === "notifications") {
-    return (
-      <div key={screen} className="zs-screen"><NotificationCenter
-        onBack={() => setScreen("more")}
-        onProfile={() => setScreen("client-profile")}
-        onHelp={() => setScreen("gethelp")}
-        onRead={() => setNotificationCount((count) => Math.max(0, count - 1))}
-      /></div>
-    );
+    return screenFrame(<NotificationCenter
+      language={language}
+      ctx={navContext}
+      onOpenRoute={openRoute}
+      onBack={() => setScreen("more")}
+      onProfile={() => navigate("client-profile")}
+      onHelp={() => navigate("gethelp")}
+      onRead={() => setNotificationCount((count) => Math.max(0, count - 1))}
+    />);
   }
-  // Referral History Screen
+  // Referral history (AOR follow-up timeline and outcome)
   if (screen === "referral-history") {
-    return (
-      <div key={screen} className="zs-screen"><ReferralHistory
-        onBack={() => setScreen("more")}
-      /></div>
-    );
+    return screenFrame(<ReferralHistory language={language} focusCaseId={routeParams?.caseId} focusCaseNumber={routeParams?.caseNumber} onBack={() => setScreen("more")} />);
   }
 
   return null;

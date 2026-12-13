@@ -94,6 +94,7 @@ const TABLE: Array<[string, string, RoutePolicy]> = [
   ["POST", "/api/staff/cases/:caseId/outcomes", cap("outcome.record")],
   ["POST", "/api/staff/break-glass", cap("case.view")],
   ["GET", "/api/staff/handoffs/incoming", cap("handoff.respond")],
+  ["GET", "/api/staff/handoffs/outgoing", cap("handoff.create")],
   // Handoff state machine (PR 3). Handlers scope each handoff (sender's case scope or receiving agency) and answer 404 outside it.
   ["GET", "/api/staff/cases/:caseId/handoffs", cap("case.view")],
   ["POST", "/api/staff/cases/:caseId/handoffs", cap("handoff.create")],
