@@ -5,8 +5,8 @@ directory's temporal-study baseline (spec M-4, C-2, M-3).
 Usage: python3 scripts/import-route-audit.py <Published-Route-Audit-2026-11-11.xlsx>
 
 Only published-route fields are copied: identifiers, sources, access date,
-languages, intake route flags and the document inventory. Retired HSAI and
-index columns (hsai_*, dbi_*, acc_*) are deliberately not imported.
+languages, intake route flags and the document inventory. Retired score and
+index columns are deliberately not imported.
 The output is committed and must not be edited by hand: re-audits (T+90,
 T+180) are stored as new waves, never as edits to this file.
 """

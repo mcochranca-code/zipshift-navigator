@@ -27,6 +27,10 @@ CATEGORIES = ["shelter", "coordinated_entry", "housing", "food", "health", "id_d
               "veterans", "youth", "seniors_disability", "transportation", "phones_internet", "hygiene", "storage_mail", "pets", "dv"]
 WALK_IN = {"yes", "appointment", "walk-in or appointment", NS}
 YNS = {"yes", "no", NS}
+# The only fields a researched listing carries (shared/directory.ts DirectoryListing, minus id).
+FIELDS = {"name", "category", "extraCategories", "subcategories", "description", "address", "city", "zip", "phone", "hours", "eligibility", "documents",
+          "documentAlternatives", "documentsDisclosedBeforeVisit", "spanishIntake", "interpreterOnRequest", "walkIn", "cost", "transitRoute", "website",
+          "sourceUrl", "accessDate", "verificationStatus", "sensitive", "baselineListingId", "origin"}
 
 # Researched listings from the earlier batches (b01-b04) that are the same program as a
 # 2026-11-11 audit row. Later batches pass baseline= directly.
@@ -119,7 +123,7 @@ def validate(listings, baseline_ids):
         if item["walkIn"] not in WALK_IN: errors.append(f"{where}: walkIn {item['walkIn']}")
         if item["spanishIntake"] not in YNS or item["interpreterOnRequest"] not in YNS: errors.append(f"{where}: language field")
         if item["baselineListingId"] and item["baselineListingId"] not in baseline_ids: errors.append(f"{where}: unknown baseline {item['baselineListingId']}")
-        if "hsai" in json.dumps(item).lower(): errors.append(f"{where}: HSAI field or text")
+        if set(item) != FIELDS: errors.append(f"{where}: unexpected fields {sorted(set(item) ^ FIELDS)}")
         k = key(item)
         if k in seen: errors.append(f"{where}: duplicate name+address")
         seen.add(k)
