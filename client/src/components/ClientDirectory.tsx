@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { Phone, Search } from "lucide-react";
 import { SkeletonCards } from "./motion/Loaders";
+import { Badge, Button, Card, StatePanel } from "./kit/Kit";
 import { withoutSensitiveLocations } from "../../../shared/sensitiveLocations";
 
 interface DirectoryRecord {
@@ -121,49 +123,54 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
   const Heading = embedded ? "h2" : "h1";
 
   return (
-    <div className={`min-h-screen bg-[var(--zs-theme-surface-muted,#f7f9fc)] text-[#142846] ${embedded ? "px-4 py-4" : "px-4 py-6 md:px-8 lg:px-12"}`}>
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--zs-color-border)] pb-4">
+    <div className={`zs-page zs-theme-fade ${embedded ? "" : "zs-frame"}`.trim()}>
+      <div className="zs-page__body zs-page__body--wide">
+        <header className="zs-staff-header">
           <div>
-            {!embedded && <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" className="h-8 w-auto" />}
-            <Heading className={`${embedded ? "text-xl" : "mt-3 text-3xl"} font-black tracking-tight text-[var(--zs-theme-title,#142846)]`}>{copy.title}</Heading>
-            <p className="mt-1 text-sm text-[var(--zs-theme-muted)]">{copy.intro}</p>
-            <p className="mt-1 text-sm font-semibold text-[var(--zs-color-warning-text)]">{copy.noGuarantee}</p>
+            {!embedded && <img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" style={{ height: 32, width: "auto" }} />}
+            <Heading className="zs-page-title">{copy.title}</Heading>
+            <p>{copy.intro}</p>
+            <p className="zs-notice zs-notice--warning" role="note" style={{ marginTop: 8 }}>{copy.noGuarantee}</p>
           </div>
-          {!embedded && <button type="button" onClick={onBack} className="min-h-11 rounded-lg border border-[var(--zs-color-border-strong)] bg-[var(--zs-theme-surface)] px-4 py-2 text-sm font-bold text-[var(--zs-theme-text)] hover:bg-[var(--zs-theme-surface-muted)]">{copy.back}</button>}
+          {!embedded && <Button tone="secondary" onClick={onBack}>{copy.back}</Button>}
         </header>
 
-        <section className="rounded-xl border border-[var(--zs-color-border)] bg-[var(--zs-theme-surface)] p-4 shadow-sm">
-          <div className="flex flex-col gap-3 md:flex-row">
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label={copy.searchLabel} className="min-h-12 flex-1 rounded-lg border border-[var(--zs-color-border-strong)] px-4 py-3 text-base outline-none focus:border-brand" placeholder={copy.searchPlaceholder} />
-            <select value={city} onChange={(event) => setCity(event.target.value)} aria-label={copy.cityLabel} className="min-h-12 rounded-lg border border-[var(--zs-color-border-strong)] bg-[var(--zs-theme-surface)] px-3 py-3 text-base font-semibold outline-none focus:border-brand"><option value={ALL}>{copy.allCities}</option>{cities.map((item) => <option key={item} value={item}>{item}</option>)}</select>
-            <button type="button" onClick={() => void fetchDirectory()} className="min-h-12 rounded-lg bg-brand px-5 py-3 text-sm font-bold text-on-brand hover:bg-brand-strong">{copy.refresh}</button>
+        <Card className="zs-directory-controls" aria-label={copy.searchLabel}>
+          <div className="zs-directory-search" style={{ gridTemplateColumns: undefined }}>
+            <label className="zs-field zs-directory-search__q"><span className="zs-sr-only">{copy.searchLabel}</span>
+              <span className="zs-directory-search__wrap"><Search size={18} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label={copy.searchLabel} placeholder={copy.searchPlaceholder} /></span>
+            </label>
+            <label className="zs-field"><span className="zs-sr-only">{copy.cityLabel}</span>
+              <select value={city} onChange={(event) => setCity(event.target.value)} aria-label={copy.cityLabel}><option value={ALL}>{copy.allCities}</option>{cities.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+            </label>
+            <Button tone="secondary" onClick={() => void fetchDirectory()}>{copy.refresh}</Button>
           </div>
-        </section>
+          <p className="zs-field__hint" role="status" aria-live="polite">{displayed.length} {copy.count}</p>
+        </Card>
 
-        {error && <div role="alert" className="mt-5 rounded-lg border border-[color-mix(in_srgb,var(--zs-color-danger)_35%,transparent)] bg-[var(--zs-color-danger-soft)] p-3 text-sm text-[var(--zs-color-danger-text)]">{copy.loadError}</div>}
+        {error ? <StatePanel kind="error" title={copy.loadError} action={<Button tone="secondary" onClick={() => void fetchDirectory()}>{copy.refresh}</Button>} /> : null}
 
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {loading ? <SkeletonCards className="col-span-full" count={6} label={copy.loading} /> : displayed.map((resource) => (
-            <article key={resource.id} className="rounded-xl border border-[var(--zs-color-border)] bg-[var(--zs-theme-surface)] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-[12px] font-bold uppercase tracking-wide text-[var(--zs-theme-muted)]">{resource.category}</p>
-                <span className={`rounded px-2 py-1 text-[12px] font-bold ${resource.verified ? "bg-[var(--zs-color-success-soft)] text-[var(--zs-color-success-text)]" : "bg-[var(--zs-color-warning-soft)] text-[var(--zs-color-warning-text)]"}`}>{resource.verified ? copy.checked : copy.notChecked}</span>
-              </div>
-              <h3 className="mt-3 text-lg font-black leading-6 text-[var(--zs-theme-title,#142846)]">{resource.name}</h3>
-              {resource.programName && <p className="mt-1 text-sm text-[var(--zs-theme-muted)]">{resource.programName}</p>}
-              <p className="mt-2 text-sm text-[var(--zs-theme-muted)]">{resource.address || copy.noAddress}</p>
-              <p className="mt-1 text-sm text-[var(--zs-theme-muted)]">{resource.city}</p>
-              <div className="mt-4 rounded-lg bg-[var(--zs-theme-surface-muted)] p-3 text-sm leading-5 text-[var(--zs-theme-text)]">{resource.operatingSchedule || resource.hours || copy.noHours}</div>
-              {resource.scheduleSource && <p className="mt-2 text-xs font-semibold text-brand-strong">{copy.scheduleSource} {resource.scheduleSource}</p>}
-              {resource.directoryReferences.length > 0 && <p className="mt-2 text-xs font-semibold text-brand-strong">{copy.greenbookReference} {resource.directoryReferences.join(", ")}</p>}
-              <div className="mt-5 flex gap-3">
-                {resource.phone ? <a href={`tel:${resource.phone.replace(/[^0-9+]/g, "")}`} className="flex min-h-11 flex-1 items-center justify-center rounded-lg bg-brand px-3 py-2.5 text-center text-sm font-bold text-on-brand hover:bg-brand-strong">{copy.call}</a> : <span className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-[var(--zs-color-border)] px-3 py-2.5 text-sm font-semibold text-[var(--zs-theme-muted)]">{copy.noPhone}</span>}
-              </div>
-            </article>
-          ))}
-          {!loading && !error && !displayed.length && <div className="col-span-full rounded-xl border border-[var(--zs-color-border)] bg-[var(--zs-theme-surface)] p-10 text-center text-sm text-[var(--zs-theme-muted)]">{copy.empty}</div>}
-        </div>
+        {loading ? <SkeletonCards count={6} label={copy.loading} /> : displayed.length ? (
+          <div className="zs-directory-grid zs-stagger">
+            {displayed.map((resource) => (
+              <Card as="article" key={resource.id} className="zs-directory-card" aria-labelledby={`gb-${resource.id}`}>
+                <div className="zs-card__row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <p className="zs-eyebrow">{resource.category}</p>
+                  <Badge tone={resource.verified ? "success" : "warning"}>{resource.verified ? copy.checked : copy.notChecked}</Badge>
+                </div>
+                <h3 id={`gb-${resource.id}`} className="zs-card__title">{resource.name}</h3>
+                {resource.programName && <p className="zs-card__sub">{resource.programName}</p>}
+                <p className="zs-card__sub">{resource.address || copy.noAddress} · {resource.city}</p>
+                <div className="zs-directory-bring">{resource.operatingSchedule || resource.hours || copy.noHours}</div>
+                {resource.scheduleSource && <p className="zs-field__hint">{copy.scheduleSource} {resource.scheduleSource}</p>}
+                {resource.directoryReferences.length > 0 && <p className="zs-field__hint">{copy.greenbookReference} {resource.directoryReferences.join(", ")}</p>}
+                <div className="zs-btn-row">
+                  {resource.phone ? <a href={`tel:${resource.phone.replace(/[^0-9+]/g, "")}`} className="zs-btn zs-btn--primary zs-btn--block"><Phone size={16} aria-hidden="true" /> {copy.call}</a> : <span className="zs-btn zs-btn--ghost zs-btn--block" aria-disabled="true">{copy.noPhone}</span>}
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : !error ? <StatePanel kind="empty" title={copy.empty} /> : null}
       </div>
     </div>
   );

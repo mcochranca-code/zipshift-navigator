@@ -28,6 +28,7 @@ const COPY = {
     next: { intake: "Start a new intake", screening: "Collect consent", referral: "Review handoffs", followup: "Work through follow-ups", closure: "Record an outcome" },
     overdue: (n: number) => `${n} overdue`,
     more: "More tools",
+    notYourStage: "Care staff handle this stage. Your role sees the count only.",
     handoffSplit: (i: number | null, o: number | null) => `${i ?? "—"} incoming · ${o ?? "—"} outgoing`,
   },
   es: {
@@ -42,6 +43,7 @@ const COPY = {
     next: { intake: "Empezar una admisión", screening: "Recoger consentimiento", referral: "Revisar traspasos", followup: "Hacer seguimientos", closure: "Registrar un resultado" },
     overdue: (n: number) => `${n} atrasados`,
     more: "Más herramientas",
+    notYourStage: "El personal de atención se encarga de esta etapa. Su rol solo ve el número.",
     handoffSplit: (i: number | null, o: number | null) => `${i ?? "—"} entrantes · ${o ?? "—"} salientes`,
   },
 };
@@ -103,9 +105,12 @@ export default function StaffHome({ ctx, language, onOpenRoute, loader = loadSta
   useEffect(() => { void load(); }, []);
 
   const groups = staffNavGroups(ctx);
-  const stages = STAFF_STAGES.filter((stage) => groups.some((group) => group.id === stage));
+  // Every stage is shown so the whole journey reads left to right; a stage the
+  // role cannot act on shows its count without an action (the menu hides it).
+  const canAct = (stage: StaffStageId) => groups.some((group) => group.id === stage);
+  const stages = groups.some((group) => (STAFF_STAGES as readonly string[]).includes(group.id)) ? [...STAFF_STAGES] : [];
   const tools = groups.find((group) => group.id === "staff-tools")?.items ?? [];
-  const anyMissing = snapshot ? stages.some((stage) => snapshot.counts[stage]?.count === null) : false;
+  const anyMissing = snapshot ? stages.some((stage) => canAct(stage) && snapshot.counts[stage]?.count === null) : false;
 
   return (
     <div className="zs-stack" data-staff-home>
@@ -126,7 +131,9 @@ export default function StaffHome({ ctx, language, onOpenRoute, loader = loadSta
                 <p className="zs-stage-card__label">{t.waiting[stage]}</p>
                 {stage === "referral" && snapshot ? <p className="zs-stage-card__label">{t.handoffSplit(snapshot.incoming, snapshot.outgoing)}</p> : null}
                 {attention > 0 ? <Badge tone="warning">{t.overdue(attention)}</Badge> : null}
-                <Button tone={count ? "primary" : "secondary"} block onClick={() => onOpenRoute(stageRoute(stage, ctx))} data-stage-action={stage}>{t.next[stage]} <ArrowRight size={16} aria-hidden="true" /></Button>
+                {canAct(stage)
+                  ? <Button tone={count ? "primary" : "secondary"} block onClick={() => onOpenRoute(stageRoute(stage, ctx))} data-stage-action={stage}>{t.next[stage]} <ArrowRight size={16} aria-hidden="true" /></Button>
+                  : <p className="zs-field__hint" data-stage-readonly={stage}>{t.notYourStage}</p>}
               </Card>
             </li>
           );

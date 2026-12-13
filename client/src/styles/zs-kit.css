@@ -354,3 +354,30 @@ div.zs-list-row, article.zs-list-row { cursor: default; }
 .zs-auth-shell input:not([type="checkbox"]):not([type="radio"]), .zs-auth-shell button { min-height: 44px; }
 .zs-auth-shell input:focus-visible, .zs-auth-shell button:focus-visible { outline: 3px solid var(--zs-theme-focus); outline-offset: 2px; }
 .zs-portal .zs-segmented [role="tab"][aria-selected="true"] { background: var(--zs-theme-primary); color: var(--zs-theme-on-primary); }
+
+/* ── Directory (county + GreenBook): search, filters, listing, what to bring ─ */
+.zs-icon-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 999px; border: 1.5px solid var(--zs-color-border); background: var(--zs-theme-surface); color: var(--zs-theme-primary); cursor: pointer; flex-shrink: 0; }
+.zs-icon-toggle[aria-pressed="true"] { background: var(--zs-theme-primary-soft); border-color: var(--zs-theme-primary); }
+.zs-icon-toggle:focus-visible { outline: 3px solid var(--zs-theme-focus); outline-offset: 2px; }
+.zs-directory-controls { display: grid; gap: 12px; }
+.zs-directory-search { display: grid; gap: 10px; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .zs-directory-search { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); } }
+.zs-directory-search__wrap { position: relative; display: block; }
+.zs-directory-search__wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--zs-theme-muted); pointer-events: none; }
+.zs-directory-search__wrap input { padding-left: 40px !important; width: 100%; }
+.zs-directory-controls .zs-chip-row { margin: 0; }
+.zs-directory-controls .zs-chip { min-height: 44px; }
+.zs-directory-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--zs-theme-muted); }
+.zs-directory-meta p { margin: 0; }
+.zs-directory-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .zs-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .zs-directory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.zs-directory-card { display: flex; flex-direction: column; gap: 10px; }
+.zs-directory-facts { display: grid; gap: 4px; margin: 0; font-size: 14px; }
+.zs-directory-facts dt { font-weight: 800; color: var(--zs-theme-title); }
+.zs-directory-bring { padding: 12px; border-radius: 12px; background: var(--zs-theme-primary-soft); font-size: 14px; }
+.zs-directory-bring h3 { margin: 0 0 4px; font-size: 14px; font-weight: 800; color: var(--zs-theme-title); }
+.zs-directory-bring p { margin: 2px 0; }
+.zs-directory-provenance { margin: 0; padding-top: 8px; border-top: 1px solid var(--zs-color-border); font-size: 12px; color: var(--zs-theme-muted); }
+.zs-directory-report .zs-input { min-height: 44px; }
+.zs-county-directory .zs-btn--sm, .zs-directory-card .zs-btn--sm { min-height: 44px; }

@@ -456,7 +456,7 @@ export default function Home() {
     const requested = routeFromSearch(window.location.search);
     const requestedScreen = (requested?.screen ?? null) as Screen | null;
     if (requested?.params) setRouteParams(requested.params);
-    const allowedScreens: Screen[] = ["admin-dashboard", "researcher-analytics", "client-profile", "client-directory", "county-directory", "emergency-directory", "notifications", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard", "referral-history", "privacy", "referral-status", "more", "gethelp", "map", "favorites", "search-results"];
+    const allowedScreens: Screen[] = ["staff-home", "about", "terms", "feedback", "settings", "guided-entry", "admin-dashboard", "researcher-analytics", "client-profile", "client-directory", "county-directory", "emergency-directory", "notifications", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard", "referral-history", "privacy", "referral-status", "more", "gethelp", "map", "favorites", "search-results"];
     // People looking for help land on the public navigator; staff reach the
     // workspace selector from "Staff sign-in" or ?screen=role-portal.
     const targetScreen = requestedScreen && allowedScreens.includes(requestedScreen) ? requestedScreen : "home";
@@ -509,7 +509,7 @@ export default function Home() {
         // client profile. Unsigned visitors still land in the workspace selector.
         const deepLink = routeFromSearch(window.location.search);
         if (deepLink && deepLink.screen !== "splash" && deepLink.screen !== "home") { setRouteParams(deepLink.params); setScreen(deepLink.screen); }
-        else setScreen(auth.user.role === "admin" ? "admin-dashboard" : auth.user.role === "researcher" ? "researcher-analytics" : "client-profile");
+        else setScreen(auth.user.role === "admin" || auth.user.role === "researcher" ? "staff-home" : "client-profile");
       } catch {
         setNavigatorLoadError("offline");
       } finally {
@@ -1954,8 +1954,8 @@ export default function Home() {
                     })}
                   </div>
                   <div style={{ marginBottom: 16 }}>
-                    <div style={{ fontWeight: 600, fontSize: 14, color: fg, marginBottom: 8 }}>{language === "es" ? "Cuéntenos un poco más (opcional)" : "Tell us a little more (optional)"}</div>
-                    <textarea value={aorData.situation} maxLength={INTAKE_SITUATION_MAX} aria-describedby="zs-aor-situation-hint" onChange={(e) => setAorData((prev) => ({ ...prev, situation: e.target.value }))}
+                    <label htmlFor="zs-aor-situation" style={{ display: "block", fontWeight: 600, fontSize: 14, color: fg, marginBottom: 8 }}>{language === "es" ? "Cuéntenos un poco más (opcional)" : "Tell us a little more (optional)"}</label>
+                    <textarea id="zs-aor-situation" value={aorData.situation} maxLength={INTAKE_SITUATION_MAX} aria-describedby="zs-aor-situation-hint" onChange={(e) => setAorData((prev) => ({ ...prev, situation: e.target.value }))}
                       placeholder={language === "es" ? "No escriba nombres, teléfonos ni números de identificación." : "Don't write names, phone numbers, or ID numbers."}
                       style={{
                         width: "100%", minHeight: 100, padding: "12px", borderRadius: 10,
