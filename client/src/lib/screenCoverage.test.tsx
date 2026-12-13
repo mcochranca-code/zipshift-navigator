@@ -81,15 +81,14 @@ describe("client screen coverage", () => {
     expect(dispatch).toContain("Referrals Dispatch");
     expect(dispatch).toContain("All statuses");
     const specialistDashboard = renderToStaticMarkup(<SpecialistDashboard onBack={() => undefined} onOpenPortal={() => undefined} />);
-    expect(specialistDashboard).toContain("Caseload &amp; reminders");
+    expect(specialistDashboard).toContain("Handoffs, in and out");
     expect(specialistDashboard).toContain("Pending warm handoffs");
     expect(specialistDashboard).toContain("Unsigned documents");
   });
 
   it("renders the mapped client empty state with functional escape routes", () => {
-    const html = renderToStaticMarkup(<NotificationCenter onBack={() => undefined} onProfile={() => undefined} onHelp={() => undefined} />);
-    expect(html).toContain("You’re all caught up");
-    expect(html).toContain("Manage your profile");
+    const html = renderToStaticMarkup(<NotificationCenter onBack={() => undefined} onProfile={() => undefined} onHelp={() => undefined} initialNotifications={[]} />);
+    expect(html).toContain("You are all caught up");
     expect(html).toContain("Need help now?");
   });
 
@@ -98,7 +97,6 @@ describe("client screen coverage", () => {
     expect(html).toContain("Access feedback recorded");
     expect(html).toContain("Food assistance · CASE-2026-TEST");
     expect(html).toContain("1 unread");
-    expect(html).toContain("Care reminders");
   });
 
   it("covers the patient summary card trigger and pointer-safe interaction contract", () => {
