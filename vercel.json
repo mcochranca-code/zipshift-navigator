@@ -7,7 +7,7 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 30,
-      "includeFiles": "{server/migrations/**,dist/api/**}"
+      "includeFiles": "{server/migrations/**,dist/api/**,client/public/forms/intake/**}"
     }
   },
   "rewrites": [

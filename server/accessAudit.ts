@@ -102,6 +102,7 @@ export function classifyAuditedRequest(method: string, rawPath: string, status: 
   if ((match = /^\/api\/staff\/handoffs\/([^/]+)\/packet$/.exec(path))) return hit("HANDOFF_PACKET_VIEWED", "handoff", match[1], true);
   if ((match = /^\/api\/staff\/handoffs\/([^/]+)$/.exec(path))) return hit("HANDOFF_VIEWED", "handoff", match[1], true);
   if ((match = /^\/api\/care-portal\/files\/([^/]+)\/download$/.exec(path))) return hit("CASE_FILE_VIEWED", "case_file", match[1], true);
+  if ((match = /^\/api\/care-portal\/intake-forms\/([^/]+)$/.exec(path))) return hit("CASE_FILE_VIEWED", "intake_form", match[1], true);
   if ((match = /^\/api\/staff\/yellowbook\/([^/]+)\/events$/.exec(path))) return hit("ENCOUNTER_VIEWED", "encounter", match[1], true);
   if ((match = /^\/api\/(?:staff\/cases|care-portal\/cases|staff\/yellowbook\/cases|cases)\/([^/]+)(\/.*)?$/.exec(path)) && match[1] !== "mine") return hit("CASE_VIEWED", "case", match[1], true);
   return null;
