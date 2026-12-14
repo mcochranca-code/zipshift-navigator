@@ -103,6 +103,10 @@
 .zs-splash-word { line-height: 0; }
 .zs-splash-word img { display: block; width: 184px; height: auto; }
 .zs-splash-tagline { margin: 0; color: rgb(255 255 255 / 92%); font-size: var(--zs-font-size-md); letter-spacing: 0.06em; }
+.zs-splash-partners { display: flex; align-items: center; justify-content: center; gap: var(--zs-space-3); margin-top: var(--zs-space-4); }
+.zs-splash-partners img { display: block; height: 56px; width: auto; object-fit: contain; }
+.zs-splash-partners img + .zs-splash-partners__label + img { height: 28px; }
+.zs-splash-partners__label { color: rgb(255 255 255 / 85%); font-size: var(--zs-font-size-sm, 0.875rem); letter-spacing: 0.04em; }
 .zs-splash-progress { width: 140px; height: 4px; margin-top: var(--zs-space-8); overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / 22%); }
 .zs-splash-progress span { display: block; height: 100%; width: 40%; border-radius: 2px; background: #fff; animation: zs-indeterminate 1.3s var(--zs-ease-standard) infinite; }
 

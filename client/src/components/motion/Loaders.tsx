@@ -16,6 +16,12 @@ export function BrandedSplash({ tagline = "Navigate. Connect. Act.", status = "L
       </div>
       <div className="zs-splash-word" aria-hidden="true"><img src={BRAND.zipshiftWordmarkOnDark} alt="" width={184} height={48} decoding="async" /></div>
       <p className="zs-splash-tagline" aria-hidden="true">{tagline}</p>
+      <div className="zs-splash-partners" aria-hidden="true">
+        <span className="zs-splash-partners__label">with</span>
+        <img src={BRAND.greenbookLogoOnDark} alt="" width={56} height={56} decoding="async" />
+        <span className="zs-splash-partners__label">and</span>
+        <img src={BRAND.aorLogo} alt="" width={60} height={28} decoding="async" />
+      </div>
       <div className="zs-splash-progress" aria-hidden="true"><span /></div>
     </div>
   );
