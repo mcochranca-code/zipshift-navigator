@@ -2370,12 +2370,14 @@ export default function Home() {
     return (
       <div key={screen} data-section="greenbook" style={{ minHeight: "100vh", fontSize, background: "var(--zs-theme-surface-muted)", paddingBottom: 84 }}>
         <RenderSlot render={HamburgerMenu} />
-        <header className="zs-section-hero zs-theme-fade">
+        {/* Official GreenBook UI template: deep-green header, compass+book mark on a paper tile, serif title, gold rule under the tagline. */}
+        <header className="zs-section-hero zs-gb-hero zs-theme-fade">
           <div className="zs-section-hero__row">
             <button type="button" className="zs-hero-icon-button" onClick={goBack} aria-label={FLOW_COPY[language].goBack}><ChevronLeft size={22} aria-hidden="true" /></button>
-            <span className="zs-section-hero__icon" aria-hidden="true"><BookOpen size={22} /></span>
+            <span className="zs-gb-hero__mark" aria-hidden="true"><img src={BRAND.greenbookMark} alt="" /></span>
             <div style={{ minWidth: 0 }}><h1>{greenbookCopy.title}</h1><p>{greenbookCopy.subtitle}</p></div>
           </div>
+          <p className="zs-gb-hero__tagline">{greenbookCopy.tagline}</p>
         </header>
         {!online && <OfflineBanner language={language} asOf={listingsAsOf} />}
         <main id="main-content" tabIndex={-1} className="zs-screen"><ClientDirectory language={language} embedded onBack={goBack} /></main>

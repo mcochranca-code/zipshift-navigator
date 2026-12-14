@@ -384,3 +384,45 @@ div.zs-list-row, article.zs-list-row { cursor: default; }
 .zs-directory-provenance { margin: 0; padding-top: 8px; border-top: 1px solid var(--zs-color-border); font-size: 12px; color: var(--zs-theme-muted); }
 .zs-directory-report .zs-input { min-height: 44px; }
 .zs-county-directory .zs-btn--sm, .zs-directory-card .zs-btn--sm { min-height: 44px; }
+
+/* ── GreenBook: official UI template (COM-GB-UIUX-GOAL-001 C) ─────────────
+ * Scoped to the GreenBook section (data-section="greenbook"), which already
+ * runs the green palette (appTheme.ts / tokens.css). Playfair Display headings,
+ * Inter body, Paper cards on Cream with a Stone hairline, Deep Green actions,
+ * Sage icons, Gold only as a fill behind dark text or as the header rule.
+ * Meaning is never colour alone: every status pairs an icon with words. */
+[data-section="greenbook"] .zs-section-hero h1,
+[data-section="greenbook"] .zs-page-title,
+[data-section="greenbook"] .zs-gb-card__title,
+[data-section="greenbook"] .zs-gb-before__title { font-family: var(--zs-font-display); font-weight: 700; letter-spacing: 0; }
+.zs-gb-hero { border-bottom: 3px solid var(--zs-gb-gold); }
+.zs-gb-hero h1 { font-size: 28px; line-height: 1.15; }
+.zs-gb-hero__mark { display: grid; place-items: center; width: 52px; height: 52px; flex-shrink: 0; border-radius: 12px; background: #fffdf7; padding: 4px; }
+.zs-gb-hero__mark img { display: block; width: 100%; height: auto; }
+.zs-gb-hero__tagline { margin: 10px 0 0 54px; font-size: 14px; font-weight: 600; letter-spacing: 0.02em; color: var(--zs-theme-on-hero-muted); }
+[data-section="greenbook"] .zs-card { background: var(--zs-theme-surface); border: 1px solid var(--zs-gb-stone); box-shadow: 0 1px 2px rgb(30 90 58 / 6%); }
+[data-section="greenbook"] .zs-page-title { color: var(--zs-theme-title); }
+.zs-gb-section-label { margin: 4px 0 8px; font-size: 15px; font-weight: 700; color: var(--zs-theme-title); }
+.zs-gb-needs { margin-bottom: 0; }
+[data-section="greenbook"] .zs-gb-before { border-left: 4px solid var(--zs-theme-primary); }
+.zs-gb-before__title { margin: 0; font-size: 22px; color: var(--zs-theme-title); }
+.zs-gb-before__intro { margin: 2px 0 8px; font-size: 14px; color: var(--zs-theme-muted); }
+.zs-gb-before__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 720px) { .zs-gb-before__list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; } }
+.zs-gb-before__item { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--zs-theme-text); cursor: pointer; }
+.zs-gb-before__item input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--zs-theme-primary); }
+.zs-gb-before__note { margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--zs-theme-primary-soft); color: var(--zs-theme-text); font-size: 14px; font-weight: 600; }
+.zs-gb-card { gap: 8px; }
+.zs-gb-card__title { font-size: 20px; line-height: 1.25; color: var(--zs-theme-text); margin: 0; }
+.zs-gb-card__tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.zs-gb-tag { display: inline-flex; align-items: center; min-height: 26px; padding: 2px 12px; border-radius: 999px; border: 1px solid var(--zs-gb-sage); background: var(--zs-theme-primary-soft); color: var(--zs-theme-title); font-size: 13px; font-weight: 600; }
+.zs-gb-facts { display: grid; gap: 10px; margin: 4px 0 0; padding: 10px 0 0; list-style: none; border-top: 1px solid var(--zs-gb-stone); font-size: 14px; color: var(--zs-theme-text); }
+.zs-gb-facts li { display: flex; align-items: flex-start; gap: 10px; line-height: 1.45; }
+.zs-gb-facts li > svg { flex-shrink: 0; margin-top: 1px; color: var(--zs-gb-sage); }
+.zs-gb-facts strong { display: block; font-weight: 700; color: var(--zs-theme-text); }
+.zs-gb-facts__value { display: block; color: var(--zs-theme-text); }
+.zs-gb-status__icon { display: grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; margin-top: 1px; }
+.zs-gb-status--checked .zs-gb-status__icon { background: var(--zs-theme-primary); color: var(--zs-theme-on-primary); }
+.zs-gb-status--unchecked { margin: 0 -8px; padding: 6px 8px; border-radius: 8px; background: var(--zs-gb-gold-soft); color: var(--zs-gb-on-gold-soft); border-left: 3px solid var(--zs-gb-gold); }
+.zs-gb-status--unchecked strong, .zs-gb-status--unchecked .zs-gb-facts__value { color: var(--zs-gb-on-gold-soft); }
+.zs-gb-status--unchecked .zs-gb-status__icon { background: var(--zs-gb-gold); color: var(--zs-gb-on-gold); }

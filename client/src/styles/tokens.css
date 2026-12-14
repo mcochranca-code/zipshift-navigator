@@ -245,20 +245,20 @@
   --zs-tile-saved-on-icon: #111827;
 }
 :root[data-theme="green"] {
-  --zs-theme-title: #0f3d2a;
-  --zs-theme-text: #142846;
-  --zs-theme-muted: #4a5b78;
-  --zs-theme-surface: #ffffff;
-  --zs-theme-surface-muted: #f4f9f6;
-  --zs-theme-primary: #166534;
-  --zs-theme-primary-strong: #14532d;
+  --zs-theme-title: #1e5a3a;
+  --zs-theme-text: #1a1a1a;
+  --zs-theme-muted: #5b5548;
+  --zs-theme-surface: #fffdf7;
+  --zs-theme-surface-muted: #f7f4ec;
+  --zs-theme-primary: #1e5a3a;
+  --zs-theme-primary-strong: #174a2f;
   --zs-theme-on-primary: #ffffff;
-  --zs-theme-primary-soft: #e7f4ec;
-  --zs-theme-hero: #123d2b;
+  --zs-theme-primary-soft: #eaf2df;
+  --zs-theme-hero: #1e5a3a;
   --zs-theme-on-hero: #ffffff;
-  --zs-theme-on-hero-muted: #cde8d7;
-  --zs-theme-control-border: #6b7a94;
-  --zs-theme-focus: #166534;
+  --zs-theme-on-hero-muted: #e6e2d8;
+  --zs-theme-control-border: #7a7466;
+  --zs-theme-focus: #1e5a3a;
   --zs-tile-search-bg: #eaf1ff;
   --zs-tile-search-icon: #1d4ed8;
   --zs-tile-search-on-icon: #ffffff;
@@ -317,7 +317,25 @@
   --zs-focus-ring-color: var(--zs-theme-focus);
 }
 :root[data-theme="blue"] { --zs-color-brand-bright: #3b82f6; }
-:root[data-theme="green"] { --zs-color-brand-bright: #22c55e; }
+/* GreenBook-only accents (official UI template). Source of truth:
+ * GREENBOOK_ACCENTS in appTheme.ts; appTheme.test.ts checks these blocks. */
+[data-section="greenbook"] {
+  --zs-gb-sage: #4f7a5a;
+  --zs-gb-gold: #d4a72c;
+  --zs-gb-on-gold: #1a1a1a;
+  --zs-gb-gold-soft: #fbf3dc;
+  --zs-gb-on-gold-soft: #1a1a1a;
+  --zs-gb-stone: #e6e2d8;
+}
+:root[data-zs-theme="dark"] [data-section="greenbook"] {
+  --zs-gb-sage: #9cc3a5;
+  --zs-gb-gold: #e0b84a;
+  --zs-gb-on-gold: #111827;
+  --zs-gb-gold-soft: #3a3020;
+  --zs-gb-on-gold-soft: #f9fafb;
+  --zs-gb-stone: #374151;
+}
+:root[data-theme="green"] { --zs-color-brand-bright: #4f7a5a; }
 
 /* ── Blue scope ─────────────────────────────────────────────────────────────
  * Owner decision 2026-12-10: the menu (hamburger drawer, desktop sidebar and

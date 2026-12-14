@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MIN_TEXT_CONTRAST, contrastRatio } from "../../../shared/contrast";
-import { PALETTES, agencyBrandColor, applyAppTheme, contrastPairs, failingPairs, themeCssVariables, themeForScreen, type AppTheme, type ColorMode } from "./appTheme";
+import { GREENBOOK_ACCENTS, PALETTES, agencyBrandColor, greenbookAccentPairs, greenbookAccentVariables, applyAppTheme, contrastPairs, failingPairs, themeCssVariables, themeForScreen, type AppTheme, type ColorMode } from "./appTheme";
 
 const TOKENS_CSS = readFileSync(path.resolve(__dirname, "../styles/tokens.css"), "utf8");
 
@@ -37,11 +37,25 @@ describe("section themes: contrast", () => {
     expect(failingPairs(broken).map((pair) => pair.label)).toContain("muted text on surface");
   });
 
-  it("blue is navy titles with a royal-blue primary; green is deep forest green", () => {
+  it("blue is navy titles with a royal-blue primary; green follows the official GreenBook UI template", () => {
     expect(PALETTES.blue.light.primary).toBe("#1d4ed8");
     expect(PALETTES.blue.light.title).toBe("#0b1f4d");
-    expect(PALETTES.green.light.primary).toBe("#166534");
-    expect(PALETTES.green.light.hero).toBe("#123d2b");
+    // Deep Green, Paper, Cream and Text from COM-GB-UIUX-GOAL-001 C.
+    expect(PALETTES.green.light.primary).toBe("#1e5a3a");
+    expect(PALETTES.green.light.hero).toBe("#1e5a3a");
+    expect(PALETTES.green.light.surface).toBe("#fffdf7");
+    expect(PALETTES.green.light.surfaceMuted).toBe("#f7f4ec");
+    expect(PALETTES.green.light.text).toBe("#1a1a1a");
+    expect(GREENBOOK_ACCENTS.light.sage).toBe("#4f7a5a");
+    expect(GREENBOOK_ACCENTS.light.gold).toBe("#d4a72c");
+    expect(GREENBOOK_ACCENTS.light.stone).toBe("#e6e2d8");
+  });
+
+  it.each(["light", "dark"] as ColorMode[])("GreenBook accents (%s) meet 4.5:1 for text and 3:1 for icons", (mode) => {
+    const failures = greenbookAccentPairs(mode)
+      .map((pair) => ({ ...pair, ratio: contrastRatio(pair.fg, pair.bg) ?? 0 }))
+      .filter((pair) => pair.ratio < pair.min);
+    expect(failures.map((pair) => `${pair.label}: ${pair.fg} on ${pair.bg} = ${pair.ratio.toFixed(2)}`)).toEqual([]);
   });
 });
 
@@ -49,6 +63,11 @@ describe("section themes: tokens.css stays in sync", () => {
   it.each(COMBOS)("%s / %s CSS variables match appTheme.ts", (theme, mode) => {
     const selector = mode === "light" ? `:root[data-theme="${theme}"]` : `:root[data-zs-theme="dark"][data-theme="${theme}"]`;
     expect(cssBlock(selector)).toEqual(themeCssVariables(PALETTES[theme][mode]));
+  });
+
+  it.each(["light", "dark"] as ColorMode[])("GreenBook accent variables (%s) match appTheme.ts", (mode) => {
+    const selector = mode === "light" ? `[data-section="greenbook"]` : `:root[data-zs-theme="dark"] [data-section="greenbook"]`;
+    expect(cssBlock(selector)).toEqual(greenbookAccentVariables(GREENBOOK_ACCENTS[mode]));
   });
 
   it("re-points the shared brand tokens at the theme and fades the switch only without reduced motion", () => {
