@@ -19,7 +19,8 @@ import { ACCESS_BARRIERS, accessOutcomeReportToCsv, buildAccessOutcomeReport, is
 import { toOutcomeReportRows, type CaseOutcomeSourceRow, type OutcomeLedgerSourceRow } from "./accessOutcomeReport";
 import { buildYellowBookPdf } from "../client/src/lib/yellowbookPdf";
 import { emergencyResources } from "./emergencyResources";
-import { storageGetSignedUrl, storagePut } from "./storage";
+import { storageGet, storageGetSignedUrl, storagePut } from "./storage";
+import { intakeSignatureGuard, isIntakeDocumentType, registerIntakeFormRoutes } from "./intakeFormRoutes";
 import { getDualDatabase } from "./db/dualDatabase";
 import { authRepository, clientProfileRepository, directoryRepository } from "./db/repositories";
 import { withMySqlTransaction } from "./db/transactions";
@@ -70,16 +71,16 @@ type LongitudinalMilestoneType = typeof LONGITUDINAL_MILESTONE_TYPES[number];
 type MilestoneStatus = typeof MILESTONE_STATUSES[number];
 const SPECIALIST_ROLES: SpecialistRole[] = ["intake_specialist", "medical_specialist", "peer_support_specialist", "sud_specialist", "behavioral_health_specialist", "residential_care_specialist", "care_coordinator"];
 const INTAKE_PACKET_SEEDS = [
-  ["residential-admission-packet", "Complete Residential Intake Packet", "Residential admission", "Admission checklist for Adult ASAM Level 3.5 residential intake.", "residential_care_specialist", "00_Complete_Residential_Intake_Packet.pdf", "/manus-storage/00_Complete_Residential_Intake_Packet_f73eafe8.pdf", 25],
-  ["caloms-admission", "CalOMS Treatment Admission", "SUD admission", "CalOMS admission worksheet for treatment intake; not a complete submission record.", "sud_specialist", "01_CalOMS_Admission.pdf", "/manus-storage/01_CalOMS_Admission_8e0a00d1.pdf", 2],
-  ["tb-screening-consent", "Tuberculosis Screening and Consent", "Clinical screening", "Residential SUD symptom and exposure screening consent.", "medical_specialist", "02_TB_Screening_Consent.pdf", "/manus-storage/02_TB_Screening_Consent_bb737b33.pdf", 2],
-  ["asam-medical-necessity", "ASAM and Medical Necessity Summary", "SUD admission", "Six-dimension summary for use with the full current assessment and authorization workflow.", "sud_specialist", "03_ASAM_Medical_Necessity.pdf", "/manus-storage/03_ASAM_Medical_Necessity_6e8c4faf.pdf", 3],
-  ["bhrs-materials-acknowledgment", "Beneficiary Materials Acknowledgment", "Client rights", "Stanislaus County BHRS materials offered, provided, declined, or marked N/A.", "intake_specialist", "04_BHRS_Materials_Acknowledgment.pdf", "/manus-storage/04_BHRS_Materials_Acknowledgment_2d38cba4.pdf", 2],
-  ["42-cfr-part-2-provider-consent", "42 CFR Part 2 Provider Consent", "SUD consent", "Provider consent to disclose substance-use-disorder treatment information.", "sud_specialist", "42-CFR-Part-II-Provider-Consent-Form_DC_v2_Fillable.pdf", "/manus-storage/42-CFR-Part-II-Provider-Consent-Form_DC_v2_Fillable_f9b03aee.pdf", 3],
-  ["california-hipaa-medical-release", "California HIPAA Medical Release", "Medical release", "California authorization for use or disclosure of health information.", "medical_specialist", "California-HIPAA-Medical-Release-Form.pdf", "/manus-storage/California-HIPAA-Medical-Release-Form_99b48624.pdf", 6],
-  ["dhcs-6236", "DHCS 6236 Protected Health Information Authorization", "Medi-Cal authorization", "DHCS authorization for release of protected health information.", "medical_specialist", "DHCS_6236.pdf", "/manus-storage/DHCS_6236_b7da914a.pdf", 7],
-  ["adult-biopsychosocial-assessment", "Adult Biopsychosocial Assessment", "Behavioral health", "Adult assessment for treatment goals, history, and clinical intake.", "behavioral_health_specialist", "adult_assessment.pdf", "/manus-storage/adult_assessment_105c089a.pdf", 9],
-  ["cdph-6247", "CDPH 6247 Personal Information Authorization", "Privacy authorization", "California Department of Public Health authorization for use and disclosure of personal information.", "care_coordinator", "cdph6247.pdf", "/manus-storage/cdph6247_522ab8e1.pdf", 4],
+  ["residential-admission-packet", "Complete Residential Intake Packet", "Residential admission", "Admission checklist for Adult ASAM Level 3.5 residential intake.", "residential_care_specialist", "00_Complete_Residential_Intake_Packet.pdf", "/forms/intake/00_Complete_Residential_Intake_Packet.pdf", 25],
+  ["caloms-admission", "CalOMS Treatment Admission", "SUD admission", "CalOMS admission worksheet for treatment intake; not a complete submission record.", "sud_specialist", "01_CalOMS_Admission.pdf", "/forms/intake/01_CalOMS_Admission.pdf", 2],
+  ["tb-screening-consent", "Tuberculosis Screening and Consent", "Clinical screening", "Residential SUD symptom and exposure screening consent.", "medical_specialist", "02_TB_Screening_Consent.pdf", "/forms/intake/02_TB_Screening_Consent.pdf", 2],
+  ["asam-medical-necessity", "ASAM and Medical Necessity Summary", "SUD admission", "Six-dimension summary for use with the full current assessment and authorization workflow.", "sud_specialist", "03_ASAM_Medical_Necessity.pdf", "/forms/intake/03_ASAM_Medical_Necessity.pdf", 3],
+  ["bhrs-materials-acknowledgment", "Beneficiary Materials Acknowledgment", "Client rights", "Stanislaus County BHRS materials offered, provided, declined, or marked N/A.", "intake_specialist", "04_BHRS_Materials_Acknowledgment.pdf", "/forms/intake/04_BHRS_Materials_Acknowledgment.pdf", 2],
+  ["42-cfr-part-2-provider-consent", "42 CFR Part 2 Provider Consent", "SUD consent", "Provider consent to disclose substance-use-disorder treatment information.", "sud_specialist", "42-CFR-Part-II-Provider-Consent-Form_DC_v2_Fillable.pdf", "/forms/intake/42-CFR-Part-II-Provider-Consent-Form_DC_v2_Fillable.pdf", 3],
+  ["california-hipaa-medical-release", "California HIPAA Medical Release", "Medical release", "California authorization for use or disclosure of health information.", "medical_specialist", "California-HIPAA-Medical-Release-Form.pdf", "/forms/intake/California-HIPAA-Medical-Release-Form.pdf", 6],
+  ["dhcs-6236", "DHCS 6236 Protected Health Information Authorization", "Medi-Cal authorization", "DHCS authorization for release of protected health information.", "medical_specialist", "DHCS_6236.pdf", "/forms/intake/DHCS_6236.pdf", 7],
+  ["adult-biopsychosocial-assessment", "Adult Biopsychosocial Assessment", "Behavioral health", "Adult assessment for treatment goals, history, and clinical intake.", "behavioral_health_specialist", "adult_assessment.pdf", "/forms/intake/adult_assessment.pdf", 9],
+  ["cdph-6247", "CDPH 6247 Personal Information Authorization", "Privacy authorization", "California Department of Public Health authorization for use and disclosure of personal information.", "care_coordinator", "cdph6247.pdf", "/forms/intake/cdph6247.pdf", 4],
 ] as const;
 type CaseStatus = (typeof CASE_STATUSES)[number];
 type CasePriority = (typeof CASE_PRIORITIES)[number];
@@ -2014,7 +2015,8 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     res.json({ handoffs: visible.map(presentVisible), reliability: { status: HANDOFF_CODE_RELIABILITY, note: PROVISIONAL_CODE_LABEL, gate: RELIABILITY_GATE } });
   });
 
-  app.post("/api/staff/cases/:caseId/handoffs", async (req, res) => {
+  // Named so the intake handoff route (server/intakeFormRoutes.ts) reuses the same validation, timers and audit.
+  const createStaffHandoff = async (req: Request, res: Response) => {
     const session = await requireSession(req, res); if (!session?.staff) return;
     const staff = session.staff;
     if (!(await requireScopedCase(session, res, req.params.caseId, "handoff.create", "Case not found."))) return;
@@ -2073,6 +2075,21 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     res.locals.auditTargetId = id;
     const entry = await handoffVisibility(session, row);
     res.status(201).json({ handoff: entry ? presentVisible(entry) : presentHandoff(row) });
+  };
+  app.post("/api/staff/cases/:caseId/handoffs", createStaffHandoff);
+
+  // Fillable intake forms: draft → client/staff signatures → filled official PDF → handoff (docs/intake-pdf-flow.md).
+  const intakeForms = registerIntakeFormRoutes(app, {
+    db, now, requireCareTeam, requireScopedCase, clinicalFormAllowed, isClinicalTeam, storagePut, storageGet, createStaffHandoff,
+    fetchBlankForm: async (req, fileName) => {
+      const host = req ? String(req.headers["x-forwarded-host"] || req.headers.host || "") : String(process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || "");
+      if (!host || !/^[A-Za-z0-9.-]+(:\d+)?$/.test(host) || !/^[A-Za-z0-9._-]+\.pdf$/.test(fileName)) return null;
+      const protocol = req && !String(req.headers["x-forwarded-proto"] || "").includes("https") && /^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https";
+      const response = await fetch(`${protocol}://${host}/forms/intake/${fileName}`);
+      if (!response.ok) return null;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return Buffer.from(bytes.subarray(0, 4)).toString() === "%PDF" ? bytes : null;
+    },
   });
 
   app.get("/api/staff/handoffs/:handoffId", async (req, res) => {
@@ -2114,7 +2131,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (!entry) return res.status(404).json({ error: "Handoff not found." });
     const provider = entry.row.provider_id ? providerIndex.get(String(entry.row.provider_id)) ?? null : null;
     res.locals.auditTargetId = entry.row.id;
-    res.json({ packet: buildHandoffPacket({ row: entry.row, caseNumber: String(entry.row.case_number), contactPreference: entry.row.contact_preference, intake: parseJson<Record<string, unknown>>(entry.row.intake_json, {}), provider, receivingAgency: entry.receivingAgency, sendingAgencyName: entry.row.from_agency_name ?? null }) });
+    res.json({ packet: { ...buildHandoffPacket({ row: entry.row, caseNumber: String(entry.row.case_number), contactPreference: entry.row.contact_preference, intake: parseJson<Record<string, unknown>>(entry.row.intake_json, {}), provider, receivingAgency: entry.receivingAgency, sendingAgencyName: entry.row.from_agency_name ?? null }), intakeDocuments: await intakeForms.handoffIntakeDocuments(String(entry.row.id)) } });
   });
 
   app.get("/api/staff/handoffs/:handoffId/try-next", async (req, res) => {
@@ -2774,7 +2791,8 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   app.patch("/api/care-portal/documents/:documentId", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;
     const body = req.body as { title?: unknown; body?: unknown; status?: unknown };
-    const [documentRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, status, required_role FROM care_coordination_documents WHERE id = ? LIMIT 1", [req.params.documentId]); if (!documentRows[0]) return res.status(404).json({ error: "Care document not found." });
+    const [documentRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, status, required_role, document_type FROM care_coordination_documents WHERE id = ? LIMIT 1", [req.params.documentId]); if (!documentRows[0]) return res.status(404).json({ error: "Care document not found." });
+    if (isIntakeDocumentType(documentRows[0].document_type)) return res.status(409).json({ error: "Change intake forms from the intake form itself (reopen it before any signature).", code: "intake_form_document" });
     if (!(await requireScopedCase(session, res, String(documentRows[0].case_id), "case.update", "Care document not found."))) return;
     if (!clinicalFormAllowed(session, documentRows[0].required_role)) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" });
     if (documentRows[0].status === "signed") return res.status(409).json({ error: "Signed documents are immutable. Create an amended document instead." });
@@ -2789,16 +2807,27 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     const session = await requireCareTeam(req, res); if (!session) return;
     const body = req.body as { signerName?: unknown; signerRole?: unknown; consentText?: unknown; signatureMethod?: unknown; signatureDataUrl?: unknown };
     if (typeof body.signerName !== "string" || body.signerName.trim().length < 2 || body.signerName.trim().length > 120 || typeof body.signerRole !== "string" || body.signerRole.trim().length < 2 || body.signerRole.trim().length > 40 || typeof body.consentText !== "string" || body.consentText.trim().length < 20 || (body.signatureMethod !== undefined && body.signatureMethod !== "typed_acknowledgement" && body.signatureMethod !== "canvas")) return res.status(400).json({ error: "Enter the signer name, signer role, and acknowledgement text." });
-    const [documentRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, status, required_role, required_signer_roles_json FROM care_coordination_documents WHERE id = ? LIMIT 1", [req.params.documentId]); if (!documentRows[0]) return res.status(404).json({ error: "Care document not found." });
+    const [documentRows] = await db.query<RowDataPacket[]>("SELECT id, case_id, status, required_role, required_signer_roles_json, document_type FROM care_coordination_documents WHERE id = ? LIMIT 1", [req.params.documentId]); if (!documentRows[0]) return res.status(404).json({ error: "Care document not found." });
     if (!(await requireScopedCase(session, res, String(documentRows[0].case_id), "case.update", "Care document not found."))) return;
     if (!clinicalFormAllowed(session, documentRows[0].required_role)) return res.status(403).json({ error: CLINICAL_FORM_FORBIDDEN, code: "clinical_forms_restricted" });
     if (documentRows[0].status === "void") return res.status(409).json({ error: "Void documents cannot be signed." });
     const requiredSignerRoles = parseJson<string[] | null>(documentRows[0].required_signer_roles_json, null) || [body.signerRole.trim()];
     if (requiredSignerRoles.length && !requiredSignerRoles.includes(body.signerRole.trim())) return res.status(400).json({ error: `This form requires one of these signer roles: ${requiredSignerRoles.join(", ")}.` });
     const [existing] = await db.query<RowDataPacket[]>("SELECT id FROM care_document_signatures WHERE document_id = ? AND signer_role = ? LIMIT 1", [req.params.documentId, body.signerRole.trim()]); if (existing[0]) return res.status(409).json({ error: `A ${body.signerRole} signature is already recorded.` });
+    if (isIntakeDocumentType(documentRows[0].document_type)) {
+      // Intake forms: a drawn signature, client first, then staff; a voided (reopened) form takes none.
+      const [signedBefore] = await db.query<RowDataPacket[]>("SELECT DISTINCT signer_role FROM care_document_signatures WHERE document_id = ?", [req.params.documentId]);
+      const guard = intakeSignatureGuard({ signerRole: body.signerRole.trim(), signedRoles: signedBefore.map((row) => String(row.signer_role)), hasCanvas: typeof body.signatureDataUrl === "string" });
+      if (guard) return res.status(409).json({ error: guard, code: "intake_signature_order" });
+    }
     let signatureStorageKey: string | null = null; let signatureSha256: string | null = null;
     if (typeof body.signatureDataUrl === "string") { const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(body.signatureDataUrl); if (!match) return res.status(400).json({ error: "Canvas signature must be a PNG data URL." }); const signatureBuffer = Buffer.from(match[1], "base64"); if (signatureBuffer.length < 50 || signatureBuffer.length > 2_000_000) return res.status(400).json({ error: "Canvas signature size is invalid." }); signatureSha256 = createHash("sha256").update(signatureBuffer).digest("hex"); const stored = await storagePut(`care-signatures/${documentRows[0].case_id}/${req.params.documentId}-${body.signerRole}.png`, signatureBuffer, "image/png"); signatureStorageKey = stored.key; }
-    const timestamp = now(); await db.execute("INSERT INTO care_document_signatures (id, document_id, signer_user_id, signer_name, signer_role, signature_method, signature_storage_key, signature_sha256, consent_text, signed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [randomUUID(), req.params.documentId, session.user.id, body.signerName.trim(), body.signerRole.trim().slice(0, 40), signatureStorageKey ? "canvas" : "typed_acknowledgement", signatureStorageKey, signatureSha256, body.consentText.trim().slice(0, 4000), timestamp]); const [signedRows] = await db.query<RowDataPacket[]>("SELECT DISTINCT signer_role FROM care_document_signatures WHERE document_id = ?", [req.params.documentId]); const complete = requiredSignerRoles.every((role) => signedRows.some((row) => row.signer_role === role)); await db.execute("UPDATE care_coordination_documents SET status = ?, updated_at = ? WHERE id = ?", [complete ? "signed" : "ready", timestamp, req.params.documentId]); await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, 'CARE_DOCUMENT_SIGNED', ?, ?, ?)", [randomUUID(), documentRows[0].case_id, session.user.id, JSON.stringify({ documentId: req.params.documentId, signerRole: body.signerRole, signatureMethod: signatureStorageKey ? "canvas" : "typed_acknowledgement", complete, signatureSha256 }), `${body.signerRole.trim()} signature recorded for ${body.signerName.trim()}.`, timestamp]); res.status(201).json({ success: true, complete, status: complete ? "signed" : "ready", signatureSha256 });
+    const timestamp = now(); await db.execute("INSERT INTO care_document_signatures (id, document_id, signer_user_id, signer_name, signer_role, signature_method, signature_storage_key, signature_sha256, consent_text, signed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [randomUUID(), req.params.documentId, session.user.id, body.signerName.trim(), body.signerRole.trim().slice(0, 40), signatureStorageKey ? "canvas" : "typed_acknowledgement", signatureStorageKey, signatureSha256, body.consentText.trim().slice(0, 4000), timestamp]); const [signedRows] = await db.query<RowDataPacket[]>("SELECT DISTINCT signer_role FROM care_document_signatures WHERE document_id = ?", [req.params.documentId]); const complete = requiredSignerRoles.every((role) => signedRows.some((row) => row.signer_role === role)); await db.execute("UPDATE care_coordination_documents SET status = ?, updated_at = ? WHERE id = ?", [complete ? "signed" : "ready", timestamp, req.params.documentId]); await db.execute("INSERT INTO case_events (id, case_id, actor_user_id, event_type, event_data_json, note, created_at) VALUES (?, ?, ?, 'CARE_DOCUMENT_SIGNED', ?, ?, ?)", [randomUUID(), documentRows[0].case_id, session.user.id, JSON.stringify({ documentId: req.params.documentId, signerRole: body.signerRole, signatureMethod: signatureStorageKey ? "canvas" : "typed_acknowledgement", complete, signatureSha256 }), `${body.signerRole.trim()} signature recorded for ${body.signerName.trim()}.`, timestamp]); let completedFile: { fileId: string; sha256: string } | null = null; let generationError: { error: string; code: string } | null = null;
+    if (complete && isIntakeDocumentType(documentRows[0].document_type)) {
+      const outcome = await intakeForms.onCareDocumentSigned(String(documentRows[0].document_type), session.user.id, req);
+      if (outcome?.ok) completedFile = { fileId: outcome.fileId, sha256: outcome.sha256 }; else if (outcome) generationError = { error: outcome.error, code: outcome.code };
+    }
+    res.status(201).json({ success: true, complete, status: complete ? "signed" : "ready", signatureSha256, completedFile, generationError });
   });
   app.post("/api/care-portal/cases/:caseId/handoffs", async (req, res) => {
     const session = await requireCareTeam(req, res); if (!session) return;

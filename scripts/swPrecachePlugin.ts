@@ -10,7 +10,7 @@ import type { Plugin } from "vite";
  * the manifest, and icons. Large media and debug files are left out.
  */
 const MAX_PRECACHE_BYTES = 3 * 1024 * 1024;
-const SKIP = [/^sw\.js$/, /^__manus__\//, /\.(mp4|webm|map)$/i, /^\.gitkeep$/];
+const SKIP = [/^sw\.js$/, /^__manus__\//, /^forms\//, /\.(mp4|webm|map)$/i, /^\.gitkeep$/];
 
 function walk(root: string, dir = root): string[] {
   return readdirSync(dir).flatMap((name) => {

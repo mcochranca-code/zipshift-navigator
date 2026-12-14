@@ -31,3 +31,11 @@ export async function storageGetSignedUrl(relKey: string) {
   if (!url) throw new Error("Secure storage did not return a download URL.");
   return url;
 }
+
+/** Reads an existing private storage object (used to stamp stored signature images into a completed PDF). */
+export async function storageGet(relKey: string): Promise<Uint8Array> {
+  const url = await storageGetSignedUrl(relKey);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Unable to read the secure file.");
+  return new Uint8Array(await response.arrayBuffer());
+}
