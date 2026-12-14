@@ -11,6 +11,7 @@ import ExportApprovalPanel from "./ExportApprovalPanel";
 import { useDialogA11y } from "../lib/a11y";
 import { Button, StatePanel } from "./kit/Kit";
 import { StaffPageHeader } from "./staff/StaffKit";
+import { BRAND } from "../lib/brand";
 import { ACCESS_OUTCOME_LABELS, HOUSING_STATUS_LABELS, isAccessOutcome, isHousingStatus } from "../../../shared/accessOutcomes";
 import { canAccessIdentifiedData, isResearchOnly } from "../../../shared/accessPolicy";
 
@@ -117,7 +118,7 @@ interface StaffWorkspaceProps {
 
 const STATUS_OPTIONS = ["new", "in_progress", "pending", "completed", "denied", "closed"] as const;
 const PRIORITY_OPTIONS = ["low", "standard", "high", "urgent"] as const;
-const ZIPSHIFT_LOGO = "/manus-storage/zipshift_logo_cleaned_354ed835.png";
+const ZIPSHIFT_MARK = BRAND.zipshiftMark;
 
 /** Which journey stage each section serves (shown as the page eyebrow). */
 const sectionStage: Record<StaffSection, string> = { overview: "Overview", outcomes: "Stage 5 · Outcome and closure", navigator: "Stage 1 · New intake", directory: "Admin tools", cases: "Stage 5 · Outcome and closure", research: "Admin tools", yellowbook: "Stage 2 · Screening and consent", reports: "Admin tools", team: "Admin tools" };
@@ -243,7 +244,7 @@ function LoginPanel({ role, onAuthenticated, onBack }: { role: StaffRole; onAuth
     <div className="zs-scope-blue zs-auth-shell">
       <form onSubmit={submit} className="zs-card zs-auth-card" aria-labelledby="staff-login-title">
         <div className="mb-7">
-          <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-brand p-2"><img onError={(event) => { event.currentTarget.style.display = "none"; }} src={ZIPSHIFT_LOGO} alt="ZipShift" className="h-full w-full object-contain brightness-0 invert" /></div>
+          <div className="zs-brand-chip mb-4 flex h-11 w-11 items-center justify-center rounded-xl p-1.5"><img src={ZIPSHIFT_MARK} alt="ZipShift" width={32} height={32} className="h-full w-full object-contain" /></div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">ZipShift {role === "admin" ? "Admin Portal" : "Research Portal"}</p>
           <h1 id="staff-login-title" className="mt-2 text-3xl font-black tracking-tight text-[var(--zs-theme-title)]">{needsSetup ? "Set up the first administrator" : `Sign in to ${role === "admin" ? "Admin" : "Researcher"} workspace`}</h1>
           <p className="mt-2 text-sm leading-6 text-[var(--zs-theme-muted)]">{needsSetup ? "Create the first administrator account with the setup token from the deployment settings. Everyone else joins by invite, and every staff account uses two-step sign-in." : "Sign in with your staff account and your authenticator app. Staff sessions end after 30 minutes idle or 12 hours."}</p>

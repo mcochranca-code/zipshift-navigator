@@ -1,4 +1,5 @@
 import React, { type CSSProperties } from "react";
+import { BRAND } from "../../lib/brand";
 
 /**
  * Branded loading + skeleton primitives. All motion is CSS-driven via the
@@ -11,15 +12,16 @@ export function BrandedSplash({ tagline = "Navigate. Connect. Act.", status = "L
     <div className="zs-splash" role="status" aria-live="polite" aria-busy="true">
       <span className="zs-sr-only">{status}</span>
       <div className="zs-splash-mark" aria-hidden="true">
-        <svg viewBox="0 0 64 64" width="72" height="72" focusable="false">
-          <circle className="zs-splash-ring" cx="32" cy="32" r="28" fill="none" strokeWidth="3" />
-          <path className="zs-splash-route" d="M18 40 C24 22, 40 42, 46 24" fill="none" strokeWidth="4" strokeLinecap="round" />
-          <circle className="zs-splash-pin zs-splash-pin--start" cx="18" cy="40" r="4.5" />
-          <circle className="zs-splash-pin zs-splash-pin--end" cx="46" cy="24" r="4.5" />
-        </svg>
+        <img src={BRAND.zipshiftMark} alt="" width={64} height={64} decoding="async" />
       </div>
-      <div className="zs-splash-word" aria-hidden="true">ZipShift</div>
+      <div className="zs-splash-word" aria-hidden="true"><img src={BRAND.zipshiftWordmarkOnDark} alt="" width={184} height={48} decoding="async" /></div>
       <p className="zs-splash-tagline" aria-hidden="true">{tagline}</p>
+      <div className="zs-splash-partners" aria-hidden="true">
+        <span className="zs-splash-partners__label">with</span>
+        <img src={BRAND.greenbookLogoOnDark} alt="" width={56} height={56} decoding="async" />
+        <span className="zs-splash-partners__label">and</span>
+        <img src={BRAND.aorLogo} alt="" width={60} height={28} decoding="async" />
+      </div>
       <div className="zs-splash-progress" aria-hidden="true"><span /></div>
     </div>
   );

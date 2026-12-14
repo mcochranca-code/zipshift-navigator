@@ -47,7 +47,7 @@ function cacheStrategy(rawUrl, method, mode, origin) {
   }
   if (path === "/sw.js") return "network-only";
   if (mode === "navigate") return "navigation";
-  if (path.startsWith("/assets/") || path.startsWith("/icons/") || path === "/manifest.webmanifest") return "cache-first";
+  if (path.startsWith("/assets/") || path.startsWith("/icons/") || path.startsWith("/brand/") || path === "/manifest.webmanifest") return "cache-first";
   return "network-only";
 }
 

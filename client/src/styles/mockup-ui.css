@@ -27,9 +27,12 @@
 }
 .zs-home-hero__bar { display: flex; align-items: center; gap: 8px; }
 .zs-home-hero__brand { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; margin: 0; font-size: inherit; }
-.zs-home-hero__pin { flex-shrink: 0; width: 48px; height: 48px; }
+/* Real ZipShift mark (circle-arrow Z) on a white chip so the blue mark stays legible on the navy/green hero in both themes. */
+.zs-home-hero__mark { flex-shrink: 0; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 8px rgb(0 0 0 / 22%); }
+.zs-home-hero__mark img { display: block; width: 38px; height: 38px; object-fit: contain; }
+.zs-home-hero__logotype { display: block; width: auto; height: 30px; max-width: 100%; }
 .zs-home-hero__wordmark { display: flex; flex-direction: column; line-height: 1; min-width: 0; }
-.zs-home-hero__wordmark strong { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; color: var(--zs-theme-on-hero); }
+.zs-home-hero__wordmark strong { display: block; line-height: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.5px; color: var(--zs-theme-on-hero); }
 .zs-home-hero__wordmark span { margin-top: 4px; font-size: 13px; font-weight: 700; letter-spacing: 4px; color: var(--zs-theme-on-hero-muted); }
 .zs-home-hero__tagline { margin: 18px 0 0; max-width: 300px; font-size: 17px; line-height: 1.4; color: var(--zs-theme-on-hero); }
 .zs-hero-icon-button {
@@ -242,4 +245,20 @@
 @media (min-width: 960px) {
   .zs-flow-footer { left: 280px; }
   .zs-home-hero__menu { display: none; }
+}
+
+/* ── Brand logos (client/src/lib/brand.ts) ──────────────────────────────── */
+/* Home tiles that carry a real product logo (GreenBook, AOR): the mark sits on a white disc ringed in the tile colour, so it reads in light and dark themes. */
+.zs-home-tile__icon--logo { background: #ffffff !important; box-shadow: inset 0 0 0 2px var(--zs-tile-logo-ring, transparent); }
+.zs-home-tile__icon--logo img { display: block; width: 50px; height: 50px; object-fit: contain; }
+.zs-home-tile[data-tile="greenbook"] .zs-home-tile__icon--logo { --zs-tile-logo-ring: var(--zs-tile-greenbook-icon); }
+.zs-home-tile[data-tile="aor"] .zs-home-tile__icon--logo { --zs-tile-logo-ring: var(--zs-tile-aor-icon); }
+.zs-home-tile[data-tile="aor"] .zs-home-tile__icon--logo img { width: 42px; height: auto; }
+/* Light/dark logo pairs: render both, show the one that matches the theme. */
+.zs-brand-dark-only { display: none !important; }
+:root[data-zs-theme="dark"] .zs-brand-light-only { display: none !important; }
+:root[data-zs-theme="dark"] .zs-brand-dark-only { display: block !important; }
+.zs-brand-chip { background: #ffffff; box-shadow: inset 0 0 0 1px var(--zs-color-brand, transparent); }
+@media (forced-colors: active) {
+  .zs-home-hero__mark, .zs-home-tile__icon--logo, .zs-brand-chip, .zs-splash-mark { forced-color-adjust: none; }
 }
