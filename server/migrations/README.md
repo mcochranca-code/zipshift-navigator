@@ -88,3 +88,7 @@ See `docs/staff-roles-and-access.md` for the matrix, the routes, and first-admin
 - `handoff_ack_links`: single-use acknowledgement links for off-platform agencies. Only the SHA-256 of the token is stored; links expire after 7 days; issuing a new link revokes the old one.
 
 Partner intake's case scope (`agency_handoffs`) now also covers cases with a sent (non-draft) handoff addressed to their agency. See `docs/handoffs.md` for the states, owners, timers, mappings (code lookup, FHIR SDOHCC Task, HUD 4.20, outcome ledger, CE/HMIS closure codes) and the CA-510 closure-code report.
+
+## 20261213 — Fillable intake PDFs
+
+`20261213_intake_pdf_flow.sql` repoints the ten `intake_packet_forms.storage_url` values at the blank PDFs now shipped at `/forms/intake/<file>`, and adds `intake_form_sessions` (draft field values, signature document, completed file, handoff) and `intake_handoff_documents` (which completed forms went with a handoff, and why others were held back). See `docs/intake-pdf-flow.md`.

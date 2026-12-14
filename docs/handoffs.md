@@ -71,6 +71,10 @@ The packet holds the service, the verified contact with its last-verified date, 
 
 An off-platform agency gets a signed, single-use link (`/?ack=…`) that expires in 7 days and shows only the referral code, the service requested and the sending agency, with Acknowledge, Accept and Decline (with reason). The packet opens only after signing in. Only the token's SHA-256 is stored, and the access audit names the handoff (via `res.locals.auditTargetId`), never the token.
 
+## Intake documents on a handoff
+
+Completed, signed intake forms can travel with a handoff (`POST /api/care-portal/cases/:caseId/intake-handoff`), which creates the handoff through the same code as `POST /api/staff/cases/:caseId/handoffs`. Minimum-necessary and 42 CFR Part 2 rules decide which forms go; the packet lists them under `intakeDocuments`. See `docs/intake-pdf-flow.md`.
+
 ## Access audit
 
 New `access_audit` actions: `HANDOFF_VIEWED`, `HANDOFF_PACKET_VIEWED`, `HANDOFF_CHANGED`, `HANDOFF_ACK_LINK_ISSUED`, `HANDOFF_ACK_LINK_VIEWED`, `HANDOFF_ACK_LINK_USED`, `HANDOFF_ACK_LINK_REFUSED`. The incoming queue and work items log as `CASE_LIST_VIEWED`; the closure CSV as `EXPORT_DOWNLOADED`.

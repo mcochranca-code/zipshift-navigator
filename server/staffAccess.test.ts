@@ -160,8 +160,8 @@ describe("PR 2: roles, agencies, MFA, invites", () => {
 
   it("classifies every route the server registers in the route policy table", async () => {
     const { findRoutePolicy, ROUTE_POLICIES } = await import("./routePolicy");
-    // Routes registered in index.ts, plus the public directory routes registered from directoryListings.ts.
-    const source = ["index.ts", "directoryListings.ts"].map((file) => readFileSync(path.join(here, file), "utf8")).join("\n");
+    // Routes registered in index.ts, plus the public directory routes (directoryListings.ts) and intake form routes (intakeFormRoutes.ts).
+    const source = ["index.ts", "directoryListings.ts", "intakeFormRoutes.ts"].map((file) => readFileSync(path.join(here, file), "utf8")).join("\n");
     const routes = Array.from(source.matchAll(/app\.(get|post|put|patch|delete)\("(\/api\/[^"*]+)"/g)).map(([, method, route]) => ({ method: method.toUpperCase(), route }));
     expect(routes.length).toBeGreaterThan(100);
     for (const { method, route } of routes) expect(findRoutePolicy(method, route.replace(/:[A-Za-z]+/g, "test-id")), `${method} ${route}`).not.toBeNull();
