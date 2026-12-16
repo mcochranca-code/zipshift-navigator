@@ -69,11 +69,15 @@ export const PALETTES: Record<AppTheme, Record<ColorMode, ThemePalette>> = {
     },
   },
   green: {
+    // Official GreenBook UI template (COM-GB-UIUX-GOAL-001 C): Deep Green #1E5A3A,
+    // Paper #FFFDF7 surfaces on a Cream #F7F4EC page, Text #1A1A1A, Stone #E6E2D8
+    // on the header. Muted text is a darker warm stone (#5B5548) because Sage
+    // #4F7A5A is under 4.5:1 on Cream; Sage is used for icons only (GREENBOOK_ACCENTS).
     light: {
-      title: "#0f3d2a", text: "#142846", muted: "#4a5b78", surface: "#ffffff", surfaceMuted: "#f4f9f6",
-      primary: "#166534", primaryStrong: "#14532d", onPrimary: "#ffffff", primarySoft: "#e7f4ec",
-      hero: "#123d2b", onHero: "#ffffff", onHeroMuted: "#cde8d7",
-      controlBorder: "#6b7a94", focus: "#166534", tiles: LIGHT_TILES,
+      title: "#1e5a3a", text: "#1a1a1a", muted: "#5b5548", surface: "#fffdf7", surfaceMuted: "#f7f4ec",
+      primary: "#1e5a3a", primaryStrong: "#174a2f", onPrimary: "#ffffff", primarySoft: "#eaf2df",
+      hero: "#1e5a3a", onHero: "#ffffff", onHeroMuted: "#e6e2d8",
+      controlBorder: "#7a7466", focus: "#1e5a3a", tiles: LIGHT_TILES,
     },
     dark: {
       title: "#dcfce7", text: "#f9fafb", muted: "#cbd5e1", surface: "#111827", surfaceMuted: "#1f2937",
@@ -83,6 +87,42 @@ export const PALETTES: Record<AppTheme, Record<ColorMode, ThemePalette>> = {
     },
   },
 };
+
+/**
+ * GreenBook-only accents from the official UI template, published on
+ * `[data-section="greenbook"]` in tokens.css (appTheme.test.ts keeps the two in
+ * sync). Gold never carries text on a light surface (2.2:1): it is a fill behind
+ * dark text/glyphs, or the rule on the deep-green header.
+ */
+export type GreenbookAccents = { sage: string; gold: string; onGold: string; goldSoft: string; onGoldSoft: string; stone: string };
+export const GREENBOOK_ACCENTS: Record<ColorMode, GreenbookAccents> = {
+  light: { sage: "#4f7a5a", gold: "#d4a72c", onGold: "#1a1a1a", goldSoft: "#fbf3dc", onGoldSoft: "#1a1a1a", stone: "#e6e2d8" },
+  dark: { sage: "#9cc3a5", gold: "#e0b84a", onGold: "#111827", goldSoft: "#3a3020", onGoldSoft: "#f9fafb", stone: "#374151" },
+};
+
+export function greenbookAccentVariables(accents: GreenbookAccents): Record<string, string> {
+  return {
+    "--zs-gb-sage": accents.sage,
+    "--zs-gb-gold": accents.gold,
+    "--zs-gb-on-gold": accents.onGold,
+    "--zs-gb-gold-soft": accents.goldSoft,
+    "--zs-gb-on-gold-soft": accents.onGoldSoft,
+    "--zs-gb-stone": accents.stone,
+  };
+}
+
+/** GreenBook accent pairs that carry meaning, checked against the green palette of the same mode. */
+export function greenbookAccentPairs(mode: ColorMode): ContrastPair[] {
+  const a = GREENBOOK_ACCENTS[mode];
+  const p = PALETTES.green[mode];
+  return [
+    { label: "glyph on gold status icon", fg: a.onGold, bg: a.gold, min: MIN_TEXT_CONTRAST },
+    { label: "text on gold status row", fg: a.onGoldSoft, bg: a.goldSoft, min: MIN_TEXT_CONTRAST },
+    { label: "sage icon on surface", fg: a.sage, bg: p.surface, min: 3 },
+    { label: "sage icon on muted surface", fg: a.sage, bg: p.surfaceMuted, min: 3 },
+    { label: "gold rule on header", fg: a.gold, bg: p.hero, min: 3 },
+  ];
+}
 
 /** CSS custom property each palette value is published under. */
 export function themeCssVariables(palette: ThemePalette): Record<string, string> {

@@ -38,6 +38,7 @@ export const FLOW_COPY = {
     greenbook: {
       title: "GreenBook",
       subtitle: "Directory of community resources",
+      tagline: "Find help. Move forward.",
     },
     aor: {
       title: "Ask for help",
@@ -142,6 +143,7 @@ export const FLOW_COPY = {
     greenbook: {
       title: "GreenBook",
       subtitle: "Directorio de recursos de la comunidad",
+      tagline: "Encuentre ayuda. Siga adelante.",
     },
     aor: {
       title: "Pedir ayuda",

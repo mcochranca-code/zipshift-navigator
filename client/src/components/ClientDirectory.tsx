@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Phone, Search } from "lucide-react";
+import { AlertTriangle, Check, Clock3, MapPin, Phone, Search } from "lucide-react";
 import { SkeletonCards } from "./motion/Loaders";
-import { Badge, Button, Card, StatePanel } from "./kit/Kit";
+import { Button, Card, StatePanel } from "./kit/Kit";
 import { withoutSensitiveLocations } from "../../../shared/sensitiveLocations";
 
 interface DirectoryRecord {
@@ -58,6 +58,15 @@ export const DIRECTORY_COPY = {
     noPhone: "Phone not publicly stated",
     empty: "No directory records match your filters.",
     count: "places",
+    browseByNeed: "Browse by need",
+    allNeeds: "All",
+    beforeYouGo: "Before You Go",
+    beforeIntro: "Plan ahead to save time.",
+    checklist: ["Call or check hours", "Bring documents you may need", "Ask who the service is for", "Plan your route", "Know what to expect"],
+    callFirst: "Call first to confirm hours, documents, and walk-in availability.",
+    addressLabel: "Address",
+    hoursLabel: "Hours",
+    statusLabel: "Status",
   },
   es: {
     title: "Directorio completo de servicios",
@@ -81,6 +90,15 @@ export const DIRECTORY_COPY = {
     noPhone: "No dan el teléfono públicamente",
     empty: "Ningún registro coincide con sus filtros.",
     count: "lugares",
+    browseByNeed: "Buscar por necesidad",
+    allNeeds: "Todos",
+    beforeYouGo: "Antes de ir",
+    beforeIntro: "Planee antes para ahorrar tiempo.",
+    checklist: ["Llame o revise el horario", "Traiga los documentos que pueda necesitar", "Pregunte para quién es el servicio", "Planee su ruta", "Sepa qué esperar"],
+    callFirst: "Llame primero para confirmar el horario, los documentos y si atienden sin cita.",
+    addressLabel: "Dirección",
+    hoursLabel: "Horario",
+    statusLabel: "Estado",
   },
 } as const;
 
@@ -98,6 +116,9 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
   const [resources, setResources] = useState<DirectoryRecord[]>([]);
   const [search, setSearch] = useState("");
   const [city, setCity] = useState(ALL);
+  const [need, setNeed] = useState(ALL);
+  // Before You Go ticks are a personal reminder on this device only; nothing is saved or sent.
+  const [ticked, setTicked] = useState<boolean[]>(() => copy.checklist.map(() => false));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -116,9 +137,10 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
   useEffect(() => { void fetchDirectory(); }, []);
 
   const cities = useMemo(() => Array.from(new Set(resources.map((resource) => resource.city))).sort(), [resources]);
+  const needs = useMemo(() => Array.from(new Set(resources.map((resource) => resource.category).filter(Boolean))).sort(), [resources]);
   // Alphabetical by city, then name — never ranked by a provider score.
   const displayed = resources.filter((resource) => {
-    const matchesCity = city === ALL || resource.city === city;
+    const matchesCity = (city === ALL || resource.city === city) && (need === ALL || resource.category === need);
     const searchTarget = `${resource.name} ${resource.programName || ""} ${resource.category} ${resource.city} ${resource.address} ${resource.phone}`.toLowerCase();
     return matchesCity && searchTarget.includes(search.trim().toLowerCase());
   }).sort((a, b) => (a.city || "").localeCompare(b.city || "") || a.name.localeCompare(b.name));
@@ -126,7 +148,7 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
   const Heading = embedded ? "h2" : "h1";
 
   return (
-    <div className={`zs-page zs-theme-fade ${embedded ? "" : "zs-frame"}`.trim()}>
+    <div className={`zs-page zs-gb-page zs-theme-fade ${embedded ? "" : "zs-frame"}`.trim()}>
       <div className="zs-page__body zs-page__body--wide">
         <header className="zs-staff-header">
           <div>
@@ -151,7 +173,33 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
             </label>
             <Button tone="secondary" onClick={() => void fetchDirectory()}>{copy.refresh}</Button>
           </div>
+          {needs.length > 0 && (
+            <div role="group" aria-labelledby="gb-needs-label">
+              <h3 id="gb-needs-label" className="zs-gb-section-label">{copy.browseByNeed}</h3>
+              <div className="zs-chip-row zs-gb-needs">
+                {[ALL, ...needs].map((item) => (
+                  <button key={item} type="button" className="zs-chip" aria-pressed={need === item} onClick={() => setNeed(item)}>{item === ALL ? copy.allNeeds : item}</button>
+                ))}
+              </div>
+            </div>
+          )}
           <p className="zs-field__hint" role="status" aria-live="polite">{displayed.length} {copy.count}</p>
+        </Card>
+
+        <Card as="section" className="zs-gb-before" aria-labelledby="gb-before-title">
+          <h3 id="gb-before-title" className="zs-gb-before__title">{copy.beforeYouGo}</h3>
+          <p className="zs-gb-before__intro">{copy.beforeIntro}</p>
+          <ul className="zs-gb-before__list">
+            {copy.checklist.map((item, index) => (
+              <li key={item}>
+                <label className="zs-gb-before__item">
+                  <input type="checkbox" checked={ticked[index] ?? false} onChange={(event) => setTicked((current) => current.map((value, i) => (i === index ? event.target.checked : value)))} />
+                  <span>{item}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <p className="zs-gb-before__note">{copy.callFirst}</p>
         </Card>
 
         {error ? <StatePanel kind="error" title={copy.loadError} action={<Button tone="secondary" onClick={() => void fetchDirectory()}>{copy.refresh}</Button>} /> : null}
@@ -159,15 +207,18 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
         {loading ? <SkeletonCards count={6} label={copy.loading} /> : displayed.length ? (
           <div className="zs-directory-grid zs-stagger">
             {displayed.map((resource) => (
-              <Card as="article" key={resource.id} className="zs-directory-card" aria-labelledby={`gb-${resource.id}`}>
-                <div className="zs-card__row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-                  <p className="zs-eyebrow">{resource.category}</p>
-                  <Badge tone={resource.verified ? "success" : "warning"}>{resource.verified ? copy.checked : copy.notChecked}</Badge>
-                </div>
-                <h3 id={`gb-${resource.id}`} className="zs-card__title">{resource.name}</h3>
+              <Card as="article" key={resource.id} className="zs-directory-card zs-gb-card" aria-labelledby={`gb-${resource.id}`}>
+                {resource.category && <div className="zs-gb-card__tags"><span className="zs-gb-tag">{resource.category}</span></div>}
+                <h3 id={`gb-${resource.id}`} className="zs-card__title zs-gb-card__title">{resource.name}</h3>
                 {resource.programName && <p className="zs-card__sub">{resource.programName}</p>}
-                <p className="zs-card__sub">{resource.address || copy.noAddress} · {resource.city}</p>
-                <div className="zs-directory-bring">{resource.operatingSchedule || resource.hours || copy.noHours}</div>
+                <ul className="zs-gb-facts">
+                  <li><MapPin size={18} aria-hidden="true" /><span><span className="zs-sr-only">{copy.addressLabel}: </span>{resource.address || copy.noAddress} · {resource.city}</span></li>
+                  <li><Clock3 size={18} aria-hidden="true" /><span><strong>{copy.hoursLabel}</strong><span className="zs-gb-facts__value">{resource.operatingSchedule || resource.hours || copy.noHours}</span></span></li>
+                  <li className={`zs-gb-status zs-gb-status--${resource.verified ? "checked" : "unchecked"}`}>
+                    <span className="zs-gb-status__icon" aria-hidden="true">{resource.verified ? <Check size={14} strokeWidth={3} /> : <AlertTriangle size={14} strokeWidth={2.5} />}</span>
+                    <span><strong>{copy.statusLabel}</strong><span className="zs-gb-facts__value">{resource.verified ? copy.checked : copy.notChecked}</span></span>
+                  </li>
+                </ul>
                 {resource.scheduleSource && <p className="zs-field__hint">{copy.scheduleSource} {resource.scheduleSource}</p>}
                 {resource.directoryReferences.length > 0 && <p className="zs-field__hint">{copy.greenbookReference} {resource.directoryReferences.join(", ")}</p>}
                 <div className="zs-btn-row">
