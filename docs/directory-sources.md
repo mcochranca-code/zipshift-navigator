@@ -6,11 +6,12 @@ Every listing records a public source URL and the date it was read. Nothing is s
 
 ## Totals
 
-- Researched listings: **252** (249 public, 3 stored hidden for safety)
+- Researched listings: **351** (348 public, 3 stored hidden for safety)
 - 2026-11-11 audit baseline rows: **64**; 34 are covered by a researched listing, 30 stay as audit-only listings (`AUD-L##`)
-- Public directory size (researched public + audit-only public): **279**
-- Skipped during research: **18** entries, plus the **73** retired county CSV records
-- Research batches: `b01_bhrs.py`, `b02_csa.py`, `b03_cprl.py`, `b04_shelter.py`, `b05_food.py`, `b06_gaps.py`
+- Public directory size (researched public + audit-only public): **378**
+- Skipped during research: **22** entries, plus the **73** retired county CSV records
+- Map pins: **311** of 348 public listings have coordinates, geocoded from the street address with the US Census geocoder (`scripts/geocode-directory.py`, cache `server/data/directory/geocodes.json`). Phone-only, online and multi-site listings have no pin; safety listings never do.
+- Research batches: `b01_bhrs.py`, `b02_csa.py`, `b03_cprl.py`, `b04_shelter.py`, `b05_food.py`, `b06_gaps.py`, `b07_county_expansion.py`, `b08_small_towns.py`, `b99_retag.py`. `b99_retag.py` adds the crisis, recovery, faith_based, lgbtq, library and dental need tags to earlier listings from their own names and services.
 
 ## Listings by category
 
@@ -18,25 +19,31 @@ Primary category, and every listing that serves the category (primary or extra),
 
 | Category | Primary | Serves |
 |---|---:|---:|
-| shelter | 11 | 16 |
+| shelter | 12 | 17 |
 | coordinated_entry | 3 | 3 |
-| housing | 7 | 14 |
-| food | 72 | 92 |
-| health | 73 | 105 |
+| housing | 11 | 18 |
+| food | 75 | 108 |
+| health | 100 | 146 |
 | id_documents | 5 | 7 |
-| benefits | 6 | 24 |
-| employment | 7 | 9 |
-| legal | 6 | 6 |
+| benefits | 8 | 27 |
+| employment | 8 | 12 |
+| legal | 9 | 11 |
 | reentry | 5 | 9 |
-| veterans | 3 | 4 |
-| youth | 36 | 44 |
-| seniors_disability | 7 | 9 |
-| transportation | 1 | 1 |
-| phones_internet | 3 | 4 |
+| veterans | 5 | 7 |
+| youth | 43 | 54 |
+| seniors_disability | 23 | 28 |
+| transportation | 3 | 3 |
+| phones_internet | 3 | 19 |
 | hygiene | 2 | 6 |
 | storage_mail | 1 | 3 |
 | pets | 1 | 3 |
 | dv | 3 | 3 |
+| crisis | 3 | 18 |
+| recovery | 7 | 35 |
+| dental | 1 | 15 |
+| library | 16 | 19 |
+| lgbtq | 4 | 6 |
+| faith_based | 0 | 61 |
 
 ## Public listings by city
 
@@ -44,22 +51,23 @@ Primary category, and every listing that serves the category (primary or extra),
 
 | City | Listings |
 |---|---:|
-| Modesto | 147 |
-| Turlock | 28 |
-| Countywide | 21 |
-| Ceres | 14 |
-| Oakdale | 9 |
-| Patterson | 9 |
-| Riverbank | 5 |
-| Newman | 4 |
-| Hughson | 3 |
-| Denair | 2 |
-| Salida | 2 |
-| Empire | 1 |
-| Grayson | 1 |
+| Modesto | 195 |
+| Turlock | 36 |
+| Countywide | 31 |
+| Ceres | 19 |
+| Oakdale | 12 |
+| Patterson | 12 |
+| Riverbank | 9 |
+| Newman | 7 |
+| Hughson | 5 |
+| Waterford | 5 |
+| Denair | 3 |
+| Empire | 3 |
+| Grayson | 3 |
+| Keyes | 3 |
+| Salida | 3 |
 | Hickman | 1 |
-| Keyes | 1 |
-| Waterford | 1 |
+| Westley | 1 |
 
 ## Audit baseline mapping
 
@@ -109,43 +117,90 @@ Audit rows with no researched match stay in the directory as audit-only listings
 | https://www.stancounty.com/bhrs/PDF/QS/CommunityProviderResourceList_Eng.pdf | 2026-12-10 | 81 |
 | https://www.schsa.org/PublicHealth/pdf/Food-Resource-Guide-December-2025-English.pdf | 2026-12-12 | 61 |
 | https://www.stancounty.com/bhrs/directory.shtm | 2026-12-10 | 57 |
+| https://www.gvhc.org/locations/ | 2026-12-15 | 21 |
+| https://www.stanislauslibrary.org/about_hours.shtm | 2026-12-12, 2026-12-15 | 17 |
+| https://www.stancounty.com/aging/pdf/Senior-Meals-Flyer-English.pdf | 2026-12-15 | 11 |
 | http://www.stanworkforce.com/job-seekers/locations-partners | 2026-12-12 | 5 |
+| https://services7.arcgis.com/7MUwsS9z05YumJRZ/arcgis/rest/services/SUD_Recovery_Treatment_Facilities/FeatureServer/0 | 2026-12-15 | 4 |
 | https://www.csa-stanislaus.com/medi-cal/index.html | 2026-12-10 | 4 |
+| https://data.chhs.ca.gov/dataset/licensed-healthcare-facility-listing | 2026-12-15 | 3 |
 | https://www.stancoe.org/families/homeless-education | 2026-12-12 | 3 |
 | https://csocstan.com/get-help/ | 2026-12-10 | 2 |
+| https://lovewaterford.org/About-Us/Waterford-Community-Resources-Information/Community-Resources | 2026-12-15 | 2 |
 | https://turlockgospelmission.org/how-we-serve/ | 2026-12-10 | 2 |
 | https://wecareturlock.org/programs.php | 2026-12-10 | 2 |
 | https://www.csa-stanislaus.com/adult-services/index.html | 2026-12-10 | 2 |
 | https://www.csustan.edu/basic-needs/stanislaus-county-housing-resources | 2026-12-10 | 2 |
+| http://www.stancounty.com/living-visiting/housing-assistance.shtm | 2026-12-15 | 1 |
+| https://calpride.org/stanislaus | 2026-12-15 | 1 |
+| https://catholiccharitiesca.org/location/modesto-office | 2026-12-15 | 1 |
+| https://centralvalleypridecenter.org/contact-us | 2026-12-15 | 1 |
+| https://ci.turlock.ca.us/housingprograms/fairhousing/ | 2026-12-15 | 1 |
 | https://crla.org/locations/modesto | 2026-12-12 | 1 |
 | https://csocstan.com/more-help-in-stanislaus-county | 2026-12-10 | 1 |
+| https://localfoodbank.org/contact-us/ | 2026-12-15 | 1 |
+| https://mentalhealth.networkofcare.org/stanislaus/services/agency?pid=StanislausCountyBehavioralHealthandRecoveryServicesJosiesPlace_182_2_0 | 2026-12-15 | 1 |
+| https://mentalhealth.networkofcare.org/stanislaus/services/agency?pid=stanislausrecoverycenterdropincenter_182_2_0 | 2026-12-15 | 1 |
 | https://modestogospelmission.org/ | 2026-12-10 | 1 |
+| https://nasen.org/sep/queer-point-initiative | 2026-12-15 | 1 |
+| https://oakvalleyhospital.com/oakdale-clinic | 2026-12-15 | 1 |
+| https://oakvalleyhospital.com/riverbank-community-health-center | 2026-12-15 | 1 |
+| https://oakvalleyhospital.com/waterford-community-health-center | 2026-12-15 | 1 |
+| https://oes.stancounty.gov/home/showdocument?id=2 | 2026-12-15 | 1 |
 | https://stanrta.org/170/Fares | 2026-12-12 | 1 |
+| https://svcfs.org/familyresourcecenters/ | 2026-12-15 | 1 |
+| https://translifeline.org/hotline/ | 2026-12-15 | 1 |
+| https://www.aging.ca.gov/Find_Services_in_My_County/My_County?cc=sta | 2026-12-15 | 1 |
+| https://www.bgcstan.org/ | 2026-12-15 | 1 |
+| https://www.bgcstan.org/west-modesto-boys-and-girls-clubs | 2026-12-15 | 1 |
+| https://www.casaofstanco.org/contact.html | 2026-12-15 | 1 |
 | https://www.centerforhumanservices.org/contact | 2026-12-10 | 1 |
+| https://www.countyofmerced.com/2240/Modesto-Vet-Center | 2026-12-15 | 1 |
 | https://www.cpuc.ca.gov/consumer-support/financial-assistance-savings-and-discounts/lifeline | 2026-12-12 | 1 |
 | https://www.csa-stanislaus.com/ | 2026-12-10 | 1 |
 | https://www.csa-stanislaus.com/cal-fresh/ | 2026-12-10 | 1 |
 | https://www.csa-stanislaus.com/capi/index.html | 2026-12-10 | 1 |
 | https://www.csa-stanislaus.com/ga/index.html | 2026-12-10 | 1 |
+| https://www.csustan.edu/basic-needs/stanislaus-county-food-resources | 2026-12-15 | 1 |
+| https://www.cvdoctorshealthsystem.com/locations/detail/doctors-behavioral-health-center | 2026-12-15 | 1 |
 | https://www.dmv.ca.gov/portal/driver-licenses-identification-cards/identification-id-cards/ | 2026-12-12 | 1 |
 | https://www.dmv.ca.gov/portal/field-office/modesto/ | 2026-12-12 | 1 |
 | https://www.dmv.ca.gov/portal/field-office/turlock/ | 2026-12-12 | 1 |
+| https://www.dor.ca.gov/Home/Modesto | 2026-12-15 | 1 |
+| https://www.findchildcarestanislaus.org/apply/apply-for-head-start | 2026-12-15 | 1 |
+| https://www.habitat.org/ca/modesto/stanislaus-county-hfh | 2026-12-15 | 1 |
 | https://www.havenstan.org/ | 2026-12-12 | 1 |
 | https://www.havenstan.org/shelter-1 | 2026-12-12 | 1 |
+| https://www.healthyagingassociation.org/contact.html | 2026-12-15 | 1 |
+| https://www.mentalhealthsf.org/warm-line | 2026-12-15 | 1 |
 | https://www.mymission.org/day | 2026-12-10 | 1 |
 | https://www.mymission.org/help | 2026-12-10 | 1 |
+| https://www.oakdalegov.com/senior-services | 2026-12-15 | 1 |
 | https://www.oakdalerescuemission.org/ | 2026-12-10 | 1 |
+| https://www.plannedparenthood.org/health-center/california/modesto/95350/modesto-health-center-2527-90130 | 2026-12-15 | 1 |
+| https://www.samhsa.gov/find-help/helplines/national-helpline | 2026-12-15 | 1 |
+| https://www.schsa.org/contact/ | 2026-12-15 | 1 |
 | https://www.ssa.gov/data/FO-Address-Open-Close-Times.csv | 2026-12-12 | 1 |
+| https://www.stancoahc.com/ | 2026-12-15 | 1 |
+| https://www.stancodcss.org/contact | 2026-12-15 | 1 |
+| https://www.stancounty.com/bos/agenda/2026/20260421/B02.pdf | 2026-12-15 | 1 |
 | https://www.stancounty.com/clerkrecorder/vital-records/birth-certificate.shtm | 2026-12-12 | 1 |
+| https://www.stancounty.com/counsel/faq.shtm | 2026-12-15 | 1 |
 | https://www.stancounty.com/living-visiting/emergency-shelter.shtm | 2026-12-10 | 1 |
 | https://www.stancounty.com/probation/ | 2026-12-12 | 1 |
 | https://www.stancounty.com/publicdefender/expungements.shtm | 2026-12-12 | 1 |
 | https://www.stancounty.com/vets/ | 2026-12-12 | 1 |
 | https://www.stanct.org/self-help | 2026-12-12 | 1 |
+| https://www.stanislaus-da.org/victim-services/legal-services.shtm | 2026-12-15 | 1 |
+| https://www.stanislaus.courts.ca.gov/general-information/resources-and-related-links | 2026-12-15 | 1 |
 | https://www.stanislausanimalservices.com/ | 2026-12-12 | 1 |
 | https://www.stanislausfamilyjustice.org/ | 2026-12-12 | 1 |
 | https://www.stanislauslibrary.org/about_cards.shtm | 2026-12-12 | 1 |
-| https://www.stanislauslibrary.org/about_hours.shtm | 2026-12-12 | 1 |
+| https://www.stanrta.org/479/ADA-Paratransit | 2026-12-15 | 1 |
+| https://www.thetrevorproject.org/get-help/ | 2026-12-15 | 1 |
+| https://www.turlocktransit.com/paratransit.html | 2026-12-15 | 1 |
+| https://www.va.gov/northern-california-health-care/locations/modesto-va-clinic/ | 2026-12-15 | 1 |
+| https://www.veteranscrisisline.net/ | 2026-12-15 | 1 |
 | https://www.yncstanislaus.org/get-help | 2026-12-10 | 1 |
 | https://www.yncstanislaus.org/hutton-house | 2026-12-10 | 1 |
 
@@ -173,6 +228,10 @@ Anything that could not be verified on an official or provider page, sat outside
 | SSA Turlock office | No Turlock field office in SSA's official office file | https://www.ssa.gov/data/FO-Address-Open-Close-Times.csv | 2026-12-12 |
 | Low-cost pet vaccination / spay-neuter clinics | No provider or county page verified this session | none found | 2026-12-12 |
 | Dedicated storage lockers for belongings | No Stanislaus storage program verified; Turlock Gospel Mission secured bins and ACES possessions policy are noted on those listings | none found | 2026-12-12 |
+| Golden Valley Health Center, 1141 N Olive Ave, Turlock | Open community clinic in the CDPH facility file but not on GVHC's own locations page (2026-12-15); not listed until GVHC confirms it | https://data.chhs.ca.gov/dataset/licensed-healthcare-facility-listing | 2026-12-15 |
+| Lighthouse Ministries (Waterford) food; Community Bible Church (Waterford) AA and Celebrate Recovery | Only a phone number is published on the Waterford community page; no address or schedule | https://lovewaterford.org/About-Us/Waterford-Community-Resources-Information/Community-Resources | 2026-12-15 |
+| Oak Valley Community Health Center - Escalon | Outside Stanislaus County (San Joaquin County) | https://oakvalleyhospital.com/ | 2026-12-15 |
+| Turning Point Empowerment Center (peer drop-in) | Only third-party directory listings found this session; Turning Point's own program page does not list it | https://www.tpcp.org/all-programs/ | 2026-12-15 |
 
 ## Retired county CSV (73 records)
 

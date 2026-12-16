@@ -84,6 +84,8 @@ export function listingFromBaseline(row: RouteAuditBaselineRow): DirectoryListin
     sensitive: row.sensitive,
     baselineListingId: row.listingId,
     origin: "route-audit-2026-11-11",
+    lat: null,
+    lng: null,
   };
 }
 
@@ -100,6 +102,11 @@ export const PUBLIC_DIRECTORY_LISTINGS = publicListings(ALL_DIRECTORY_LISTINGS);
 /** Shape sent to the public: the listing plus derived open state, what-to-bring and provenance. */
 export function presentListing(listing: DirectoryListing, now: Date = new Date()) {
   return { ...listing, openState: openState(listing.hours, now), whatToBring: whatToBring(listing), provenance: listingProvenance(listing, now) };
+}
+
+/** A geocoded coordinate for the map, or NaN (no pin) when the listing has none. Safety listings never carry one. */
+function mapCoordinate(value: number | null | undefined) {
+  return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
 }
 
 /**
@@ -139,8 +146,8 @@ export function toNavigatorProvider(listing: DirectoryListing) {
     referral_sources: "",
     cost: listing.cost,
     spanish_intake: listing.spanishIntake,
-    lat: Number.NaN,
-    lng: Number.NaN,
+    lat: mapCoordinate(listing.lat),
+    lng: mapCoordinate(listing.lng),
   };
 }
 
@@ -164,8 +171,8 @@ export function toCountyResource(listing: DirectoryListing) {
     extractionNote: `${PUBLIC_VERIFICATION_STATUS}; accessed ${listing.accessDate}`,
     lastVerified: null,
     accessDate: listing.accessDate,
-    lat: Number.NaN,
-    lng: Number.NaN,
+    lat: mapCoordinate(listing.lat),
+    lng: mapCoordinate(listing.lng),
   };
 }
 

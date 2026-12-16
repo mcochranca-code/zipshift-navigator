@@ -3,6 +3,8 @@ import { AlertTriangle, Check, Clock3, MapPin, Phone, Search } from "lucide-reac
 import { SkeletonCards } from "./motion/Loaders";
 import { Button, Card, StatePanel } from "./kit/Kit";
 import { withoutSensitiveLocations } from "../../../shared/sensitiveLocations";
+import { DIRECTORY_CATEGORY_LABELS } from "../../../shared/directoryText";
+import type { DirectoryCategory } from "../../../shared/directory";
 
 interface DirectoryRecord {
   id: string;
@@ -102,6 +104,12 @@ export const DIRECTORY_COPY = {
   },
 } as const;
 
+/** English or Spanish label for a directory need code (for example "recovery"); older free-text categories show as stored. */
+export function needLabel(category: string, language: "en" | "es") {
+  const labels = DIRECTORY_CATEGORY_LABELS[category as DirectoryCategory];
+  return labels ? labels[language] : category;
+}
+
 async function loadDirectory() {
   const response = await fetch("/api/resources/canonical", { credentials: "include" });
   const text = await response.text();
@@ -137,7 +145,7 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
   useEffect(() => { void fetchDirectory(); }, []);
 
   const cities = useMemo(() => Array.from(new Set(resources.map((resource) => resource.city))).sort(), [resources]);
-  const needs = useMemo(() => Array.from(new Set(resources.map((resource) => resource.category).filter(Boolean))).sort(), [resources]);
+  const needs = useMemo(() => Array.from(new Set(resources.map((resource) => resource.category).filter(Boolean))).sort((a, b) => needLabel(a, language).localeCompare(needLabel(b, language))), [resources, language]);
   // Alphabetical by city, then name — never ranked by a provider score.
   const displayed = resources.filter((resource) => {
     const matchesCity = (city === ALL || resource.city === city) && (need === ALL || resource.category === need);
@@ -178,7 +186,7 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
               <h3 id="gb-needs-label" className="zs-gb-section-label">{copy.browseByNeed}</h3>
               <div className="zs-chip-row zs-gb-needs">
                 {[ALL, ...needs].map((item) => (
-                  <button key={item} type="button" className="zs-chip" aria-pressed={need === item} onClick={() => setNeed(item)}>{item === ALL ? copy.allNeeds : item}</button>
+                  <button key={item} type="button" className="zs-chip" aria-pressed={need === item} onClick={() => setNeed(item)}>{item === ALL ? copy.allNeeds : needLabel(item, language)}</button>
                 ))}
               </div>
             </div>
@@ -208,7 +216,7 @@ export default function ClientDirectory({ onBack, language = "en", embedded = fa
           <div className="zs-directory-grid zs-stagger">
             {displayed.map((resource) => (
               <Card as="article" key={resource.id} className="zs-directory-card zs-gb-card" aria-labelledby={`gb-${resource.id}`}>
-                {resource.category && <div className="zs-gb-card__tags"><span className="zs-gb-tag">{resource.category}</span></div>}
+                {resource.category && <div className="zs-gb-card__tags"><span className="zs-gb-tag">{needLabel(resource.category, language)}</span></div>}
                 <h3 id={`gb-${resource.id}`} className="zs-card__title zs-gb-card__title">{resource.name}</h3>
                 {resource.programName && <p className="zs-card__sub">{resource.programName}</p>}
                 <ul className="zs-gb-facts">

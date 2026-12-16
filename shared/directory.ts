@@ -38,11 +38,38 @@ export const DIRECTORY_CATEGORIES = [
   "storage_mail",
   "pets",
   "dv",
+  "crisis",
+  "recovery",
+  "dental",
+  "library",
+  "lgbtq",
+  "faith_based",
 ] as const;
 export type DirectoryCategory = (typeof DIRECTORY_CATEGORIES)[number];
 
-/** The nine CoC CA-510 cities, plus listings reached by phone or online across the county. */
-export const DIRECTORY_CITIES = ["Modesto", "Ceres", "Turlock", "Riverbank", "Oakdale", "Patterson", "Newman", "Waterford", "Hughson", "Countywide"] as const;
+/**
+ * The nine CoC CA-510 cities, the unincorporated Stanislaus County communities that have listings,
+ * plus listings reached by phone or online across the county.
+ */
+export const DIRECTORY_CITIES = [
+  "Modesto",
+  "Ceres",
+  "Turlock",
+  "Riverbank",
+  "Oakdale",
+  "Patterson",
+  "Newman",
+  "Waterford",
+  "Hughson",
+  "Salida",
+  "Denair",
+  "Empire",
+  "Keyes",
+  "Grayson",
+  "Hickman",
+  "Westley",
+  "Countywide",
+] as const;
 
 export type YesNoNotStated = "yes" | "no" | typeof NOT_STATED;
 export type DocumentType = "photo_id" | "ssn_card" | "birth_cert" | "income_proof" | "address_proof" | "other";
@@ -86,6 +113,9 @@ export type DirectoryListing = {
   /** Link to the frozen 2026-11-11 Published-Route Audit row, when this listing covers it. */
   baselineListingId: string | null;
   origin: "research-2026-12-10" | "route-audit-2026-11-11";
+  /** Map position geocoded from the street address (US Census geocoder); null when there is no fixed street address. Never set for safety listings. */
+  lat?: number | null;
+  lng?: number | null;
 };
 
 /** The frozen 2026-11-11 audit row as imported (scripts/import-route-audit.py). Never edited. */
