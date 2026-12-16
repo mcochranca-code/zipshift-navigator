@@ -19,6 +19,7 @@ export const SESSION_KEYS = {
   lastReferral: "zipshift.lastReferralCode",
   reduceMotion: "zipshift.reduceMotion",
   sidebarCollapsed: "zipshift.sidebar.collapsed",
+  mapLegendHidden: "zipshift.map.legendHidden",
 } as const;
 
 /** Keys earlier versions kept in localStorage for every visitor. */

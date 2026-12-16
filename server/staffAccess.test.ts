@@ -32,6 +32,10 @@ const HANDOFFS = [
 function fakeQuery(sql: string, params: unknown[]): Row[] {
   const text = sql.replace(/\s+/g, " ");
   state.queries.push({ sql: text, params });
+  if (text.startsWith("SELECT id, role, is_active FROM staff_memberships WHERE user_id = ? AND agency_id = ?")) {
+    const membership = state.memberships[String(params[0])];
+    return membership && membership.agency_id === params[1] ? [{ id: membership.id, role: membership.role, is_active: membership.is_active ?? 1 }] : [];
+  }
   if (text.startsWith("SELECT id, agency_id, role, team FROM staff_memberships WHERE user_id = ?")) return state.memberships[String(params[0])] ? [state.memberships[String(params[0])]] : [];
   if (text.includes("FROM invites i JOIN agencies a ON a.id = i.agency_id WHERE i.token_hash = ?")) return state.invites.filter((invite) => invite.token_hash === params[0]).map((invite) => ({ ...invite, agency_name: "Agency A" }));
   if (text.includes("FROM invites WHERE token_hash = ?")) return state.invites.filter((invite) => invite.token_hash === params[0]);
@@ -62,9 +66,18 @@ function fakeExecute(sql: string, params: unknown[]) {
   } else if (text.startsWith("INSERT INTO app_users")) {
     const [id, email, display_name, password_hash, role, specialist_role] = params as any[];
     state.usersById[id] = { id, email, display_name, password_hash, role, specialist_role, is_active: 1, failed_login_count: 0, locked_until: null };
+  } else if (text.startsWith("INSERT INTO staff_memberships") && text.includes("'org_admin'")) {
+    const [id, user_id, agency_id] = params as any[];
+    state.memberships[user_id] = { id, agency_id, role: "org_admin", team: null, is_active: 1 };
   } else if (text.startsWith("INSERT INTO staff_memberships")) {
     const [id, user_id, agency_id, role, team] = params as any[];
     state.memberships[user_id] = { id, agency_id, role, team };
+  } else if (text.startsWith("UPDATE app_users SET role = 'admin', specialist_role = NULL")) {
+    const user = state.usersById[String(params[1])];
+    if (user && user.is_active) { user.role = "admin"; user.specialist_role = null; } else affectedRows = 0;
+  } else if (text.startsWith("UPDATE staff_memberships SET role = 'org_admin'")) {
+    const membership = Object.values(state.memberships).find((item) => item.id === params[1]);
+    if (membership) { membership.role = "org_admin"; membership.team = null; membership.is_active = 1; } else affectedRows = 0;
   } else if (text.startsWith("INSERT INTO app_sessions")) {
     const [id, user_id, expires_at, created_at, last_seen_at, mfa_verified_at] = params as any[];
     state.sessions[id] = { id, user_id, expires_at, created_at, last_seen_at, mfa_verified_at };
@@ -321,6 +334,73 @@ describe("PR 2: roles, agencies, MFA, invites", () => {
     const created = state.executed.find((entry) => entry.sql.startsWith("INSERT INTO app_sessions"))!;
     expect(created.params[5]).toBeNull(); // mfa_verified_at
     expect(Number(created.params[2]) - Number(created.params[3])).toBe(12 * 60 * 60 * 1000); // 12 h absolute
+  });
+
+  describe("SUPER_ADMIN_EMAILS owner access", () => {
+    const DEFAULT_AGENCY = "00000000-0000-4000-8000-000000000001";
+    const owner = "owner@example.test";
+    const signIn = (email: string, password: string) => call(null, "/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+    beforeEach(() => { process.env.SUPER_ADMIN_EMAILS = ` Someone@Example.test, ${owner.toUpperCase()} `; });
+    afterEach(() => { delete process.env.SUPER_ADMIN_EMAILS; });
+
+    it("makes an allowlisted account a full-access admin at sign-in, audited, with MFA still required", async () => {
+      const { hashPassword } = await import("./authUtils");
+      state.usersById["user-owner"] = { id: "user-owner", email: owner, display_name: "Owner", password_hash: hashPassword("OwnerPassword123"), role: "client", specialist_role: null, is_active: 1, failed_login_count: 0, locked_until: null };
+      const response = await signIn(owner, "OwnerPassword123");
+      expect(response.status).toBe(200);
+      const body = await json(response);
+      expect(body).toMatchObject({ mfaEnrollmentRequired: true, user: { role: "admin" } });
+      expect(state.usersById["user-owner"]).toMatchObject({ role: "admin", specialist_role: null });
+      expect(state.memberships["user-owner"]).toMatchObject({ agency_id: DEFAULT_AGENCY, role: "org_admin", team: null });
+      expect(state.executed.filter((entry) => entry.sql.startsWith("INSERT INTO admin_audit_log") && entry.params.includes("SUPER_ADMIN_GRANTED"))).toHaveLength(1);
+      // A staff session that has not passed MFA yet: staff routes stay closed until enrollment.
+      const created = state.executed.find((entry) => entry.sql.startsWith("INSERT INTO app_sessions"))!;
+      expect(created.params[5]).toBeNull();
+      expect(created.params[6]).toBe(true);
+      const sessionId = String(created.params[0]);
+      expect((await call(sessionId, "/api/admin/users")).status).toBe(403);
+      // Every org-admin capability is reported once MFA is done; here it is the staff block on /me.
+      const me = await json(await call(sessionId, "/api/auth/me"));
+      expect(me.staff).toMatchObject({ role: "org_admin", agencyId: DEFAULT_AGENCY });
+      expect(me.staff.capabilities).toContain("admin.manage");
+      expect(JSON.stringify(state.executed)).not.toContain("OwnerPassword123");
+
+      // Idempotent: a second sign-in writes no new grant and no new audit row.
+      state.executed.length = 0;
+      expect((await signIn(owner, "OwnerPassword123")).status).toBe(200);
+      expect(state.executed.some((entry) => entry.sql.startsWith("UPDATE app_users SET role = 'admin'") || entry.sql.includes("'org_admin'") || entry.params.includes("SUPER_ADMIN_GRANTED"))).toBe(false);
+    });
+
+    it("repairs a demoted membership and leaves accounts that are not listed alone", async () => {
+      const { hashPassword } = await import("./authUtils");
+      state.usersById["user-owner"] = { id: "user-owner", email: owner, display_name: "Owner", password_hash: hashPassword("OwnerPassword123"), role: "researcher", specialist_role: "care_coordinator", is_active: 1, failed_login_count: 0, locked_until: null };
+      state.memberships["user-owner"] = { id: "membership-owner", agency_id: DEFAULT_AGENCY, role: "navigator", team: "care_coordinator", is_active: 0 };
+      expect((await signIn(owner, "OwnerPassword123")).status).toBe(200);
+      expect(state.memberships["user-owner"]).toMatchObject({ id: "membership-owner", role: "org_admin", team: null, is_active: 1 });
+
+      state.usersById["user-client"] = { id: "user-client", email: "client@example.test", display_name: "Client", password_hash: hashPassword("ClientPassword123"), role: "client", specialist_role: null, is_active: 1, failed_login_count: 0, locked_until: null };
+      const client = await json(await signIn("client@example.test", "ClientPassword123"));
+      expect(client.user.role).toBe("client");
+      expect(state.usersById["user-client"].role).toBe("client");
+      expect(state.memberships["user-client"]).toBeUndefined();
+    });
+
+    it("never grants on a wrong password or to a deactivated account", async () => {
+      const { hashPassword } = await import("./authUtils");
+      state.usersById["user-owner"] = { id: "user-owner", email: owner, display_name: "Owner", password_hash: hashPassword("OwnerPassword123"), role: "client", specialist_role: null, is_active: 1, failed_login_count: 0, locked_until: null };
+      expect((await signIn(owner, "WrongPassword123")).status).toBe(401);
+      expect(state.usersById["user-owner"].role).toBe("client");
+      state.usersById["user-owner"].is_active = 0;
+      expect((await signIn(owner, "OwnerPassword123")).status).toBe(401);
+      expect(state.usersById["user-owner"].role).toBe("client");
+      expect(state.memberships["user-owner"]).toBeUndefined();
+    });
+
+    it("shows the normal Admin sign-in instead of token-gated first-admin setup", async () => {
+      expect(await json(await call(null, "/api/setup/status"))).toMatchObject({ needsAdminSetup: false });
+      delete process.env.SUPER_ADMIN_EMAILS;
+      expect(await json(await call(null, "/api/setup/status"))).toMatchObject({ needsAdminSetup: true });
+    });
   });
 
   it("locks first-admin setup behind ADMIN_BOOTSTRAP_TOKEN", async () => {
