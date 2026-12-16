@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, type Keyboard
 import L from "leaflet";
 import { announce } from "../lib/a11y";
 import { prefersReducedMotion } from "../lib/designTokens";
+import { SESSION_KEYS, readSession, removeSession, writeSession } from "../lib/sessionStore";
 
 /**
  * Accessible community-resource map.
@@ -117,14 +118,14 @@ export function clusterProviders(map: L.Map, providers: Provider[]): Cluster[] {
 /** Map copy in English and Spanish (spanishCoverage.test.ts keeps this file translated). */
 export const MAP_COPY = {
   en: {
-    onMap: "on map", listOnly: "list only", legend: "Resource types", verified: "ZipShift verified", address: "Address", addressOnRequest: "address on request", hours: "Hours", phone: "Phone",
+    onMap: "on map", listOnly: "list only", legend: "Resource types", hideKey: "Hide map key", showKey: "Show map key", keyHidden: "Map key hidden.", keyShown: "Map key shown.", verified: "ZipShift verified", address: "Address", addressOnRequest: "address on request", hours: "Hours", phone: "Phone",
     fullProfile: "Full profile", call: "Call", callOrg: (name: string) => `Call ${name}`, closeDetails: (name: string) => `Close details for ${name}`, inView: (n: number) => `Resources in view (${n})`,
     mapFailed: "The interactive map could not start on this device.", offline: "You appear to be offline, so map tiles can’t load.", tiles: "Map tiles aren’t loading right now.", stillListed: "Every resource is still listed below.",
     unmapped: (n: number) => n === 1 ? "1 resource has no map location yet and appears only in this list." : `${n} resources have no map location yet and appear only in this list.`,
     none: "No resources match the current filters.", noLocation: "no map location",
   },
   es: {
-    onMap: "en el mapa", listOnly: "solo en la lista", legend: "Tipos de recurso", verified: "Verificado por ZipShift", address: "Dirección", addressOnRequest: "dirección a pedido", hours: "Horario", phone: "Teléfono",
+    onMap: "en el mapa", listOnly: "solo en la lista", legend: "Tipos de recurso", hideKey: "Ocultar leyenda", showKey: "Mostrar leyenda", keyHidden: "Leyenda oculta.", keyShown: "Leyenda visible.", verified: "Verificado por ZipShift", address: "Dirección", addressOnRequest: "dirección a pedido", hours: "Horario", phone: "Teléfono",
     fullProfile: "Ver todo", call: "Llamar", callOrg: (name: string) => `Llamar a ${name}`, closeDetails: (name: string) => `Cerrar detalles de ${name}`, inView: (n: number) => `Recursos a la vista (${n})`,
     mapFailed: "El mapa interactivo no pudo abrir en este dispositivo.", offline: "Parece que no tiene conexión, así que el mapa no carga.", tiles: "El mapa no está cargando ahora.", stillListed: "Todos los recursos siguen en la lista de abajo.",
     unmapped: (n: number) => n === 1 ? "1 recurso todavía no tiene ubicación en el mapa y solo aparece en esta lista." : `${n} recursos todavía no tienen ubicación en el mapa y solo aparecen en esta lista.`,
@@ -146,6 +147,18 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine !== false));
   const [mapFailed, setMapFailed] = useState(false);
   const [viewVersion, setViewVersion] = useState(0);
+  // Map key (legend) visibility. Kept with the visitor's other display choices: for this tab by
+  // default, and on the device when they chose "remember on this device" (lib/sessionStore).
+  const [legendHidden, setLegendHidden] = useState(() => readSession<boolean>(SESSION_KEYS.mapLegendHidden, false) === true);
+  useEffect(() => {
+    if (legendHidden) writeSession(SESSION_KEYS.mapLegendHidden, true);
+    else removeSession(SESSION_KEYS.mapLegendHidden);
+  }, [legendHidden]);
+  const toggleLegend = () => {
+    const next = !legendHidden;
+    setLegendHidden(next);
+    announce(next ? copy.keyHidden : copy.keyShown);
+  };
   const listId = useMemo(() => `zs-map-list-${Math.random().toString(36).slice(2, 8)}`, []);
 
   const mappable = useMemo(() => providers.filter(hasCoordinates), [providers]);
@@ -357,9 +370,21 @@ export default function ZipShiftMap({ providers, selectedCity, onProviderSelect,
           {mappable.length} {copy.onMap}{unmappedCount > 0 ? ` · ${unmappedCount} ${copy.listOnly}` : ""}
         </div>
 
-        <div className="zs-map-overlay zs-map-legend">
-          <strong id={`${listId}-legend`} style={{ fontSize: 12 }}>{copy.legend}</strong>
-          <ul aria-labelledby={`${listId}-legend`}>
+        <div className="zs-map-overlay zs-map-legend" data-collapsed={legendHidden || undefined}>
+          <div className="zs-map-legend-head">
+            {!legendHidden && <strong id={`${listId}-legend`} style={{ fontSize: 12 }}>{copy.legend}</strong>}
+            <button
+              type="button"
+              className="zs-map-legend-toggle"
+              aria-expanded={!legendHidden}
+              aria-controls={`${listId}-legend-body`}
+              onClick={toggleLegend}
+            >
+              <span aria-hidden="true" className="zs-map-legend-chevron">{legendHidden ? "▴" : "▾"}</span>
+              <span>{legendHidden ? copy.showKey : copy.hideKey}</span>
+            </button>
+          </div>
+          <ul id={`${listId}-legend-body`} hidden={legendHidden} aria-labelledby={`${listId}-legend`}>
             {CATEGORY_STYLES.slice(0, 6).map((style) => (
               <li key={style.match}>
                 <span aria-hidden="true" style={{ display: "inline-grid", placeItems: "center", width: 20, height: 20, borderRadius: "50%", background: style.color, color: "var(--zs-theme-on-primary)", fontSize: 8, fontWeight: 900 }}>{style.symbol}</span>

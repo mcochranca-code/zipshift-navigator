@@ -35,6 +35,7 @@ import { applyDemoSeed, isDemoSeedEnabled } from "./demoSeed";
 import { DatabaseWindowLimiter, createReferralStatusHandler, type LookupDb } from "./referralStatus";
 import { isSensitiveLocation, withoutSensitiveLocations } from "../shared/sensitiveLocations";
 import { containsLikelyIdentifier } from "../shared/privacyText";
+import { ensureSuperAdmin, superAdminAllowlistConfigured } from "./superAdmins";
 import { BREAK_GLASS_TTL_MS, INVITE_TTL_MS, LOGIN_LOCKOUT_MS, LOGIN_LOCKOUT_THRESHOLD, PERMISSION_MATRIX, STAFF_ROLE_LABELS, STAFF_SESSION_ABSOLUTE_MS, STAFF_SESSION_IDLE_MS, can, canUseClinicalForm, capabilityScope, isClinicalTeam, isStaffRole, isStaffTeam, legacyAccountFor, legacyStaffRole, validateRoleTeam, type Capability, type StaffRole, type StaffTeam } from "../shared/permissions";
 import { CASELOAD_ROLES, DEFAULT_AGENCY_ID, canRespondToHandoff, caseScopeClause, type StaffContext } from "./caseScope";
 import { MFA_EXEMPT_ROUTES, findRoutePolicy } from "./routePolicy";
@@ -1042,7 +1043,9 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
   });
 
   app.get("/api/setup/status", async (_req, res) => {
-    res.json({ needsAdminSetup: !(await hasAdmin()), setupTokenConfigured: bootstrapTokenConfigured() });
+    // With SUPER_ADMIN_EMAILS set, the owner signs in normally and is granted admin at sign-in,
+    // so the Admin portal shows its sign-in form instead of the token-gated first-admin form.
+    res.json({ needsAdminSetup: !(await hasAdmin()) && !superAdminAllowlistConfigured(), setupTokenConfigured: bootstrapTokenConfigured() });
   });
 
   // First-admin bootstrap. Needs ADMIN_BOOTSTRAP_TOKEN (set by the owner in the deployment's
@@ -1117,6 +1120,13 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     }
     await clearFailedSignIns(row.id);
     const user = userFromRow(row as unknown as RowDataPacket);
+    // Owner accounts named in SUPER_ADMIN_EMAILS become full-access administrators here (idempotent).
+    const superAdmin = await ensureSuperAdmin(db, user, { agencyId: DEFAULT_AGENCY_ID, now: now(), newId: randomUUID });
+    if (superAdmin.granted) {
+      if (superAdmin.changed) await recordAdminAudit(user.id, "SUPER_ADMIN_GRANTED", "user", user.id, { agencyId: DEFAULT_AGENCY_ID, role: "org_admin", source: "SUPER_ADMIN_EMAILS" });
+      user.role = "admin";
+      user.specialistRole = null;
+    }
     if (user.role === "client") {
       await startSession(res, user.id);
       return res.json({ user });
