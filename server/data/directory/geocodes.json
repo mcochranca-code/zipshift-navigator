@@ -1,0 +1,1794 @@
+{
+ "100 Poplar Ave, Modesto, CA 95354": {
+  "lat": 37.645848,
+  "lng": -121.000112,
+  "match": "exact",
+  "matched": "100 POPLAR AVE, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1001 9th St, Modesto, CA 95354": {
+  "lat": 37.639796,
+  "lng": -121.001389,
+  "match": "exact",
+  "matched": "1001 9TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1001 Needham St, Modesto, CA 95354": {
+  "lat": 37.645949,
+  "lng": -121.005407,
+  "match": "exact",
+  "matched": "1001 NEEDHAM ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1002 10th St, Modesto, CA 95354": {
+  "lat": 37.640615,
+  "lng": -121.00034,
+  "match": "exact",
+  "matched": "1002 10TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1008 6th St, Modesto, CA 95354": {
+  "lat": 37.637812,
+  "lng": -121.004178,
+  "match": "exact",
+  "matched": "1008 6TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "101 Park Ave, Modesto, CA 95354": {
+  "lat": 37.645819,
+  "lng": -120.99897,
+  "match": "exact",
+  "matched": "101 PARK AVE, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "101 W Las Palmas Ave, Patterson, CA 95363": {
+  "lat": 37.472756,
+  "lng": -121.12763,
+  "match": "exact",
+  "matched": "101 W LAS PALMAS AVE, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1010 W Las Palmas Ave, Ste E, Patterson, CA 95363": {
+  "lat": 37.466572,
+  "lng": -121.142914,
+  "match": "exact",
+  "matched": "1010 W LAS PALMAS AVE, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1020 15th St, Ste 22, Modesto, CA 95354": {
+  "lat": 37.644343,
+  "lng": -120.995718,
+  "match": "exact",
+  "matched": "1020 15TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1021 I St, Ste 101, Modesto, CA 95354": {
+  "lat": 37.639765,
+  "lng": -120.998978,
+  "match": "exact",
+  "matched": "1021 I ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1021 I St, Ste 201, Modesto, CA 95354": {
+  "lat": 37.639765,
+  "lng": -120.998978,
+  "match": "exact",
+  "matched": "1021 I ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1028 Reno Ave, Modesto, CA 95351": {
+  "lat": 37.648791,
+  "lng": -121.027854,
+  "match": "exact",
+  "matched": "1028 RENO AVE, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1030 California Ave, Modesto, CA 95351": {
+  "lat": 37.631343,
+  "lng": -121.021995,
+  "match": "exact",
+  "matched": "1030 CALIFORNIA AVE, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1033 W Las Palmas Ave, Patterson, CA 95363": {
+  "lat": 37.466681,
+  "lng": -121.142959,
+  "match": "exact",
+  "matched": "1033 W LAS PALMAS AVE, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1100 Delbon Ave, Turlock, CA 95382": {
+  "lat": 37.510561,
+  "lng": -120.836434,
+  "match": "exact",
+  "matched": "1100 DELBON AVE, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1100 Kansas St, Ste B, Modesto, CA 95351": {
+  "lat": 37.645936,
+  "lng": -121.023438,
+  "match": "non_exact",
+  "matched": "1100 KANSAS AVE, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1101 13th St, Modesto, CA 95354": {
+  "lat": 37.643633,
+  "lng": -120.998698,
+  "match": "exact",
+  "matched": "1101 13TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1101 Standiford Ave, Ste B6, Modesto, CA 95350": {
+  "lat": 37.689365,
+  "lng": -121.008972,
+  "match": "exact",
+  "matched": "1101 STANDIFORD AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1101 Sylvan Ave, Ste C103, Modesto, CA 95350": {
+  "lat": 37.688972,
+  "lng": -120.978715,
+  "match": "exact",
+  "matched": "1101 SYLVAN AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1101 Sylvan Ave, Ste C105, Modesto, CA 95350": {
+  "lat": 37.688972,
+  "lng": -120.978715,
+  "match": "exact",
+  "matched": "1101 SYLVAN AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1107 Kern St, Newman, CA 95360": {
+  "lat": 37.316852,
+  "lng": -121.024841,
+  "match": "exact",
+  "matched": "1107 KERN ST, NEWMAN, CA, 95360",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "111 Modesto Ave, Modesto, CA 95354": {
+  "lat": 37.649642,
+  "lng": -120.993451,
+  "match": "exact",
+  "matched": "111 MODESTO AVE, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1114 6th St, Modesto, CA 95354": {
+  "lat": 37.63882,
+  "lng": -121.005382,
+  "match": "exact",
+  "matched": "1114 6TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1116 Alice St, Modesto, CA 95350": {
+  "lat": 37.647252,
+  "lng": -121.006809,
+  "match": "exact",
+  "matched": "1116 ALICE ST, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1121 Hammond St, Modesto, CA 95351": {
+  "lat": 37.615241,
+  "lng": -121.018678,
+  "match": "exact",
+  "matched": "1121 HAMMOND ST, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1121 Main St, Newman, CA 95360": {
+  "lat": 37.318114,
+  "lng": -121.023798,
+  "match": "exact",
+  "matched": "1121 MAIN ST, NEWMAN, CA, 95360",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1125 N Golden State Blvd, Turlock, CA 95380": {
+  "lat": 37.503679,
+  "lng": -120.854715,
+  "match": "exact",
+  "matched": "1125 N GOLDEN STATE BLVD, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1130 12th St, Ste B, Modesto, CA 95354": {
+  "lat": 37.64326,
+  "lng": -120.99987,
+  "match": "exact",
+  "matched": "1130 12TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1130 Coffee Rd, Ste 10, Modesto, CA 95355": {
+  "lat": 37.659212,
+  "lng": -120.975553,
+  "match": "exact",
+  "matched": "1130 COFFEE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "116 E St, Waterford, CA 95386": {
+  "lat": 37.639142,
+  "lng": -120.758424,
+  "match": "exact",
+  "matched": "116 E ST, WATERFORD, CA, 95386",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1191 Cahill St, Turlock, CA 95380": {
+  "lat": 37.497269,
+  "lng": -120.838447,
+  "match": "exact",
+  "matched": "1191 CAHILL ST, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "120 Kerr Ave, Modesto, CA 95354": {
+  "lat": 37.637562,
+  "lng": -120.971258,
+  "match": "exact",
+  "matched": "120 KERR AVE, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1200 W Main St, Turlock, CA 95380": {
+  "lat": 37.492676,
+  "lng": -120.862677,
+  "match": "exact",
+  "matched": "1200 W MAIN ST, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1202 H St, Ste C, Modesto, CA 95354": {
+  "lat": 37.64002,
+  "lng": -120.995928,
+  "match": "exact",
+  "matched": "1202 H ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1208 9th St, Modesto, CA 95354": {
+  "lat": 37.64184,
+  "lng": -121.003635,
+  "match": "exact",
+  "matched": "1208 9TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1209 Woodrow Ave, Ste B-1, Modesto, CA 95350": {
+  "lat": 37.685762,
+  "lng": -121.011037,
+  "match": "exact",
+  "matched": "1209 WOODROW AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1209 Woodrow Ave, Ste B-10, Modesto, CA 95350": {
+  "lat": 37.685762,
+  "lng": -121.011037,
+  "match": "exact",
+  "matched": "1209 WOODROW AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1209 Woodrow Ave, Ste B10, Modesto, CA 95350": {
+  "lat": 37.685762,
+  "lng": -121.011037,
+  "match": "exact",
+  "matched": "1209 WOODROW AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "121 Downey Ave, Modesto, CA 95350": {
+  "lat": 37.645568,
+  "lng": -120.993099,
+  "match": "non_exact",
+  "matched": "121 DOWNEY AVE, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "121 Downey Ave, Modesto, CA 95354": {
+  "lat": 37.645568,
+  "lng": -120.993099,
+  "match": "exact",
+  "matched": "121 DOWNEY AVE, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "12146 Yosemite Blvd, Waterford, CA 95386": {
+  "lat": 37.638159,
+  "lng": -120.768882,
+  "match": "exact",
+  "matched": "12146 YOSEMITE BLVD, WATERFORD, CA, 95386",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1219 N Carpenter Rd, Ste 11-12, Modesto, CA 95351": {
+  "lat": 37.65196,
+  "lng": -121.031062,
+  "match": "exact",
+  "matched": "1219 N CARPENTER RD, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1225 Oakdale Rd, Modesto, CA 95355": {
+  "lat": 37.660818,
+  "lng": -120.957571,
+  "match": "exact",
+  "matched": "1225 OAKDALE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1225 W Christofferson Pkwy, Turlock, CA 95382": {
+  "lat": 37.529409,
+  "lng": -120.863506,
+  "match": "non_exact",
+  "matched": "1225 W CHRISTOFFERSEN PKWY, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1229 E Fairmont Ave, Modesto, CA 95350": {
+  "lat": 37.657262,
+  "lng": -120.977036,
+  "match": "exact",
+  "matched": "1229 E FAIRMONT AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1230 6th St, Modesto, CA 95354": {
+  "lat": 37.639877,
+  "lng": -121.006701,
+  "match": "exact",
+  "matched": "1230 6TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1231 7th St, Modesto, CA 95354": {
+  "lat": 37.64055,
+  "lng": -121.00585,
+  "match": "exact",
+  "matched": "1231 7TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1231 8th St, Ste 425, Modesto, CA 95354": {
+  "lat": 37.64126,
+  "lng": -121.004905,
+  "match": "exact",
+  "matched": "1231 8TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1235 McHenry Ave, Modesto, CA 95350": {
+  "lat": 37.660697,
+  "lng": -120.993952,
+  "match": "exact",
+  "matched": "1235 MCHENRY AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "124 Burney St, Modesto, CA 95354": {
+  "lat": 37.639203,
+  "lng": -120.988859,
+  "match": "exact",
+  "matched": "124 BURNEY ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "125 N Broadway, Ste 1A, Turlock, CA 95380": {
+  "lat": 37.493538,
+  "lng": -120.84801,
+  "match": "non_exact",
+  "matched": "125 N BROADWAY AVE, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "126 H St, Modesto, CA 95351": {
+  "lat": 37.632521,
+  "lng": -121.005805,
+  "match": "exact",
+  "matched": "126 H ST, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "12617 Bentley St, Waterford, CA 95386": {
+  "lat": 37.640723,
+  "lng": -120.76136,
+  "match": "exact",
+  "matched": "12617 BENTLEY ST, WATERFORD, CA, 95386",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "12619 Bentley St, Waterford, CA 95386": {
+  "lat": 37.640735,
+  "lng": -120.76134,
+  "match": "exact",
+  "matched": "12619 BENTLEY ST, WATERFORD, CA, 95386",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1300 Patchett Dr, Newman, CA 95360": {
+  "lat": 37.309289,
+  "lng": -121.026984,
+  "match": "exact",
+  "matched": "1300 PATCHETT DR, NEWMAN, CA, 95360",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1305 Kern St, Newman, CA 95360": {
+  "lat": 37.316209,
+  "lng": -121.027456,
+  "match": "exact",
+  "matched": "1305 KERN ST, NEWMAN, CA, 95360",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "131 W G St, Oakdale, CA 95361": {
+  "lat": 37.76422,
+  "lng": -120.8491,
+  "match": "exact",
+  "matched": "131 W G ST, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1310 W Main St, Turlock, CA 95380": {
+  "lat": 37.492677,
+  "lng": -120.86382,
+  "match": "exact",
+  "matched": "1310 W MAIN ST, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1314 H St, Modesto, CA 95354": {
+  "lat": 37.640806,
+  "lng": -120.994879,
+  "match": "exact",
+  "matched": "1314 H ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1317 Grandview Ave, Ceres, CA 95307": {
+  "lat": 37.606957,
+  "lng": -120.973507,
+  "match": "variant",
+  "matched": "1317 GRANDVIEW AVE, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current), query: 1317 Grandview Ave, Ceres, CA"
+ },
+ "1325 H St, Modesto, CA 95354": {
+  "lat": 37.640953,
+  "lng": -120.994893,
+  "match": "exact",
+  "matched": "1325 H ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "134 Regis St, Turlock, CA 95382": {
+  "lat": 37.519358,
+  "lng": -120.849545,
+  "match": "exact",
+  "matched": "134 REGIS ST, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1388 Patchett Dr, Newman, CA 95360": {
+  "lat": 37.309289,
+  "lng": -121.027374,
+  "match": "exact",
+  "matched": "1388 PATCHETT DR, NEWMAN, CA, 95360",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1400 Yosemite Blvd, Modesto, CA 95354": {
+  "lat": 37.63814,
+  "lng": -120.972936,
+  "match": "exact",
+  "matched": "1400 YOSEMITE BLVD, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1405 W F St, Oakdale, CA 95361": {
+  "lat": 37.759761,
+  "lng": -120.863105,
+  "match": "exact",
+  "matched": "1405 W F ST, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1405 W F St, Ste 1, Oakdale, CA 95361": {
+  "lat": 37.759761,
+  "lng": -120.863105,
+  "match": "exact",
+  "matched": "1405 W F ST, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1405 W F St, Ste I, Oakdale, CA 95361": {
+  "lat": 37.759761,
+  "lng": -120.863105,
+  "match": "exact",
+  "matched": "1405 W F ST, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1418 N Golden State Blvd, Turlock, CA 95380": {
+  "lat": 37.505919,
+  "lng": -120.858641,
+  "match": "exact",
+  "matched": "1418 N GOLDEN STATE BLVD, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1420 W H St, Oakdale, CA 95361": {
+  "lat": 37.758249,
+  "lng": -120.861719,
+  "match": "exact",
+  "matched": "1420 W H ST, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1431 McHenry Ave, Ste 100, Modesto, CA 95350": {
+  "lat": 37.664741,
+  "lng": -120.994008,
+  "match": "exact",
+  "matched": "1431 MCHENRY AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1441 Florida Ave, Modesto, CA 95350": {
+  "lat": 37.664987,
+  "lng": -120.996283,
+  "match": "exact",
+  "matched": "1441 FLORIDA AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1444 Florida Ave, Ste 202, Modesto, CA 95350": {
+  "lat": 37.664878,
+  "lng": -120.996137,
+  "match": "exact",
+  "matched": "1444 FLORIDA AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1445 N Carpenter Rd, Modesto, CA 95358": {
+  "lat": 37.622368,
+  "lng": -121.030491,
+  "match": "non_exact",
+  "matched": "1445 CARPENTER RD, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1500 Florida Ave, Modesto, CA 95350": {
+  "lat": 37.665575,
+  "lng": -120.996144,
+  "match": "exact",
+  "matched": "1500 FLORIDA AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1500 I St, Modesto, CA 95354": {
+  "lat": 37.643113,
+  "lng": -120.994262,
+  "match": "exact",
+  "matched": "1500 I ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1500 I St, Modesto, CA 95354 (and branches)": {
+  "lat": 37.643113,
+  "lng": -120.994262,
+  "match": "exact",
+  "matched": "1500 I ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1501 Claus Rd, Modesto, CA 95355": {
+  "lat": 37.665162,
+  "lng": -120.921342,
+  "match": "exact",
+  "matched": "1501 CLAUS RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1506 H St, Modesto, CA 95354": {
+  "lat": 37.642172,
+  "lng": -120.993058,
+  "match": "exact",
+  "matched": "1506 H ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "151 S First Ave, Oakdale, CA 95361": {
+  "lat": 37.765003,
+  "lng": -120.84913,
+  "match": "exact",
+  "matched": "151 S 1ST AVE, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1510 Florida Ave, Modesto, CA 95350": {
+  "lat": 37.665748,
+  "lng": -120.996146,
+  "match": "exact",
+  "matched": "1510 FLORIDA AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1521 N Carpenter Rd, Ste E1, Modesto, CA 95351": {
+  "lat": 37.657118,
+  "lng": -121.031139,
+  "match": "exact",
+  "matched": "1521 N CARPENTER RD, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1524 McHenry Ave, Modesto, CA 95350": {
+  "lat": 37.665532,
+  "lng": -120.993875,
+  "match": "exact",
+  "matched": "1524 MCHENRY AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1528 Oakdale Rd, Modesto, CA 95355": {
+  "lat": 37.665907,
+  "lng": -120.957442,
+  "match": "exact",
+  "matched": "1528 OAKDALE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1539 McHenry Ave, Modesto, CA 95350": {
+  "lat": 37.666191,
+  "lng": -120.99403,
+  "match": "exact",
+  "matched": "1539 MCHENRY AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1600 Carver Rd, Modesto, CA 95350": {
+  "lat": 37.667795,
+  "lng": -121.021992,
+  "match": "exact",
+  "matched": "1600 CARVER RD, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1600 N Carpenter Rd, Bldg D, Modesto, CA 95354": {
+  "lat": 37.658757,
+  "lng": -121.031023,
+  "match": "non_exact",
+  "matched": "1600 N CARPENTER RD, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1600 N Carpenter Rd, Ste E1-E2, Modesto, CA 95351": {
+  "lat": 37.658757,
+  "lng": -121.031023,
+  "match": "exact",
+  "matched": "1600 N CARPENTER RD, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1601 Coffee Rd, Modesto, CA 95355": {
+  "lat": 37.667316,
+  "lng": -120.975743,
+  "match": "exact",
+  "matched": "1601 COFFEE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1608 Sunrise Ave, Ste E, Modesto, CA": {
+  "lat": 37.667336,
+  "lng": -120.984784,
+  "match": "exact",
+  "matched": "1608 SUNRISE AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1612 Sisk Rd, Modesto, CA 95350": {
+  "lat": 37.667879,
+  "lng": -121.033775,
+  "match": "exact",
+  "matched": "1612 SISK RD, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1620 Cummins Dr, Modesto, CA 95358": {
+  "lat": 37.658329,
+  "lng": -121.036301,
+  "match": "exact",
+  "matched": "1620 CUMMINS DR, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1620 N Carpenter Rd, Ste D41, Modesto, CA 95351": {
+  "lat": 37.659106,
+  "lng": -121.031029,
+  "match": "exact",
+  "matched": "1620 N CARPENTER RD, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1630 Mono Wy, Modesto, CA 95354": {
+  "lat": 37.635395,
+  "lng": -120.969118,
+  "match": "non_exact",
+  "matched": "1630 MONO DR, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1641 Lander Ave, Ste 1649, Turlock, CA 95380": {
+  "lat": 37.476668,
+  "lng": -120.849049,
+  "match": "exact",
+  "matched": "1641 LANDER AVE, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1649 Las Vegas St, Modesto, CA 95358": {
+  "lat": 37.606723,
+  "lng": -121.002779,
+  "match": "exact",
+  "matched": "1649 LAS VEGAS ST, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1700 Coffee Rd, Modesto, CA 95355": {
+  "lat": 37.668546,
+  "lng": -120.97561,
+  "match": "exact",
+  "matched": "1700 COFFEE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1700 McHenry Village Way, Ste 11B, Modesto, CA 95350": {
+  "lat": 37.668487,
+  "lng": -120.989887,
+  "match": "exact",
+  "matched": "1700 MCHENRY VILLAGE WAY, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1700 McHenry Village Way, Ste 14, Modesto, CA 95350": {
+  "lat": 37.668487,
+  "lng": -120.989887,
+  "match": "exact",
+  "matched": "1700 MCHENRY VILLAGE WAY, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1700 McHenry Village Way, Ste 16, Modesto, CA 95350": {
+  "lat": 37.668487,
+  "lng": -120.989887,
+  "match": "exact",
+  "matched": "1700 MCHENRY VILLAGE WAY, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1700 McHenry Village Way, Ste 2, Modesto, CA 95350": {
+  "lat": 37.668487,
+  "lng": -120.989887,
+  "match": "exact",
+  "matched": "1700 MCHENRY VILLAGE WAY, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1717 Las Vegas St, Modesto, CA 95358": {
+  "lat": 37.606249,
+  "lng": -121.002783,
+  "match": "exact",
+  "matched": "1717 LAS VEGAS ST, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1768 Mitchell Rd, Ceres, CA 95307": {
+  "lat": 37.604601,
+  "lng": -120.93865,
+  "match": "exact",
+  "matched": "1768 MITCHELL RD, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1801 H St, Ste A-4, Modesto, CA 95354": {
+  "lat": 37.643784,
+  "lng": -120.991116,
+  "match": "exact",
+  "matched": "1801 H ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1813 Oakdale Rd, Modesto, CA 95355": {
+  "lat": 37.669598,
+  "lng": -120.957681,
+  "match": "exact",
+  "matched": "1813 OAKDALE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1820 Blue Gum Ave, Modesto, CA 95358": {
+  "lat": 37.660438,
+  "lng": -121.034635,
+  "match": "exact",
+  "matched": "1820 BLUE GUM AVE, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1850 E Hatch Rd, Modesto, CA 95351": {
+  "lat": 37.60917,
+  "lng": -120.962206,
+  "match": "exact",
+  "matched": "1850 E HATCH RD, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "190 E Hackett Rd, Modesto, CA 95358": {
+  "lat": 37.587587,
+  "lng": -120.990718,
+  "match": "exact",
+  "matched": "190 E HACKETT RD, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1901 W Rumble Rd, Modesto, CA 95350": {
+  "lat": 37.68192,
+  "lng": -121.026935,
+  "match": "exact",
+  "matched": "1901 W RUMBLE RD, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1904 Richland Ave, Bldg A, Ceres, CA 95307": {
+  "lat": 37.600223,
+  "lng": -120.965935,
+  "match": "exact",
+  "matched": "1904 RICHLAND AVE, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1904 Richland Ave, Bldg F, Ceres, CA 95307": {
+  "lat": 37.600223,
+  "lng": -120.965935,
+  "match": "exact",
+  "matched": "1904 RICHLAND AVE, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1904 Richland Ave, Ceres, CA 95307": {
+  "lat": 37.600223,
+  "lng": -120.965935,
+  "match": "exact",
+  "matched": "1904 RICHLAND AVE, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1904 Richland Ave, Ste C-2, Ceres, CA 95307": {
+  "lat": 37.600223,
+  "lng": -120.965935,
+  "match": "exact",
+  "matched": "1904 RICHLAND AVE, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "1920 Memorial Dr, Ceres, CA 95307": {
+  "lat": 37.600624,
+  "lng": -120.961985,
+  "match": "exact",
+  "matched": "1920 MEMORIAL DR, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "198 N G St, Empire, CA 95319": {
+  "lat": 37.637141,
+  "lng": -120.901078,
+  "match": "non_exact",
+  "matched": "198 S G ST, EMPIRE, CA, 95319",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "20 S 5th St, Patterson, CA 95363": {
+  "lat": 37.4702,
+  "lng": -121.132325,
+  "match": "exact",
+  "matched": "20 S 5TH ST, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "200 C St, Patterson, CA 95363": {
+  "lat": 37.467416,
+  "lng": -121.125694,
+  "match": "exact",
+  "matched": "200 C ST, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2000 W Briggsmore Ave, Modesto, CA 95350": {
+  "lat": 37.670856,
+  "lng": -121.029411,
+  "match": "exact",
+  "matched": "2000 W BRIGGSMORE AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2000 W Briggsmore Ave, Ste I, Modesto, CA 95350": {
+  "lat": 37.670856,
+  "lng": -121.029411,
+  "match": "exact",
+  "matched": "2000 W BRIGGSMORE AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2004 W Briggsmore Ave, Modesto, CA 95350": {
+  "lat": 37.670811,
+  "lng": -121.029486,
+  "match": "exact",
+  "matched": "2004 W BRIGGSMORE AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2008 W Briggsmore Ave, Modesto, CA 95350": {
+  "lat": 37.670762,
+  "lng": -121.029564,
+  "match": "exact",
+  "matched": "2008 W BRIGGSMORE AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2020 Standiford Ave, Ste C1, Modesto, CA 95350": {
+  "lat": 37.689466,
+  "lng": -121.029506,
+  "match": "exact",
+  "matched": "2020 STANDIFORD AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "208 W Coolidge Ave, Modesto, CA 95350": {
+  "lat": 37.66544,
+  "lng": -120.995179,
+  "match": "exact",
+  "matched": "208 W COOLIDGE AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "209 Kerr Ave, Modesto, CA 95354": {
+  "lat": 37.636683,
+  "lng": -120.971542,
+  "match": "exact",
+  "matched": "209 KERR AVE, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2101 Geer Rd, Ste 120, Turlock, CA 95380": {
+  "lat": 37.512082,
+  "lng": -120.848955,
+  "match": "non_exact",
+  "matched": "2101 GEER RD, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2101 Geer Rd, Turlock, CA 95382": {
+  "lat": 37.512082,
+  "lng": -120.848955,
+  "match": "exact",
+  "matched": "2101 GEER RD, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2101 Tenaya Dr, Modesto, CA 95354": {
+  "lat": 37.632449,
+  "lng": -120.959029,
+  "match": "exact",
+  "matched": "2101 TENAYA DR, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2101 Ustick Rd, Modesto, CA 95358": {
+  "lat": 37.599076,
+  "lng": -121.011683,
+  "match": "exact",
+  "matched": "2101 USTICK RD, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "211 Bodem St, Modesto, CA 95350": {
+  "lat": 37.647567,
+  "lng": -120.985468,
+  "match": "exact",
+  "matched": "211 BODEM ST, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2116 E Orangeburg Ave, Modesto, CA 95355": {
+  "lat": 37.663494,
+  "lng": -120.958744,
+  "match": "exact",
+  "matched": "2116 E ORANGEBURG AVE, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2141 Colorado Ave, Turlock, CA 95382": {
+  "lat": 37.512171,
+  "lng": -120.835336,
+  "match": "exact",
+  "matched": "2141 COLORADO AVE, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2160 Geer Rd, Turlock, CA 95382": {
+  "lat": 37.513391,
+  "lng": -120.848809,
+  "match": "exact",
+  "matched": "2160 GEER RD, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "219 S Broadway, Turlock, CA 95380": {
+  "lat": 37.491931,
+  "lng": -120.846181,
+  "match": "exact",
+  "matched": "219 S BROADWAY, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2201 Blue Gum Ave, Modesto, CA 95358 (MJC West Campus, Mary Stuart Rogers Building, Lot 209)": {
+  "lat": 37.660524,
+  "lng": -121.038098,
+  "match": "exact",
+  "matched": "2201 BLUE GUM AVE, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "221 S Broadway, Turlock, CA 95380": {
+  "lat": 37.491914,
+  "lng": -120.846161,
+  "match": "exact",
+  "matched": "221 S BROADWAY, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2240 W Monte Vista Ave, Turlock, CA 95382": {
+  "lat": 37.521766,
+  "lng": -120.874392,
+  "match": "exact",
+  "matched": "2240 W MONTE VISTA AVE, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2250 Magnolia St, Ceres, CA 95307": {
+  "lat": 37.593154,
+  "lng": -120.955121,
+  "match": "exact",
+  "matched": "2250 MAGNOLIA ST, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2260 Tenaya Dr, Modesto, CA 95354": {
+  "lat": 37.631741,
+  "lng": -120.956097,
+  "match": "exact",
+  "matched": "2260 TENAYA DR, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2301 Woodland Ave, Unit 9, Modesto, CA": {
+  "lat": 37.653157,
+  "lng": -121.040627,
+  "match": "exact",
+  "matched": "2301 WOODLAND AVE, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2307 4th St, Hughson, CA 95326": {
+  "lat": 37.597748,
+  "lng": -120.864345,
+  "match": "exact",
+  "matched": "2307 4TH ST, HUGHSON, CA, 95326",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2351 Tenaya Dr, Ste D, Modesto, CA": {
+  "lat": 37.630006,
+  "lng": -120.954717,
+  "match": "exact",
+  "matched": "2351 TENAYA DR, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2400 Stanislaus St, Riverbank, CA 95367": {
+  "lat": 37.734957,
+  "lng": -120.954096,
+  "match": "exact",
+  "matched": "2400 STANISLAUS ST, RIVERBANK, CA, 95367",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2401 E Orangeburg Ave, Ste 330, Modesto, CA 95355": {
+  "lat": 37.663603,
+  "lng": -120.954768,
+  "match": "exact",
+  "matched": "2401 E ORANGEBURG AVE, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2412 3rd St, Ste B, Hughson, CA 95326": {
+  "lat": 37.596511,
+  "lng": -120.866544,
+  "match": "exact",
+  "matched": "2412 3RD ST, HUGHSON, CA, 95326",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2412 A Third St, Hughson, CA 95326": {
+  "lat": 37.596511,
+  "lng": -120.866544,
+  "match": "non_exact",
+  "matched": "2412 3RD ST, HUGHSON, CA, 95326",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2413 3rd St, Hughson, CA 95326": {
+  "lat": 37.596628,
+  "lng": -120.86669,
+  "match": "exact",
+  "matched": "2413 3RD ST, HUGHSON, CA, 95326",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2500 Claus Rd, Modesto, CA 95355": {
+  "lat": 37.677176,
+  "lng": -120.921344,
+  "match": "exact",
+  "matched": "2500 CLAUS RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "251 E Hackett Rd, Modesto, CA 95358": {
+  "lat": 37.587707,
+  "lng": -120.991236,
+  "match": "exact",
+  "matched": "251 E HACKETT RD, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "251 E Hackett Rd, Ste C-2, Modesto, CA 95358": {
+  "lat": 37.587707,
+  "lng": -120.991236,
+  "match": "exact",
+  "matched": "251 E HACKETT RD, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2603 Patterson Rd, Ste 3, Riverbank, CA 95367": {
+  "lat": 37.732757,
+  "lng": -120.949439,
+  "match": "exact",
+  "matched": "2603 PATTERSON RD, RIVERBANK, CA, 95367",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2609 Lawrence St, Ceres, CA 95307": {
+  "lat": 37.590195,
+  "lng": -120.947575,
+  "match": "exact",
+  "matched": "2609 LAWRENCE ST, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2620 College Ave, Modesto, CA 95350": {
+  "lat": 37.678506,
+  "lng": -121.007663,
+  "match": "exact",
+  "matched": "2620 COLLEGE AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2701 4th St, Ste C, Ceres, CA 95307": {
+  "lat": 37.593148,
+  "lng": -120.953434,
+  "match": "exact",
+  "matched": "2701 4TH ST, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2745 2nd St, Ceres, CA 95307": {
+  "lat": 37.592839,
+  "lng": -120.955792,
+  "match": "exact",
+  "matched": "2745 2ND ST, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2801 Coffee Rd, Modesto, CA 95355": {
+  "lat": 37.679856,
+  "lng": -120.975951,
+  "match": "exact",
+  "matched": "2801 COFFEE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2827 Topeka St, Riverbank, CA 95367": {
+  "lat": 37.737056,
+  "lng": -120.944191,
+  "match": "exact",
+  "matched": "2827 TOPEKA ST, RIVERBANK, CA, 95367",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "2928 4th St, Ceres, CA 95307": {
+  "lat": 37.591206,
+  "lng": -120.953266,
+  "match": "exact",
+  "matched": "2928 4TH ST, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "301 Howard Rd, Westley, CA 95387": {
+  "lat": 37.544921,
+  "lng": -121.197918,
+  "match": "exact",
+  "matched": "301 HOWARD RD, WESTLEY, CA, 95387",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3017 High St, Riverbank, CA 95367": {
+  "lat": 37.738988,
+  "lng": -120.940137,
+  "match": "exact",
+  "matched": "3017 HIGH ST, RIVERBANK, CA, 95367",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3109 Whitmore Ave, Ceres, CA 95307": {
+  "lat": 37.59479,
+  "lng": -120.938005,
+  "match": "non_exact",
+  "matched": "3109 E WHITMORE AVE, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3126 Stanislaus St, Riverbank, CA 95367": {
+  "lat": 37.734969,
+  "lng": -120.938516,
+  "match": "exact",
+  "matched": "3126 STANISLAUS ST, RIVERBANK, CA, 95367",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "316 S Laurel St, Turlock, CA 95380": {
+  "lat": 37.490248,
+  "lng": -120.851344,
+  "match": "exact",
+  "matched": "316 S LAUREL ST, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "320 9th St, Modesto, CA 95354": {
+  "lat": 37.63361,
+  "lng": -120.993823,
+  "match": "non_exact",
+  "matched": "320 9TH ST, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3200 E Monte Vista Ave, Denair, CA 95316": {
+  "lat": 37.521608,
+  "lng": -120.811982,
+  "match": "exact",
+  "matched": "3200 E MONTE VISTA AVE, DENAIR, CA, 95316",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3224 McHenry Ave, Ste F, Modesto, CA 95350": {
+  "lat": 37.684801,
+  "lng": -120.994154,
+  "match": "exact",
+  "matched": "3224 MCHENRY AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "324 E St, Waterford, CA 95386": {
+  "lat": 37.641508,
+  "lng": -120.760633,
+  "match": "exact",
+  "matched": "324 E ST, WATERFORD, CA, 95386",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3440 Lester Rd, Denair, CA 95316": {
+  "lat": 37.524166,
+  "lng": -120.803095,
+  "match": "exact",
+  "matched": "3440 LESTER RD, DENAIR, CA, 95316",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3442 Santa Fe St, Riverbank, CA 95367": {
+  "lat": 37.735962,
+  "lng": -120.933364,
+  "match": "exact",
+  "matched": "3442 SANTA FE ST, RIVERBANK, CA, 95367",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "350 S Oak Ave, Oakdale, CA 95361": {
+  "lat": 37.757533,
+  "lng": -120.860063,
+  "match": "exact",
+  "matched": "350 S OAK AVE, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3500 Coffee Rd, Ste 15, Modesto, CA 95355": {
+  "lat": 37.688942,
+  "lng": -120.975999,
+  "match": "exact",
+  "matched": "3500 COFFEE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3500 Coffee Rd, Ste 19, Modesto, CA 95354": {
+  "lat": 37.688942,
+  "lng": -120.975999,
+  "match": "non_exact",
+  "matched": "3500 COFFEE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3500 Coffee Rd, Ste 19, Modesto, CA 95355": {
+  "lat": 37.688942,
+  "lng": -120.975999,
+  "match": "exact",
+  "matched": "3500 COFFEE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "352 E Olive Ave, Turlock, CA 95380": {
+  "lat": 37.496354,
+  "lng": -120.845445,
+  "match": "exact",
+  "matched": "352 E OLIVE AVE, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3600 Santa Fe St, Riverbank, CA 95367": {
+  "lat": 37.735965,
+  "lng": -120.930802,
+  "match": "exact",
+  "matched": "3600 SANTA FE ST, RIVERBANK, CA, 95367",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3647 Cornucopia Way, Modesto, CA 95358": {
+  "lat": 37.582392,
+  "lng": -120.991729,
+  "match": "exact",
+  "matched": "3647 CORNUCOPIA WAY, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3800 Cornucopia Way, Ste C, Modesto, CA 95358": {
+  "lat": 37.583854,
+  "lng": -120.99358,
+  "match": "exact",
+  "matched": "3800 CORNUCOPIA WAY, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "3824 Mitchell Rd, Ceres, CA 95307": {
+  "lat": 37.582314,
+  "lng": -120.938653,
+  "match": "exact",
+  "matched": "3824 MITCHELL RD, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "401 Paradise Rd, Modesto, CA 95351": {
+  "lat": 37.627834,
+  "lng": -121.011837,
+  "match": "non_exact",
+  "matched": "401 PARADISE AVE, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "4040 Tully Rd, Modesto, CA 95356": {
+  "lat": 37.697778,
+  "lng": -121.01257,
+  "match": "exact",
+  "matched": "4040 TULLY RD, MODESTO, CA, 95356",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "4150 Patterson Rd, Riverbank, CA 95367": {
+  "lat": 37.732577,
+  "lng": -120.919844,
+  "match": "exact",
+  "matched": "4150 PATTERSON RD, RIVERBANK, CA, 95367",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "416 Corson Ave, Modesto, CA 95350": {
+  "lat": 37.658107,
+  "lng": -120.987898,
+  "match": "exact",
+  "matched": "416 CORSON AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "420 E Canal Dr, Turlock, CA 95380": {
+  "lat": 37.500229,
+  "lng": -120.844057,
+  "match": "exact",
+  "matched": "420 E CANAL DR, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "4368 Spyres Way, Modesto, CA 95356": {
+  "lat": 37.702252,
+  "lng": -120.998412,
+  "match": "exact",
+  "matched": "4368 SPYRES WAY, MODESTO, CA, 95356",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "437 S Broadway, Turlock, CA 95380": {
+  "lat": 37.490027,
+  "lng": -120.844025,
+  "match": "exact",
+  "matched": "437 S BROADWAY, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "450 E A St, Oakdale, CA 95361": {
+  "lat": 37.773057,
+  "lng": -120.849682,
+  "match": "exact",
+  "matched": "450 E A ST, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "46 N Salado Ave, Patterson, CA 95363": {
+  "lat": 37.471799,
+  "lng": -121.131329,
+  "match": "exact",
+  "matched": "46 N SALADO AVE, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "4601 Dale Rd, Modesto, CA 95356": {
+  "lat": 37.705817,
+  "lng": -121.050148,
+  "match": "exact",
+  "matched": "4601 DALE RD, MODESTO, CA, 95356",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "4801 Kersey Rd, Denair, CA 95316": {
+  "lat": 37.527221,
+  "lng": -120.79388,
+  "match": "exact",
+  "matched": "4801 KERSEY RD, DENAIR, CA, 95316",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "4825 Broadway Ave, Salida, CA 95368": {
+  "lat": 37.705418,
+  "lng": -121.0858,
+  "match": "exact",
+  "matched": "4825 BROADWAY AVE, SALIDA, CA, 95368",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "4835 Sisk Rd, Salida, CA 95368": {
+  "lat": 37.708293,
+  "lng": -121.077623,
+  "match": "variant",
+  "matched": "4835 SISK RD, MODESTO, CA, 95356",
+  "source": "US Census Geocoder (Public_AR_Current), query: 4835 Sisk Rd, Modesto, CA 95356"
+ },
+ "4942 Washington St, Salida, CA 95368": {
+  "lat": 37.703041,
+  "lng": -121.085597,
+  "match": "exact",
+  "matched": "4942 WASHINGTON ST, SALIDA, CA, 95368",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "500 N 9th St, Modesto, CA 95354": {
+  "lat": 37.635463,
+  "lng": -120.995993,
+  "match": "non_exact",
+  "matched": "500 9TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "500 N 9th St, Ste C, Modesto, CA 95350": {
+  "lat": 37.651566,
+  "lng": -121.015948,
+  "match": "exact",
+  "matched": "500 N 9TH ST, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "508 13th St, Modesto, CA 95354": {
+  "lat": 37.637984,
+  "lng": -120.991788,
+  "match": "exact",
+  "matched": "508 13TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "5101 Yosemite Blvd, Empire, CA 95319": {
+  "lat": 37.638336,
+  "lng": -120.901077,
+  "match": "variant",
+  "matched": "5101 YOSEMITE BLVD, MODESTO, CA, 95357",
+  "source": "US Census Geocoder (Public_AR_Current), query: 5101 Yosemite Blvd, Modesto, CA 95357"
+ },
+ "522 E Granger Ave, Modesto, CA 95350": {
+  "lat": 37.667171,
+  "lng": -120.986496,
+  "match": "exact",
+  "matched": "522 E GRANGER AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "523 Martin Luther King Dr, Modesto, CA 95351": {
+  "lat": 37.634012,
+  "lng": -121.011929,
+  "match": "variant",
+  "matched": "523 S MARTIN LUTHER KING DR, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current), query: 523 S Martin Luther King Dr, Modesto, CA 95351"
+ },
+ "525 16th St, Modesto, CA 95354": {
+  "lat": 37.640227,
+  "lng": -120.989268,
+  "match": "exact",
+  "matched": "525 16TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "529 California Ave, Modesto, CA 95354": {
+  "lat": 37.631483,
+  "lng": -121.013767,
+  "match": "non_exact",
+  "matched": "529 CALIFORNIA AVE, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "529 I St, Patterson, CA 95363": {
+  "lat": 37.472584,
+  "lng": -121.13462,
+  "match": "exact",
+  "matched": "529 I ST, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "5450 7th St, Keyes, CA 95328": {
+  "lat": 37.5566,
+  "lng": -120.915059,
+  "match": "exact",
+  "matched": "5450 7TH ST, KEYES, CA, 95328",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "550 Minaret Ave, Turlock, CA 95380": {
+  "lat": 37.496788,
+  "lng": -120.839757,
+  "match": "variant",
+  "matched": "550 N MINARET AVE, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current), query: 550 N Minaret Ave, Turlock, CA 95380"
+ },
+ "5627 7th St, Keyes, CA 95328": {
+  "lat": 37.552267,
+  "lng": -120.910339,
+  "match": "exact",
+  "matched": "5627 7TH ST, KEYES, CA, 95328",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "565 Center St, Oakdale, CA 95361": {
+  "lat": 37.761136,
+  "lng": -120.840788,
+  "match": "exact",
+  "matched": "565 CENTER ST, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "581 E Canal Dr, Turlock, CA 95380": {
+  "lat": 37.500591,
+  "lng": -120.842472,
+  "match": "exact",
+  "matched": "581 E CANAL DR, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "601 N Martin Luther King Dr, Modesto, CA 95351": {
+  "lat": 37.632391,
+  "lng": -121.01193,
+  "match": "exact",
+  "matched": "601 N MARTIN LUTHER KING DR, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "609 & 605 5th St, Modesto, CA 95351": {
+  "lat": 37.633304,
+  "lng": -121.000836,
+  "match": "exact",
+  "matched": "609 5TH ST, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "610 14th St, Modesto, CA 95354": {
+  "lat": 37.63969,
+  "lng": -120.99199,
+  "match": "exact",
+  "matched": "610 14TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "617 Winmoore Way, Ste F, Modesto, CA 95358": {
+  "lat": 37.605423,
+  "lng": -120.986372,
+  "match": "exact",
+  "matched": "617 WINMOORE WAY, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "617 Winmoore Wy, Ste F, Modesto, CA 95358": {
+  "lat": 37.605423,
+  "lng": -120.986372,
+  "match": "exact",
+  "matched": "617 WINMOORE WAY, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "629 12th St, Modesto, CA 95354": {
+  "lat": 37.638332,
+  "lng": -120.994194,
+  "match": "exact",
+  "matched": "629 12TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "630 Janopaul Ln, Modesto, CA 95351": {
+  "lat": 37.619985,
+  "lng": -120.988156,
+  "match": "exact",
+  "matched": "630 JANOPAUL LN, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "631 W F St, Oakdale, CA 95361": {
+  "lat": 37.763378,
+  "lng": -120.854616,
+  "match": "exact",
+  "matched": "631 W F ST, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "637 Merced St, Newman, CA 95360": {
+  "lat": 37.314823,
+  "lng": -121.016214,
+  "match": "exact",
+  "matched": "637 MERCED ST, NEWMAN, CA, 95360",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "66 N El Circulo Ave, Patterson, CA 95363": {
+  "lat": 37.471605,
+  "lng": -121.132405,
+  "match": "exact",
+  "matched": "66 N EL CIRCULO AVE, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "6643 Faith Home Rd, Ceres, CA 95307": {
+  "lat": 37.541275,
+  "lng": -120.920471,
+  "match": "exact",
+  "matched": "6643 FAITH HOME RD, CERES, CA, 95307",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "6940 Hughson Ave, Ste B, Hughson, CA 95326": {
+  "lat": 37.596741,
+  "lng": -120.866127,
+  "match": "exact",
+  "matched": "6940 HUGHSON AVE, HUGHSON, CA, 95326",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "700 E Monte Vista Rd, Turlock, CA 95382": {
+  "lat": 37.521811,
+  "lng": -120.840855,
+  "match": "non_exact",
+  "matched": "700 E MONTE VISTA AVE, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "700 F St, Patterson, CA 95363": {
+  "lat": 37.468104,
+  "lng": -121.134152,
+  "match": "exact",
+  "matched": "700 F ST, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "704 I St, Ste B, Modesto, CA 95354": {
+  "lat": 37.637436,
+  "lng": -121.001861,
+  "match": "exact",
+  "matched": "704 I ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "708 H St, Modesto, CA 95354": {
+  "lat": 37.636494,
+  "lng": -121.000676,
+  "match": "exact",
+  "matched": "708 H ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "709 J St, Modesto, CA 95354": {
+  "lat": 37.638509,
+  "lng": -121.003074,
+  "match": "exact",
+  "matched": "709 J ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "710 16th St (side of church), Modesto, CA 95354": {
+  "lat": 37.642071,
+  "lng": -120.991225,
+  "match": "exact",
+  "matched": "710 16TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "710 16th St, Modesto, CA": {
+  "lat": 37.642071,
+  "lng": -120.991225,
+  "match": "exact",
+  "matched": "710 16TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "718 Tuolumne Blvd, Modesto, CA 95351": {
+  "lat": 37.627786,
+  "lng": -121.003446,
+  "match": "exact",
+  "matched": "718 TUOLUMNE BLVD, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "720 G St, Modesto, CA 95354": {
+  "lat": 37.635604,
+  "lng": -120.999418,
+  "match": "exact",
+  "matched": "720 G ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "800 11th St, Room 220, Modesto, CA 95354": {
+  "lat": 37.63937,
+  "lng": -120.997004,
+  "match": "exact",
+  "matched": "800 11TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "800 Scenic Dr, Bldg A, Modesto, CA 95350": {
+  "lat": 37.647136,
+  "lng": -120.984089,
+  "match": "exact",
+  "matched": "800 SCENIC DR, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "800 Scenic Dr, Bldg F, Office 7, Modesto, CA 95350": {
+  "lat": 37.647136,
+  "lng": -120.984089,
+  "match": "exact",
+  "matched": "800 SCENIC DR, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "800 Scenic Dr, Bldg G, Modesto, CA 95350": {
+  "lat": 37.647136,
+  "lng": -120.984089,
+  "match": "exact",
+  "matched": "800 SCENIC DR, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "800 Scenic Dr, Modesto, CA 95350": {
+  "lat": 37.647136,
+  "lng": -120.984089,
+  "match": "exact",
+  "matched": "800 SCENIC DR, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "800 Scenic Dr, Ste D, Modesto, CA 95350": {
+  "lat": 37.647136,
+  "lng": -120.984089,
+  "match": "exact",
+  "matched": "800 SCENIC DR, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "801 11th St, Modesto, CA 95354": {
+  "lat": 37.63929,
+  "lng": -120.997108,
+  "match": "exact",
+  "matched": "801 11TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "811 5th St, Modesto, CA 95351": {
+  "lat": 37.63507,
+  "lng": -121.002917,
+  "match": "exact",
+  "matched": "811 5TH ST, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "819 17th St, Ste 300, Modesto, CA 95354": {
+  "lat": 37.64373,
+  "lng": -120.991596,
+  "match": "exact",
+  "matched": "819 17TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "821 13th St, Modesto, CA 95354": {
+  "lat": 37.640903,
+  "lng": -120.995424,
+  "match": "exact",
+  "matched": "821 13TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "823 E Orangeburg Ave, Modesto, CA 95350": {
+  "lat": 37.663646,
+  "lng": -120.983354,
+  "match": "exact",
+  "matched": "823 E ORANGEBURG AVE, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "825 Delbon Ave, Turlock, CA 95382": {
+  "lat": 37.510536,
+  "lng": -120.839517,
+  "match": "exact",
+  "matched": "825 DELBON AVE, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "825 E Monte Vista Ave, Turlock, CA 95382": {
+  "lat": 37.521923,
+  "lng": -120.839536,
+  "match": "exact",
+  "matched": "825 E MONTE VISTA AVE, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "830 Scenic Dr, Ste A, Modesto, CA 95350": {
+  "lat": 37.64714,
+  "lng": -120.983743,
+  "match": "exact",
+  "matched": "830 SCENIC DR, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "854 I St, Hickman, CA 95323": {
+  "lat": 37.622224,
+  "lng": -120.749417,
+  "match": "exact",
+  "matched": "854 I ST, HICKMAN, CA, 95323",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "8900 Laird St, Grayson, CA 95363": {
+  "lat": 37.561968,
+  "lng": -121.178734,
+  "match": "non_exact",
+  "matched": "8900 LAIRD ST, PATTERSON, CA, 95363",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "893 Lander Ave, Turlock, CA 95382": {
+  "lat": 37.484349,
+  "lng": -120.849042,
+  "match": "non_exact",
+  "matched": "893 LANDER AVE, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "901 W Rumble Rd, Modesto, CA 95350": {
+  "lat": 37.682033,
+  "lng": -121.004021,
+  "match": "exact",
+  "matched": "901 W RUMBLE RD, MODESTO, CA, 95350",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "906 Imperial Ave, Modesto, CA 95358": {
+  "lat": 37.600927,
+  "lng": -121.005159,
+  "match": "exact",
+  "matched": "906 IMPERIAL AVE, MODESTO, CA, 95358",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "908 Sierra Dr, Modesto, CA 95351": {
+  "lat": 37.631112,
+  "lng": -121.005398,
+  "match": "exact",
+  "matched": "908 SIERRA DR, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "909 15th St, Ste 6, Modesto, CA 95354": {
+  "lat": 37.643191,
+  "lng": -120.994552,
+  "match": "exact",
+  "matched": "909 15TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "912 D St, Modesto, CA 95354": {
+  "lat": 37.636065,
+  "lng": -120.991521,
+  "match": "exact",
+  "matched": "912 D ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "915 17th St, Modesto, CA 95354": {
+  "lat": 37.644654,
+  "lng": -120.992693,
+  "match": "exact",
+  "matched": "915 17TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "917 Oakdale Rd, Modesto, CA 95353": {
+  "lat": 37.656427,
+  "lng": -120.957496,
+  "match": "non_exact",
+  "matched": "917 OAKDALE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "917 Oakdale Rd, Modesto, CA 95355": {
+  "lat": 37.656427,
+  "lng": -120.957496,
+  "match": "exact",
+  "matched": "917 OAKDALE RD, MODESTO, CA, 95355",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "920 16th St, Modesto, CA 95354": {
+  "lat": 37.644084,
+  "lng": -120.993614,
+  "match": "exact",
+  "matched": "920 16TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "924 Sunset Ave, Modesto, CA 95351": {
+  "lat": 37.617611,
+  "lng": -121.002747,
+  "match": "exact",
+  "matched": "924 SUNSET AVE, MODESTO, CA, 95351",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "931 10th St, Modesto, CA 95354": {
+  "lat": 37.639964,
+  "lng": -120.999752,
+  "match": "exact",
+  "matched": "931 10TH ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "98 I St, Empire, CA 95319": {
+  "lat": 37.639574,
+  "lng": -120.898526,
+  "match": "variant",
+  "matched": "98 I ST, MODESTO, CA, 95357",
+  "source": "US Census Geocoder (Public_AR_Current), query: 98 I St, Modesto, CA 95357"
+ },
+ "Alley between 219 and 221 S Broadway, Turlock, CA 95380": {
+  "lat": 37.491931,
+  "lng": -120.846181,
+  "match": "variant",
+  "matched": "219 S BROADWAY, TURLOCK, CA, 95380",
+  "source": "US Census Geocoder (Public_AR_Current), query: 219 S Broadway, Turlock, CA 95380"
+ },
+ "One University Circle, Turlock, CA 95382 (Student Services Building)": {
+  "lat": 37.522431,
+  "lng": -120.858586,
+  "match": "variant",
+  "matched": "1 UNIVERSITY CIR, TURLOCK, CA, 95382",
+  "source": "US Census Geocoder (Public_AR_Current), query: 1 University Cir, Turlock, CA 95382"
+ }
+}

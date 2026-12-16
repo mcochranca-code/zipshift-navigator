@@ -26,6 +26,12 @@ export const DIRECTORY_CATEGORY_LABELS: Record<DirectoryCategory, Record<Directo
   storage_mail: { en: "Storage and mail", es: "Almacenamiento y correo" },
   pets: { en: "Pets", es: "Mascotas" },
   dv: { en: "Safety programs", es: "Programas de seguridad" },
+  crisis: { en: "Crisis and support lines", es: "Crisis y líneas de apoyo" },
+  recovery: { en: "Substance use treatment and recovery", es: "Tratamiento del uso de sustancias y recuperación" },
+  dental: { en: "Dental care", es: "Atención dental" },
+  library: { en: "Libraries and computer access", es: "Bibliotecas y acceso a computadoras" },
+  lgbtq: { en: "LGBTQ+ services", es: "Servicios LGBTQ+" },
+  faith_based: { en: "Faith-based services", es: "Servicios de organizaciones religiosas" },
 };
 
 export const QUICK_FILTER_LABELS: Record<QuickFilterKey, Record<DirectoryLanguage, string>> = {

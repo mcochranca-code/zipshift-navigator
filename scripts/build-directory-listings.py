@@ -20,17 +20,31 @@ OUT = os.path.join(ROOT, "server", "data", "directory", "listings-2026-12-10.jso
 IDS = os.path.join(ROOT, "server", "data", "directory", "listing-ids.json")
 BASELINE = os.path.join(ROOT, "server", "data", "directory", "route-audit-baseline-2026-11-11.json")
 DOC = os.path.join(ROOT, "docs", "directory-sources.md")
+# Address -> coordinates from the US Census geocoder (scripts/geocode-directory.py). Missing = no map pin.
+GEOCODES = os.path.join(ROOT, "server", "data", "directory", "geocodes.json")
+_GEO = json.load(open(GEOCODES)) if os.path.exists(GEOCODES) else {}
+
+
+def coords(row, sensitive):
+    """Map position for a listing: never for safety listings or listings without a street address."""
+    if sensitive:
+        return None, None
+    hit = _GEO.get(row["address"].strip())
+    if not hit:
+        return None, None
+    return hit["lat"], hit["lng"]
 
 NS = "not stated"
 WITHHELD = "withheld for safety"
 CATEGORIES = ["shelter", "coordinated_entry", "housing", "food", "health", "id_documents", "benefits", "employment", "legal", "reentry",
-              "veterans", "youth", "seniors_disability", "transportation", "phones_internet", "hygiene", "storage_mail", "pets", "dv"]
+              "veterans", "youth", "seniors_disability", "transportation", "phones_internet", "hygiene", "storage_mail", "pets", "dv",
+              "crisis", "recovery", "dental", "library", "lgbtq", "faith_based"]
 WALK_IN = {"yes", "appointment", "walk-in or appointment", NS}
 YNS = {"yes", "no", NS}
 # The only fields a researched listing carries (shared/directory.ts DirectoryListing, minus id).
 FIELDS = {"name", "category", "extraCategories", "subcategories", "description", "address", "city", "zip", "phone", "hours", "eligibility", "documents",
           "documentAlternatives", "documentsDisclosedBeforeVisit", "spanishIntake", "interpreterOnRequest", "walkIn", "cost", "transitRoute", "website",
-          "sourceUrl", "accessDate", "verificationStatus", "sensitive", "baselineListingId", "origin"}
+          "sourceUrl", "accessDate", "verificationStatus", "sensitive", "baselineListingId", "origin", "lat", "lng"}
 
 # Researched listings from the earlier batches (b01-b04) that are the same program as a
 # 2026-11-11 audit row. Later batches pass baseline= directly.
@@ -80,6 +94,7 @@ def normalise(row):
     if sensitive:
         docs, disclosed = WITHHELD, WITHHELD
     baseline = row.get("baselineListingId") or BASELINE_BY_NAME.get(row["name"])
+    lat, lng = coords(row, sensitive)
     return {
         "name": row["name"].strip(),
         "category": row["category"],
@@ -107,6 +122,8 @@ def normalise(row):
         "sensitive": sensitive,
         "baselineListingId": baseline,
         "origin": "research-2026-12-10",
+        "lat": lat,
+        "lng": lng,
     }
 
 
@@ -123,6 +140,9 @@ def validate(listings, baseline_ids):
         if item["walkIn"] not in WALK_IN: errors.append(f"{where}: walkIn {item['walkIn']}")
         if item["spanishIntake"] not in YNS or item["interpreterOnRequest"] not in YNS: errors.append(f"{where}: language field")
         if item["baselineListingId"] and item["baselineListingId"] not in baseline_ids: errors.append(f"{where}: unknown baseline {item['baselineListingId']}")
+        if item["lat"] is not None and not (36.9 < item["lat"] < 38.2 and -121.6 < item["lng"] < -120.3): errors.append(f"{where}: coordinates outside Stanislaus County")
+        if item["phone"] != NS and not re.search(r"\(\d{3}\) \d{3}-\d{4}|^1-\d{3}-\d{3}-\d{4}$|^988$|^211$", item["phone"]): errors.append(f"{where}: phone format {item['phone']}")
+        if item["website"] and not re.match(r"^https?://", item["website"]): errors.append(f"{where}: website URL")
         if set(item) != FIELDS: errors.append(f"{where}: unexpected fields {sorted(set(item) ^ FIELDS)}")
         k = key(item)
         if k in seen: errors.append(f"{where}: duplicate name+address")
@@ -176,7 +196,8 @@ def write_doc(listings, skipped, batches, baseline, retired):
     w(f"- 2026-11-11 audit baseline rows: **{len(baseline)}**; {len(mapped)} are covered by a researched listing, {len(audit_only)} stay as audit-only listings (`AUD-L##`)")
     w(f"- Public directory size (researched public + audit-only public): **{len(public) + len([r for r in audit_only if not r['sensitive']])}**")
     w(f"- Skipped during research: **{len(skipped)}** entries, plus the **{len(retired)}** retired county CSV records")
-    w(f"- Research batches: {', '.join(f'`{b}`' for b in batches)}\n")
+    w(f"- Map pins: **{sum(1 for i in public if i['lat'] is not None)}** of {len(public)} public listings have coordinates, geocoded from the street address with the US Census geocoder (`scripts/geocode-directory.py`, cache `server/data/directory/geocodes.json`). Phone-only, online and multi-site listings have no pin; safety listings never do.")
+    w(f"- Research batches: {', '.join(f'`{b}`' for b in batches)}. `b99_retag.py` adds the crisis, recovery, faith_based, lgbtq, library and dental need tags to earlier listings from their own names and services.\n")
     w("## Listings by category\n")
     w("Primary category, and every listing that serves the category (primary or extra), which is what the category filter matches.\n")
     w("| Category | Primary | Serves |")
