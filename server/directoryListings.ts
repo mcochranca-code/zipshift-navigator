@@ -241,14 +241,26 @@ export const DIRECTORY_RESEARCH_SOURCE = "public-research-2026-12-10";
 
 /**
  * Copies the researched listings into directory_resources (with the 20261211 columns) so staff
- * search and handoffs can reference them. Idempotent; skipped once every listing is present.
+ * search and handoffs can reference them. Idempotent: only missing or changed listings are written.
  */
 export async function syncDirectoryListings(store: ReportStore, listings: readonly DirectoryListing[] = RESEARCHED_LISTINGS, importedAt = Date.now()) {
   if (!listings.length) return { inserted: 0 };
-  const [rows] = await store.query<Array<{ count: number }>>("SELECT COUNT(*) AS count FROM directory_resources WHERE source = ?", [DIRECTORY_RESEARCH_SOURCE]);
-  if (Number(rows?.[0]?.count || 0) >= listings.length) return { inserted: 0 };
+  // Upsert only listings that are missing or whose name, address, phone, hours or source changed,
+  // so a rebuilt dataset reaches the table without rewriting every row on each cold start.
+  const [rows] = await store.query<Array<{ source_id: string; name: string; address: string; phone: string; hours_text: string | null; source_url: string | null }>>(
+    "SELECT source_id, name, address, phone, hours_text, source_url FROM directory_resources WHERE source = ?",
+    [DIRECTORY_RESEARCH_SOURCE]
+  );
+  const stored = new Map((rows || []).map((row) => [row.source_id, row]));
+  const changed = listings.filter((listing) => {
+    const row = stored.get(listing.id);
+    if (!row) return true;
+    return row.name !== listing.name.slice(0, 255) || row.address !== listing.address.slice(0, 255) || row.phone !== listing.phone.slice(0, 60) ||
+      (row.hours_text ?? "") !== listing.hours.slice(0, 255) || (row.source_url ?? "") !== listing.sourceUrl.slice(0, 500);
+  });
+  if (!changed.length) return { inserted: 0 };
   let inserted = 0;
-  for (const listing of listings) {
+  for (const listing of changed) {
     const zip = listing.zip || listing.address.match(/\b9\d{4}\b/)?.[0] || null;
     await store.execute(
       `INSERT INTO directory_resources
