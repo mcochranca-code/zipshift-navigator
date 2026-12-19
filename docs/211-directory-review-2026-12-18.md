@@ -8,9 +8,9 @@ Source: the Food and Housing sections of the 211 Stanislaus Resource Directory (
 - `scripts/directory-research/b98_211_fill.py` fills 31 blank fields (mostly websites, plus a few descriptions) on listings that were already there.
 - Programs already listed with matching details (CalFresh CSA sites in Modesto, Turlock, Oakdale and Patterson; all 12 senior luncheon cafes and their days; Second Harvest; United Samaritans; Modesto Love Center; Vine House; MoPride; Access Center; Housing Authority; Project Sentinel; Modesto and Turlock Gospel Missions; Youth Navigation Center; Family Promise; STANCO; We Care) were not duplicated.
 
-## Differences to check by hand
+## Differences, resolved in favor of 211
 
-Where 211 disagrees with what the directory already had, the existing value was kept. Check these with the provider and edit the original batch if 211 is right.
+On 2026-12-18 the project owner set 211 Stanislaus as a verified source. Each difference below now uses 211's value (OVERRIDE_211 in `b98_211_fill.py`); every listing keeps its ZS-D number. The Day Center ZIP stays 95354 because 211's 96353 is not a Stanislaus ZIP, and the Turlock Salvation Army pantry keeps its own pantry phone (the Corps number is on the Corps listing).
 
 | Listing | Directory has | 211 says |
 |---|---|---|

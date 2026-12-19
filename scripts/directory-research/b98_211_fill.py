@@ -62,3 +62,33 @@ for row in lib.ALL:
             row[field] = value
             FILLED.append((row["name"], field))
 lib.FILLED_211 = FILLED
+
+# 2026-12-18, project owner: "use 211 as verified source". Where 211 Stanislaus disagrees with an existing
+# listing, 211's value now wins. The listing keeps its ZS-D number (listing-ids.json maps the new
+# name+address key to the same number) and its source becomes the 211 directory.
+D211 = "https://www.211stanislaus.org/directory"
+OVERRIDE_211 = {
+    "Riverbank Christian Food Sharing (Scout Hall)": {"address": "3718 High St, Riverbank, CA 95367", "phone": "(209) 869-3710"},
+    "Oakdale Community Sharing Center food pantry": {"address": "579 Center St, Oakdale, CA 95361",
+                                                     "hours": "Tue 8:00 AM-11:30 AM; 1st Thu of the month 8:00 AM-10:30 AM"},
+    "Westside Food Pantry": {"phone": "(209) 892-8221"},
+    "Community Housing and Shelter Services (CHSS)": {"address": "708 8th St, Modesto, CA 95354"},
+    "Central Valley Opportunity Center (CVOC)": {"address": "1231 8th St, Ste 425, Modesto, CA 95354"},
+    "Catholic Charities Veteran's Support Services": {"address": "1506 H St, Modesto, CA 95354", "phone": "(209) 444-5943",
+                                                      "description": "Supportive services for homeless veterans and families at risk of homelessness: rental assistance, utility payments, medical and mental health referrals, food and nutrition help. Also (209) 529-3784."},
+    "American Red Cross - Modesto": {"address": "2301 Woodland Ave, Ste 7-8, Modesto, CA", "phone": "(800) 733-2767", "hours": "24/7 phone line"},
+    "Turlock Salvation Army food pantry": {"address": "893 Lander Ave, Turlock, CA 95380"},
+}
+missing = [n for n in OVERRIDE_211 if n not in names]
+if missing:
+    raise SystemExit(f"b98_211_fill: no listing named {missing}")
+OVERRIDDEN = []
+for row in lib.ALL:
+    for field, value in (OVERRIDE_211.get(row["name"]) or {}).items():
+        if row.get(field) != value:
+            OVERRIDDEN.append((row["name"], field, row.get(field), value))
+            row[field] = value
+            if field == "address":
+                row["zip"] = None  # re-derived from the address by the build
+            row["sourceUrl"], row["accessDate"] = D211, "2026-12-18"
+lib.OVERRIDDEN_211 = OVERRIDDEN

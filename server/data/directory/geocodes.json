@@ -1462,6 +1462,13 @@
   "matched": "565 CENTER ST, OAKDALE, CA, 95361",
   "source": "US Census Geocoder (Public_AR_Current)"
  },
+ "579 Center St, Oakdale, CA 95361": {
+  "lat": 37.761224,
+  "lng": -120.84059,
+  "match": "exact",
+  "matched": "579 CENTER ST, OAKDALE, CA, 95361",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
  "581 E Canal Dr, Turlock, CA 95380": {
   "lat": 37.500591,
   "lng": -120.842472,
@@ -1579,6 +1586,13 @@
   "lng": -121.001861,
   "match": "exact",
   "matched": "704 I ST, MODESTO, CA, 95354",
+  "source": "US Census Geocoder (Public_AR_Current)"
+ },
+ "708 8th St, Modesto, CA 95354": {
+  "lat": 37.636352,
+  "lng": -120.998825,
+  "match": "exact",
+  "matched": "708 8TH ST, MODESTO, CA, 95354",
   "source": "US Census Geocoder (Public_AR_Current)"
  },
  "708 H St, Modesto, CA 95354": {
