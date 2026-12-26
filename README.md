@@ -80,12 +80,15 @@ Database-backed integration tests and API workflows require a configured MySQL/M
 - QR codes on provider cards.
 - Privacy and research consent entry points with role-aware routing.
 - Emergency, county, and specialized resource directories.
+- **Report a problem with this listing** on every directory record (wrong phone, address, hours, who can get help, what to bring, closed, language help, or something else) with an optional short note. Nothing about the reporter is stored, and emails, ID numbers and (except on a wrong-phone report) phone numbers are stripped from the note before it is saved.
+- **Keep it reminders:** set a follow-up reminder on any listing, or a benefit-renewal reminder (Medi-Cal, CalFresh, CalWORKs, General Assistance, SSI/SSP, other) with a lead time, and download it as a standard `.ics` calendar file. No account; reminders follow the session-only model (kept on the device only with "Remember on this device") and are never sent to the server.
 
 ### Staff and field operations
 
 - Staff workspace for referrals, cases, YellowBook encounters, reports, notifications, and audit events.
 - Floating field-tools dock for notifications, preparation checklists, transit, capacity reports, referral sharing, SOAP notes, and shift handoffs.
-- Offline mutation queue stored in browser `localStorage`. The current client clears this queue when connectivity returns; it does not replay queued mutations to the API.
+- Offline mutation queue stored in browser `localStorage`. On reconnect (and on start-up when online) queued case-linked writes are replayed in order to `POST /api/events` with the queued item's id as the idempotency key, and only accepted items are cleared. Items that fail (offline, signed out, refused, or a kind with no sync route yet, such as capacity reports) stay queued with the reason; staff can retry or discard them from the dock.
+- **Directory steward queue:** listing problem reports (public reports and handoff dead ends) with listing, reason, redacted note and time, shown in the staff/admin Service directory section with an open/resolved status. Stewards and administrators resolve or reopen; other directory roles read only.
 - Privacy mode for minimum-necessary display and bilingual labels.
 - Persistent session indicators and authorized workspace switching.
 - Field-tools Hide/Show control with local persistence.
@@ -105,6 +108,9 @@ Database-backed integration tests and API workflows require a configured MySQL/M
 - Participant completion and retention trend charts with high-resolution export.
 - Consent expiry and unanswered safety-item reminder workflows.
 - Admin pages, global settings, revision history, user controls, and audit logging.
+- **Pathway-audit task events** (The Route to Help, Appendix D3): researchers and research coders record audit attempts per study (scenario, listing, channel, ordered event sequence, contact status, requirement encountered, redirect, capacity observed, actionable contact, dead end, failure reason, missingness code, elapsed time, rater ID). Rows are append-only; per-item percent agreement and Cohen's kappa compare two raters on the same attempt ID; CSV export uses D3 column names and, like other row-level exports, needs a second approver and is audited.
+
+See `docs/research-alignment-2026-12.md` for how each research requirement maps to the app and what remains.
 
 ## Architecture
 

@@ -45,6 +45,9 @@ import { DECLINE_REASONS, HANDOFF_CODE_RELIABILITY, HANDOFF_STATE_LABELS, HANDOF
 import { ACK_ACTION_TARGET, ACK_LINK_ACTIONS, ACK_LINK_TTL_MS, actorKinds, availableActions, buildHandoffPacket, chooseActor, completesWorkItem, isNextStep, isReceiver, presentHandoff, receivingOnPlatform, senderMayConfirm, tryNextAlternates, workItemsForState, type AckLinkAction, type AgencyInfo, type HandoffRow, type PlannedWorkItem, type ProviderRecord } from "./handoffService";
 import type { LinkedNotification, NotificationLink } from "../shared/notificationLinks";
 import { buildHandoffClosureReport, handoffClosureReportToCsv, parseReportPeriod, type HandoffReportRow } from "./handoffReports";
+import { LISTING_REPORT_SELECT, listingReportStatusFilter, presentListingReport, type ListingReportRow } from "./listingReports";
+import { isListingReportStatus } from "../shared/directory";
+import { interRaterAgreement, parsePathwayAuditInput, pathwayAuditsToCsv, type PathwayAuditRecord } from "../shared/pathwayAudit";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1654,6 +1657,38 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
 
   registerDirectoryRoutes(app, { store: () => db as unknown as ReportStore });
 
+  // Directory steward queue: listing problem reports (Route to Help §6 correction route). Reports carry
+  // a listing id, reason, optional redacted note and time; never a reporter, case or handoff id.
+  const listingsById = new Map(ALL_DIRECTORY_LISTINGS.map((listing) => [listing.id, listing]));
+  /** Resolving needs the steward's full directory scope or administration; "suggest" scopes may only read. */
+  const canResolveListingReports = (session: SessionContext) => capabilityScope(session.staff?.role, "directory.edit") === "all" || can(session.staff?.role, "admin.manage");
+
+  app.get("/api/staff/directory/reports", async (req, res) => {
+    const session = await requireSession(req, res); if (!session) return;
+    const filter = listingReportStatusFilter(req.query.status);
+    const [rows] = await db.query<RowDataPacket[]>(`${LISTING_REPORT_SELECT}${filter.sql} ORDER BY created_at DESC LIMIT 500`);
+    const reports = (rows as unknown as ListingReportRow[]).map((row) => presentListingReport(row, listingsById));
+    res.json({ reports, status: filter.status, canResolve: canResolveListingReports(session) });
+  });
+
+  app.patch("/api/staff/directory/reports/:reportId", async (req, res) => {
+    const session = await requireSession(req, res); if (!session) return;
+    if (!canResolveListingReports(session)) return res.status(403).json({ error: "Only a directory steward or administrator can resolve listing reports.", code: "steward_only" });
+    const status = (req.body as { status?: unknown } | undefined)?.status;
+    if (!isListingReportStatus(status)) return res.status(400).json({ error: "Set the status to open or resolved." });
+    const timestamp = now();
+    const [result] = await db.execute(
+      status === "resolved"
+        ? "UPDATE work_items SET state = 'done', completed_at = ?, completed_by = ? WHERE id = ? AND kind = 'directory_report'"
+        : "UPDATE work_items SET state = 'open', completed_at = NULL, completed_by = NULL WHERE id = ? AND kind = 'directory_report'",
+      status === "resolved" ? [timestamp, session.user.id, req.params.reportId] : [req.params.reportId]
+    );
+    if (!(result as { affectedRows?: number }).affectedRows) return res.status(404).json({ error: "Report not found." });
+    const [rows] = await db.query<RowDataPacket[]>(`${LISTING_REPORT_SELECT} AND id = ? LIMIT 1`, [req.params.reportId]);
+    const row = (rows as unknown as ListingReportRow[])[0];
+    res.json({ report: row ? presentListingReport(row, listingsById) : null });
+  });
+
   app.post("/api/feedback", async (req, res) => {
     const session = await getSession(req);
     const body = req.body as { caseId?: string; accessRating?: string; barriers?: unknown; narrative?: string; source?: string };
@@ -2521,6 +2556,7 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     if (exportType === "case-report-csv" && (!can(session.staff?.role, "case.export") || (capabilityScope(session.staff?.role, "case.export") === "team" && scopeId !== session.staff?.agencyId))) return res.status(403).json({ error: "Your role cannot request this export for that agency.", code: "capability_required" });
     if (exportType === "research-study-csv" && !can(session.staff?.role, "research.export")) return res.status(403).json({ error: "Your role cannot request a study export.", code: "capability_required" });
     if (exportType === "research-study-csv" && !(await hasStudyAccess(session, scopeId))) return res.status(403).json({ error: "You are not assigned to this study." });
+    if (exportType === "pathway-audit-csv" && (!can(session.staff?.role, "research.export") || !(await hasStudyAccess(session, scopeId)))) return res.status(403).json({ error: "Only study members with export rights can request the pathway-audit CSV.", code: "capability_required" });
     const id = randomUUID();
     const requestedAt = now();
     await db.execute(
@@ -3473,6 +3509,62 @@ export async function createZipShiftApp(options: ZipShiftAppOptions = {}) {
     await db.execute("INSERT INTO generated_reports (id, requested_by, report_type, filters_json, created_at) VALUES (?, ?, ?, ?, ?)", [randomUUID(), session.user.id, "research-deidentified-export", JSON.stringify({ studyId: req.params.studyId }), now()]);
     await recordExportAudit(session, "research-study-pseudonymous-csv", { identified: false, rowCount: rows.length, targetId: req.params.studyId, filters: { studyId: req.params.studyId, approvalId: approval.row.id, approvedBy: approval.row.decided_by } });
     res.setHeader("Content-Type", "text/csv; charset=utf-8"); res.setHeader("Content-Disposition", "attachment; filename=zipshift-research-deidentified.csv"); res.send(csvRows.map((row) => row.map(escape).join(",")).join("\n"));
+  });
+
+  // Pathway-audit task events (Route to Help Appendix D3), scoped to study membership. Auditors test public
+  // routes; rows hold no client or participant data. The CSV is row-level, so it still needs a second approver.
+  const PATHWAY_AUDIT_COLUMNS = "id, study_id, attempt_key, rater_id, scenario_id, scenario_version, listing_id, channel, attempt_date, start_at, end_at, elapsed_seconds, event_sequence_json, contact_status, requirement_encountered, redirect_destination, capacity_status_observed, actionable_contact, dead_end, failure_reason, missingness_code, condition_assignment, tool_version, protocol_version, notes_redacted, created_at";
+  const presentPathwayAudit = (row: RowDataPacket): PathwayAuditRecord => {
+    let events: PathwayAuditRecord["events"] = [];
+    try { const parsed = JSON.parse(String(row.event_sequence_json || "[]")); if (Array.isArray(parsed)) events = parsed; } catch { events = []; }
+    const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
+    return {
+      id: row.id, studyId: row.study_id, attemptKey: row.attempt_key, raterId: row.rater_id, scenarioId: row.scenario_id, scenarioVersion: row.scenario_version ?? null,
+      listingId: row.listing_id, channel: row.channel, attemptDate: row.attempt_date, startAt: num(row.start_at), endAt: num(row.end_at), elapsedSeconds: num(row.elapsed_seconds), events,
+      contactStatus: row.contact_status, requirementEncountered: row.requirement_encountered, redirectDestination: row.redirect_destination ?? null, capacityStatusObserved: row.capacity_status_observed ?? null,
+      actionableContact: Boolean(Number(row.actionable_contact)), deadEnd: Boolean(Number(row.dead_end)), failureReason: row.failure_reason, missingnessCode: row.missingness_code ?? null,
+      conditionAssignment: row.condition_assignment ?? null, toolVersion: row.tool_version ?? null, protocolVersion: row.protocol_version ?? null, notesRedacted: row.notes_redacted ?? null, createdAt: Number(row.created_at),
+    };
+  };
+  const loadPathwayAudits = async (studyId: string) => {
+    const [rows] = await db.query<RowDataPacket[]>(`SELECT ${PATHWAY_AUDIT_COLUMNS} FROM pathway_audit_attempts WHERE study_id = ? ORDER BY created_at ASC LIMIT 5000`, [studyId]);
+    return rows.map(presentPathwayAudit);
+  };
+
+  app.get("/api/research/studies/:studyId/pathway-audits", async (req, res) => {
+    const session = await requireRole(req, res, ["admin", "researcher"]); if (!session) return;
+    if (!(await hasStudyAccess(session, req.params.studyId))) return res.status(403).json({ error: "You are not assigned to this study." });
+    const attempts = await loadPathwayAudits(req.params.studyId);
+    res.json({ attempts: [...attempts].reverse(), agreement: interRaterAgreement(attempts) });
+  });
+
+  app.post("/api/research/studies/:studyId/pathway-audits", async (req, res) => {
+    const session = await requireRole(req, res, ["admin", "researcher"]); if (!session) return;
+    if (!(await hasStudyAccess(session, req.params.studyId))) return res.status(403).json({ error: "You are not assigned to this study." });
+    const parsed = parsePathwayAuditInput(req.body, (id) => listingsById.has(id));
+    if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+    const input = parsed.value;
+    const timestamp = now(); const id = randomUUID();
+    await db.execute(
+      `INSERT INTO pathway_audit_attempts (${PATHWAY_AUDIT_COLUMNS}, recorded_by) VALUES (${PATHWAY_AUDIT_COLUMNS.split(",").map(() => "?").join(", ")}, ?)`,
+      [id, req.params.studyId, input.attemptKey, input.raterId, input.scenarioId, input.scenarioVersion, input.listingId, input.channel, input.attemptDate, input.startAt, input.endAt, input.elapsedSeconds,
+        JSON.stringify(input.events), input.contactStatus, input.requirementEncountered, input.redirectDestination, input.capacityStatusObserved, input.actionableContact, input.deadEnd, input.failureReason,
+        input.missingnessCode, input.conditionAssignment, currentBuildId(), input.protocolVersion, input.notesRedacted, timestamp, session.user.id]
+    );
+    res.status(201).json({ attempt: { ...input, id, studyId: req.params.studyId, toolVersion: currentBuildId(), createdAt: timestamp } });
+  });
+
+  app.get("/api/research/studies/:studyId/pathway-audits.csv", async (req, res) => {
+    const session = await requireRole(req, res, ["admin", "researcher"]); if (!session) return;
+    if (!(await hasStudyAccess(session, req.params.studyId))) return res.status(403).json({ error: "You are not assigned to this study." });
+    // Row-level export: a study member plus a second approver, like the participant export (spec §1, §6).
+    const approval = await consumeExportApproval(session, req.query.approval, "pathway-audit-csv", req.params.studyId);
+    if (!approval.ok) return res.status(approval.status).json({ error: approval.error, code: "export_approval_required" });
+    const attempts = await loadPathwayAudits(req.params.studyId);
+    await recordExportAudit(session, "pathway-audit-csv", { identified: false, rowCount: attempts.length, targetId: req.params.studyId, filters: { studyId: req.params.studyId, approvalId: approval.row.id, approvedBy: approval.row.decided_by } });
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", "attachment; filename=zipshift-pathway-audit-task-events.csv");
+    res.send(pathwayAuditsToCsv(attempts));
   });
 
   app.get("/api/profile/consents", async (req, res) => {

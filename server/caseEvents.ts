@@ -9,6 +9,10 @@ export const CASE_EVENT_TYPES = [
   "NAVIGATOR_MESSAGE_SENT",
   "NAVIGATOR_QUIET_HOURS_UPDATED",
   "NAVIGATOR_FHIR_PREVIEWED",
+  // Field tools offline queue replays (client/src/lib/offlineQueue.ts), idempotent by queued item id.
+  "FIELD_ENCOUNTER_NOTE_QUEUED",
+  "FIELD_SHIFT_HANDOFF_QUEUED",
+  "FIELD_REFERRAL_SHARE_QUEUED",
 ] as const;
 
 const caseEventSchema = z

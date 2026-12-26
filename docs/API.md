@@ -112,7 +112,10 @@ Consent is not authorization. A consent record does not bypass role, case, team,
 | `GET` | `/cases/mine` | Lists cases visible to the signed-in client or staff workspace. |
 | `GET` | `/notifications` | Returns notifications scoped to the current session and relevant case workflow. |
 | `GET` | `/cases/:caseId/events` | Returns the authorized case event timeline. See the cursor section below. |
-| `POST` | `/events` | Authenticated, case-scoped event ingestion with allowlist, bounded JSON, idempotency, and transaction semantics. See the event section below. |
+| `POST` | `/events` | Authenticated, case-scoped event ingestion with allowlist, bounded JSON, idempotency, and transaction semantics. See the event section below. The field-tools offline queue replays through this route (`FIELD_ENCOUNTER_NOTE_QUEUED`, `FIELD_SHIFT_HANDOFF_QUEUED`, `FIELD_REFERRAL_SHARE_QUEUED`) with the queued item id as `idempotencyKey`. |
+| `POST` | `/directory/listings/:id/report` | Public, anonymous "Report a problem": `{ reason, note? }`. `reason` is one of `phone`, `address`, `hours`, `eligibility`, `documents`, `closed`, `language`, `other`; `note` is optional, at most 280 characters, and stripped of emails, ID/card numbers, dates of birth and (except for `phone`) phone numbers before it is stored. Answers `202`. At most 5 open reports are stored per listing. |
+| `GET` | `/staff/directory/reports?status=open\|resolved\|all` | Directory steward queue (`directory.edit` or `admin.manage`): `{ reports: [{ id, listingId, listingName, reason, note, source, status, createdAt, resolvedAt }], canResolve }`. Never returns a reporter, case or handoff id. |
+| `PATCH` | `/staff/directory/reports/:reportId` | `{ status: "resolved" \| "open" }`. Steward (full directory scope) or administrator only; other roles get `403 steward_only`. |
 
 ## Cursor pagination for case events
 
@@ -290,6 +293,9 @@ Configuration changes that affect participant interpretation should remain versi
 | `GET` | `/research/participant-controls/:controlId/assessments` | Lists assessments by pseudonym, instrument, score, status, and creation time. |
 | `POST` | `/research/participant-controls/:controlId/assessments` | Records PHQ-9 or PRAPARE structured responses; validates PHQ-9 item range and derives score when needed. |
 | `GET` | `/research/studies/:studyId/export.csv` | Exports enrolled, non-directly-identifying study rows after study authorization and records a generated-report audit row. |
+| `GET` | `/research/studies/:studyId/pathway-audits` | Pathway-audit task events for a study member (`research.study` or `coding.blind`): `{ attempts, agreement }`, where `agreement` gives per-item pairs, percent agreement and Cohen's kappa over double-coded attempts. |
+| `POST` | `/research/studies/:studyId/pathway-audits` | Records one rater's coding of one attempt (Route to Help D3): `attemptKey`, `raterId`, `scenarioId`, `scenarioVersion?`, `listingId`, `channel`, `attemptDate`, `startAt?`, `endAt?`, `elapsedSeconds?`, `events[{ seq, type, at?, channel? }]`, `contactStatus`, `requirementEncountered`, `redirectDestination?`, `capacityStatusObserved?`, `actionableContact`, `deadEnd`, `failureReason`, `missingnessCode?`, `conditionAssignment?`, `protocolVersion?`, `notesRedacted?`. Vocabularies live in `shared/pathwayAudit.ts`. Append-only. |
+| `GET` | `/research/studies/:studyId/pathway-audits.csv` | CSV with D3 column names. Row-level export: needs `?approval=<id>` from an approved `pathway-audit-csv` export request (second approver, single use), and is audited. |
 
 Research exports must preserve consent, withdrawal, retention, and minimum-necessary data rules. The server never treats a client-supplied pseudonym as an authorization credential.
 

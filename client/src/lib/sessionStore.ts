@@ -20,6 +20,8 @@ export const SESSION_KEYS = {
   reduceMotion: "zipshift.reduceMotion",
   sidebarCollapsed: "zipshift.sidebar.collapsed",
   mapLegendHidden: "zipshift.map.legendHidden",
+  /** "Keep it" reminders (listing follow-ups, benefit renewals). Never sent to the server. */
+  reminders: "zipshift.reminders",
 } as const;
 
 /** Keys earlier versions kept in localStorage for every visitor. */

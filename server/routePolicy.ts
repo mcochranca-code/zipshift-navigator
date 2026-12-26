@@ -142,6 +142,11 @@ const TABLE: Array<[string, string, RoutePolicy]> = [
   ["POST", "/api/care-portal/cases/:caseId/handoffs", cap("handoff.create")],
   ["PATCH", "/api/care-portal/handoffs/:handoffId", cap("handoff.respond")],
 
+  // Directory steward queue (listing problem reports). Every directory.edit scope may read; the handler lets
+  // only the steward's full scope or an administrator resolve.
+  ["GET", "/api/staff/directory/reports", cap("directory.edit", "admin.manage")],
+  ["PATCH", "/api/staff/directory/reports/:reportId", cap("directory.edit", "admin.manage")],
+
   // Reports and exports
   ["GET", "/api/staff/reports/field-test", cap("reports.aggregate")],
   ["GET", "/api/staff/reports/zip-demand", cap("reports.aggregate")],
@@ -157,7 +162,7 @@ const TABLE: Array<[string, string, RoutePolicy]> = [
   ["POST", "/api/admin/export-requests/:requestId/deny", cap("admin.manage")],
 
   // Research (pseudonymous)
-  ["GET", "/api/research/studies", cap("research.study", "research.enroll")],
+  ["GET", "/api/research/studies", cap("research.study", "research.enroll", "coding.blind")], // coders pick the study they record pathway-audit codings in
   ["GET", "/api/research/studies/:studyId/research-config", cap("research.study")],
   ["GET", "/api/research/studies/:studyId/participant-controls", cap("research.study")],
   ["POST", "/api/research/studies/:studyId/participant-controls", cap("research.enroll")],
@@ -166,6 +171,10 @@ const TABLE: Array<[string, string, RoutePolicy]> = [
   ["GET", "/api/research/participant-controls/:controlId/assessments", cap("research.study")],
   ["POST", "/api/research/participant-controls/:controlId/assessments", cap("research.study", "clinical.forms")],
   ["GET", "/api/research/studies/:studyId/export.csv", cap("research.export")],
+  // Pathway-audit task events (Route to Help D3): study-membership scoped in the handlers; no participant data.
+  ["GET", "/api/research/studies/:studyId/pathway-audits", cap("research.study", "coding.blind")],
+  ["POST", "/api/research/studies/:studyId/pathway-audits", cap("research.study", "coding.blind")],
+  ["GET", "/api/research/studies/:studyId/pathway-audits.csv", cap("research.study", "coding.blind")],
 
   // Administration: users, agencies, invites, settings
   ["GET", "/api/admin/database-parity", cap("admin.manage")],

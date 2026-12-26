@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ExternalLink, Heart, MapPin, Phone, Search } from "lucide-react";
+import { BellRing, ChevronLeft, ExternalLink, Heart, MapPin, Phone, Search } from "lucide-react";
 import { Badge, Button, Card, StatePanel } from "./kit/Kit";
 import { readSession, writeSession } from "../lib/sessionStore";
+import { addReminder } from "../lib/reminders";
+import RemindersPanel from "./RemindersPanel";
+import { REMINDER_LEAD_DAYS, isReminderDate, type ReminderLeadDays } from "../../../shared/reminders";
 import { SkeletonCards } from "./motion/Loaders";
 import {
   DIRECTORY_CATEGORIES,
   DIRECTORY_CITIES,
   LISTING_PROBLEM_REASONS,
+  LISTING_REPORT_NOTE_MAX,
   NOT_STATED,
   QUICK_FILTER_KEYS,
   filterListings,
@@ -17,7 +21,7 @@ import {
   type ListingProblemReason,
   type QuickFilterKey,
 } from "../../../shared/directory";
-import { DIRECTORY_CATEGORY_LABELS, DIRECTORY_COPY, DOCUMENT_TYPE_LABELS, OPEN_STATE_LABELS, PROBLEM_REASON_LABELS, QUICK_FILTER_LABELS, type DirectoryLanguage } from "../../../shared/directoryText";
+import { DIRECTORY_CATEGORY_LABELS, DIRECTORY_COPY, DOCUMENT_TYPE_LABELS, LEAD_DAY_LABELS, OPEN_STATE_LABELS, PROBLEM_REASON_LABELS, QUICK_FILTER_LABELS, type DirectoryLanguage } from "../../../shared/directoryText";
 
 /*
  * Public resource directory, built from the shared kit (Card, Button, chips,
@@ -62,10 +66,12 @@ function ReportProblem({ listing, language }: { listing: DirectoryListing; langu
   const copy = DIRECTORY_COPY[language];
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ListingProblemReason>("phone");
+  const [note, setNote] = useState("");
   const [status, setStatus] = useState<"idle" | "sent" | "failed">("idle");
   const send = async () => {
     try {
-      const response = await fetch(`/api/directory/listings/${encodeURIComponent(listing.id)}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) });
+      const body = note.trim() ? { reason, note: note.trim().slice(0, LISTING_REPORT_NOTE_MAX) } : { reason };
+      const response = await fetch(`/api/directory/listings/${encodeURIComponent(listing.id)}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       setStatus(response.ok ? "sent" : "failed");
       if (response.ok) setOpen(false);
     } catch {
@@ -78,18 +84,60 @@ function ReportProblem({ listing, language }: { listing: DirectoryListing; langu
       {!open ? (
         <Button tone="ghost" size="sm" onClick={() => setOpen(true)}>{copy.reportProblem}</Button>
       ) : (
-        <div role="group" aria-label={copy.reportProblem} className="zs-btn-row" style={{ alignItems: "center" }}>
+        <div role="group" aria-label={copy.reportProblem} style={{ display: "grid", gap: 8 }}>
           <label>
             <span className="zs-sr-only">{copy.reportReason}</span>
             <select value={reason} onChange={(event) => setReason(event.target.value as ListingProblemReason)} aria-label={copy.reportReason} className="zs-input">
               {LISTING_PROBLEM_REASONS.map((item) => <option key={item} value={item}>{PROBLEM_REASON_LABELS[item][language]}</option>)}
             </select>
           </label>
-          <Button size="sm" onClick={() => void send()}>{copy.reportSend}</Button>
-          <Button tone="ghost" size="sm" onClick={() => setOpen(false)}>{copy.reportCancel}</Button>
+          <label className="zs-field">
+            <span>{copy.reportNoteLabel}</span>
+            <textarea value={note} onChange={(event) => setNote(event.target.value.slice(0, LISTING_REPORT_NOTE_MAX))} maxLength={LISTING_REPORT_NOTE_MAX} rows={2} className="zs-input" aria-describedby={`report-note-hint-${listing.id}`} data-report-note />
+            <span id={`report-note-hint-${listing.id}`} className="zs-field__hint">{copy.reportNoteHint}</span>
+          </label>
+          <div className="zs-btn-row" style={{ alignItems: "center" }}>
+            <Button size="sm" onClick={() => void send()}>{copy.reportSend}</Button>
+            <Button tone="ghost" size="sm" onClick={() => setOpen(false)}>{copy.reportCancel}</Button>
+          </div>
         </div>
       )}
       {status === "failed" && <p role="alert" className="zs-notice zs-notice--error">{copy.reportFailed}</p>}
+    </div>
+  );
+}
+
+/** "Keep it": a session-only follow-up reminder for this listing, downloadable as a calendar file. Nothing is sent to the server. */
+function ListingReminder({ listing, language }: { listing: DirectoryListing; language: DirectoryLanguage }) {
+  const copy = DIRECTORY_COPY[language];
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState("");
+  const [leadDays, setLeadDays] = useState<ReminderLeadDays>(1);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const add = () => {
+    if (!isReminderDate(date)) { setMessage({ kind: "error", text: copy.remindersBadDate }); return; }
+    const details = [listing.phone !== NOT_STATED ? `${copy.phone}: ${listing.phone}` : "", listing.address !== NOT_STATED ? `${copy.address}: ${listing.address}` : "", listing.hours !== NOT_STATED ? `${copy.hours}: ${listing.hours}` : ""].filter(Boolean).join("\n");
+    const added = addReminder({ kind: "listing", title: `${copy.remindListingTitle}: ${listing.name}`, date, leadDays, listingId: listing.id, program: null, details });
+    setMessage(added ? { kind: "ok", text: copy.remindAdded } : { kind: "error", text: copy.remindersFull });
+    if (added) setOpen(false);
+  };
+  return (
+    <div className="zs-directory-reminder">
+      {!open ? (
+        <Button tone="ghost" size="sm" onClick={() => { setOpen(true); setMessage(null); }}><BellRing size={14} aria-hidden="true" />{copy.remindSet}</Button>
+      ) : (
+        <div role="group" aria-label={`${copy.remindSet}: ${listing.name}`} className="zs-btn-row" style={{ alignItems: "flex-end" }}>
+          <label className="zs-field"><span>{copy.remindDate}</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="zs-input" data-reminder-date /></label>
+          <label className="zs-field"><span>{copy.remindLead}</span>
+            <select value={leadDays} onChange={(event) => setLeadDays(Number(event.target.value) as ReminderLeadDays)} className="zs-input">
+              {REMINDER_LEAD_DAYS.map((days) => <option key={days} value={days}>{LEAD_DAY_LABELS[days][language]}</option>)}
+            </select>
+          </label>
+          <Button size="sm" onClick={add}>{copy.remindAdd}</Button>
+          <Button tone="ghost" size="sm" onClick={() => setOpen(false)}>{copy.reportCancel}</Button>
+        </div>
+      )}
+      {message && <p role={message.kind === "ok" ? "status" : "alert"} className={`zs-notice ${message.kind === "ok" ? "zs-notice--success" : "zs-notice--error"}`}>{message.text}</p>}
     </div>
   );
 }
@@ -135,6 +183,7 @@ export function ListingCard({ listing, language, favorite, onToggleFavorite, now
         {copy.provenance} · {copy.checked} {listing.accessDate} · <strong>{copy.mayBeOutOfDate}</strong>
         {listing.baselineListingId ? ` · ${copy.baseline} (${listing.baselineListingId})` : ""}
       </p>
+      <ListingReminder listing={listing} language={language} />
       <ReportProblem listing={listing} language={language} />
     </Card>
   );
@@ -225,6 +274,7 @@ export default function CountyResourceDirectory({ onBack, language = "en" }: { o
           </div>
           <p className="zs-field__hint">{copy.safetyNote}</p>
         </Card>
+        <RemindersPanel language={language} />
         {loading ? (
           <SkeletonCards className="mt-6" count={6} label={copy.loading} />
         ) : loadError ? (
