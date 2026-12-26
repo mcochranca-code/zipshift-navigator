@@ -7,7 +7,7 @@ import { Download, ShieldCheck } from "lucide-react";
  * single-use, belongs to the person who asked, and lasts 24 hours.
  */
 
-type ExportType = "case-report-csv" | "research-study-csv";
+type ExportType = "case-report-csv" | "research-study-csv" | "pathway-audit-csv";
 
 type ExportRequest = {
   id: string;
@@ -94,14 +94,16 @@ export default function ExportApprovalPanel({ exportType, scopeId, title }: { ex
     setBusy(true); setError(null); setMessage(null);
     const url = isCase
       ? `/api/staff/reports/export?approval=${encodeURIComponent(item.id)}&agencyId=${encodeURIComponent(item.scopeId)}`
-      : `/api/research/studies/${encodeURIComponent(item.scopeId)}/export.csv?approval=${encodeURIComponent(item.id)}`;
+      : exportType === "pathway-audit-csv"
+        ? `/api/research/studies/${encodeURIComponent(item.scopeId)}/pathway-audits.csv?approval=${encodeURIComponent(item.id)}`
+        : `/api/research/studies/${encodeURIComponent(item.scopeId)}/export.csv?approval=${encodeURIComponent(item.id)}`;
     try {
       const response = await fetch(url, { credentials: "include" });
       if (!response.ok) await readJson(response);
       const blob = await response.blob();
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = isCase ? "zipshift-case-report.csv" : "zipshift-research-deidentified.csv";
+      link.download = isCase ? "zipshift-case-report.csv" : exportType === "pathway-audit-csv" ? "zipshift-pathway-audit-task-events.csv" : "zipshift-research-deidentified.csv";
       link.click();
       URL.revokeObjectURL(link.href);
       setMessage("Downloaded. This approval is now used.");

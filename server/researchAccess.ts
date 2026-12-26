@@ -53,7 +53,10 @@ export const RESEARCHER_ALLOWED_ROUTES: readonly RouteRule[] = [
   rule("GET", "/api/county-resources", "public"),
   rule("GET", "/api/directory/listings", "public provider directory"),
   rule("GET", "/api/directory/listings/:id", "public provider directory"),
-  rule("POST", "/api/directory/listings/:id/report", "anonymous listing problem report; no free text"),
+  rule("POST", "/api/directory/listings/:id/report", "anonymous listing problem report; optional short note with personal details stripped"),
+  // Directory steward queue: stewards are research-tier accounts. Reports name a public listing and a reason only; the capability check still limits it to directory.edit.
+  rule("GET", "/api/staff/directory/reports", "steward queue of anonymous listing reports (no client data); capability-checked"),
+  rule("PATCH", "/api/staff/directory/reports/:id", "steward resolves a listing report (no client data); capability-checked"),
   rule("GET", "/api/global-settings", "public theme"),
   rule("GET", "/api/pages/:id", "public pages"),
   rule("POST", "/api/analytics/zip-search", "anonymous aggregate telemetry"),
@@ -78,6 +81,10 @@ export const RESEARCHER_ALLOWED_ROUTES: readonly RouteRule[] = [
   rule("PATCH", "/api/research/participant-controls/:id/retention", "research retention control on a pseudonymous record"),
   rule("POST", "/api/research/participant-controls/:id/withdraw", "research withdrawal on a pseudonymous record"),
   rule("GET", "/api/research/participant-controls/:id/assessments", "pseudonymous measures"),
+  // Pathway-audit task events: auditors' codings of public service routes; no participant data; membership-scoped.
+  rule("GET", "/api/research/studies/:id/pathway-audits", "pathway-audit task events (no participant data, membership-scoped)"),
+  rule("POST", "/api/research/studies/:id/pathway-audits", "record a pathway-audit attempt (no participant data, membership-scoped)"),
+  rule("GET", "/api/research/studies/:id/pathway-audits.csv", "pathway-audit task-event export (no participant data), audited"),
   rule("POST", "/api/research/participant-controls/:id/assessments", "pseudonymous measures"),
 ];
 

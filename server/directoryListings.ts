@@ -24,6 +24,7 @@ import {
   filterListings,
   isListingProblemReason,
   isWithheldListing,
+  sanitizeListingReportNote,
   listingProvenance,
   openState,
   parseFilterQuery,
@@ -215,19 +216,25 @@ export function registerDirectoryRoutes(app: Express, deps: { store: () => Repor
     res.json({ listing: presentListing(listing, now()) });
   });
 
-  /** "Report a problem with this listing": anonymous, no free text stored, queued for the directory steward. */
+  /**
+   * "Report a problem with this listing": anonymous, queued for the directory steward. An optional
+   * short note is kept only after personal details are stripped (shared/redact.ts); nothing about
+   * the reporter (account, IP, device) is stored.
+   */
   app.post("/api/directory/listings/:id/report", async (req: Request, res: Response) => {
     const listing = listings().find((item) => item.id === req.params.id);
     if (!listing || isWithheldListing(listing)) return res.status(404).json({ error: "Listing not found." });
-    const reason = (req.body as { reason?: unknown } | undefined)?.reason;
+    const body = req.body as { reason?: unknown; note?: unknown } | undefined;
+    const reason = body?.reason;
     if (!isListingProblemReason(reason)) return res.status(400).json({ error: "Choose what is wrong with this listing." });
+    const note = sanitizeListingReportNote(body?.note, reason);
     try {
       const store = deps.store();
       const [rows] = await store.query<Array<{ count: number }>>("SELECT COUNT(*) AS count FROM work_items WHERE source_type = 'directory_listing' AND source_id = ? AND state = 'open'", [listing.id]);
       if (Number(rows?.[0]?.count || 0) < MAX_OPEN_REPORTS_PER_LISTING) {
         await store.execute(
           "INSERT INTO work_items (id, source_type, source_id, case_id, kind, owner_user_id, owner_agency_id, owner_role, owner_team, state, due_at, escalate_at, payload_json, created_at) VALUES (?, 'directory_listing', ?, NULL, 'directory_report', NULL, NULL, 'steward', NULL, 'open', NULL, NULL, ?, ?)",
-          [randomUUID(), listing.id, JSON.stringify({ providerId: listing.id, reason, source: "public_report" }), now().getTime()]
+          [randomUUID(), listing.id, JSON.stringify(note ? { providerId: listing.id, reason, source: "public_report", note } : { providerId: listing.id, reason, source: "public_report" }), now().getTime()]
         );
       }
       res.status(202).json({ received: true });

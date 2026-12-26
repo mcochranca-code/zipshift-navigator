@@ -104,14 +104,30 @@ describe("public directory routes", () => {
 describe("report a problem route", () => {
   const post = (id: string, body: unknown) => fetch(`${base}/api/directory/listings/${id}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-  it("queues a steward work item without free text", async () => {
+  it("queues a steward work item with listing id and reason only when no note is given", async () => {
     current = fakeStore(0);
-    const response = await post(visible[0].id, { reason: "hours", note: "ignored free text" });
+    const response = await post(visible[0].id, { reason: "hours" });
     expect(response.status).toBe(202);
     expect(current.inserted).toHaveLength(1);
     expect(current.inserted[0].sql).toContain("directory_report");
     const payload = JSON.parse(String(current.inserted[0].params[2]));
     expect(payload).toEqual({ providerId: visible[0].id, reason: "hours", source: "public_report" });
+  });
+
+  it("keeps an optional short note only after personal details are stripped", async () => {
+    current = fakeStore(0);
+    const response = await post(visible[0].id, { reason: "hours", note: `Closes at 3 now. Call me at 209-555-0142 or me@example.com ${"x".repeat(400)}` });
+    expect(response.status).toBe(202);
+    const payload = JSON.parse(String(current.inserted[0].params[2]));
+    expect(payload.note.startsWith("Closes at 3 now. Call me at [removed] or [removed]")).toBe(true);
+    expect(payload.note.length).toBeLessThanOrEqual(280);
+    expect(payload).not.toHaveProperty("reporter");
+  });
+
+  it("keeps a corrected phone number on a wrong-phone report", async () => {
+    current = fakeStore(0);
+    await post(visible[0].id, { reason: "phone", note: "Correct number is (209) 555-0100" });
+    expect(JSON.parse(String(current.inserted[0].params[2])).note).toBe("Correct number is (209) 555-0100");
   });
 
   it("rejects an unknown reason", async () => {

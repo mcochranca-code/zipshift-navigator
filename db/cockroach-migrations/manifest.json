@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T02:36:42.279Z",
+  "generatedAt": "2026-12-26T17:20:33.659Z",
   "inputDir": "server/migrations",
   "outputDir": "db/cockroach-migrations",
   "files": [
@@ -181,6 +181,14 @@
       "sha256": "583a89da6970e8f679759566c491f1590f9900e509967e4c53da5bb127509b99",
       "warnings": [
         "20261213_intake_pdf_flow.sql: CHAR(36) identifiers are preserved for compatibility; native UUID conversion is deferred"
+      ]
+    },
+    {
+      "source": "20261226_pathway_audit_attempts.sql",
+      "output": "20261226_pathway_audit_attempts.cockroach.sql",
+      "sha256": "a8e64ab469f35c6b314053684c457254dddb757b9bf668fed10b07cc59974404",
+      "warnings": [
+        "20261226_pathway_audit_attempts.sql: CHAR(36) identifiers are preserved for compatibility; native UUID conversion is deferred"
       ]
     }
   ]

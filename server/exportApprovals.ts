@@ -19,6 +19,7 @@ import { containsLikelyIdentifier } from "../shared/privacyText";
 export const EXPORT_TYPES = {
   "case-report-csv": { scopeType: "agency", label: "Identified case CSV (one agency)" },
   "research-study-csv": { scopeType: "study", label: "Pseudonymous study CSV" },
+  "pathway-audit-csv": { scopeType: "study", label: "Pathway-audit task-event CSV" },
 } as const;
 
 export type ExportType = keyof typeof EXPORT_TYPES;

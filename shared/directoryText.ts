@@ -3,6 +3,7 @@
  * Every user-facing string the directory adds lives here in both languages.
  */
 import type { DirectoryCategory, DocumentType, ListingProblemReason, OpenState, QuickFilterKey } from "./directory";
+import type { BenefitProgram, ReminderLeadDays } from "./reminders";
 
 export type DirectoryLanguage = "en" | "es";
 
@@ -69,6 +70,24 @@ export const PROBLEM_REASON_LABELS: Record<ListingProblemReason, Record<Director
   other: { en: "Something else", es: "Otra cosa" },
 };
 
+export const BENEFIT_PROGRAM_LABELS: Record<BenefitProgram, Record<DirectoryLanguage, string>> = {
+  medi_cal: { en: "Medi-Cal", es: "Medi-Cal" },
+  calfresh: { en: "CalFresh", es: "CalFresh" },
+  calworks: { en: "CalWORKs", es: "CalWORKs" },
+  general_assistance: { en: "General Assistance", es: "Asistencia General" },
+  ssi: { en: "SSI / SSP", es: "SSI / SSP" },
+  other: { en: "Other benefit", es: "Otro beneficio" },
+};
+
+export const LEAD_DAY_LABELS: Record<ReminderLeadDays, Record<DirectoryLanguage, string>> = {
+  0: { en: "On the day", es: "El mismo día" },
+  1: { en: "1 day before", es: "1 día antes" },
+  3: { en: "3 days before", es: "3 días antes" },
+  7: { en: "1 week before", es: "1 semana antes" },
+  14: { en: "2 weeks before", es: "2 semanas antes" },
+  30: { en: "30 days before", es: "30 días antes" },
+};
+
 export const DIRECTORY_COPY = {
   en: {
     title: "Stanislaus County resource directory",
@@ -126,6 +145,25 @@ export const DIRECTORY_COPY = {
     reportCancel: "Cancel",
     reportThanks: "Thank you. A directory steward will check this listing.",
     reportFailed: "The report could not be sent. Please try again later.",
+    reportNoteLabel: "Tell us more (optional)",
+    reportNoteHint: "Do not add your name, phone, or other personal details.",
+    remindSet: "Set a reminder",
+    remindDate: "Date",
+    remindLead: "Remind me",
+    remindAdd: "Add reminder",
+    remindAdded: "Reminder added. Download the calendar file to keep it.",
+    remindListingTitle: "Follow up",
+    remindersTitle: "My reminders",
+    remindersIntro: "Keep track of renewals and follow-ups. Reminders stay in this browser tab only, unless you turn on Remember on this device. Nothing is sent to ZipShift.",
+    remindersEmpty: "No reminders yet.",
+    remindersProgram: "Benefit",
+    remindersRenewalTitle: "renewal is due",
+    remindersRenewalDetails: "Send your renewal before this date so your benefits do not stop. Medi-Cal, CalFresh, and CalWORKs can be renewed at BenefitsCal.com or with your county office.",
+    remindersDownload: "Download calendar file (.ics)",
+    remindersDownloadAll: "Download all (.ics)",
+    remindersRemove: "Remove",
+    remindersBadDate: "Choose a valid date.",
+    remindersFull: "You have the most reminders this list can hold. Remove one first.",
     safetyNote: "Domestic violence and other safety programs are not shown here. Call the National Domestic Violence Hotline at 1-800-799-7233 or text START to 88788.",
     footer: "Listings come from public agency and provider pages. ZipShift has not checked them with staff. This is part of an informatics-based intervention strategy and makes no claim that it improves access. Call before you go.",
     sourceCount: "public listings",
@@ -194,6 +232,25 @@ export const DIRECTORY_COPY = {
     reportCancel: "Cancelar",
     reportThanks: "Gracias. Una persona encargada del directorio revisará este listado.",
     reportFailed: "No se pudo enviar el reporte. Intente más tarde.",
+    reportNoteLabel: "Cuéntenos más (opcional)",
+    reportNoteHint: "No escriba su nombre, teléfono ni otros datos personales.",
+    remindSet: "Poner un recordatorio",
+    remindDate: "Fecha",
+    remindLead: "Avisarme",
+    remindAdd: "Agregar recordatorio",
+    remindAdded: "Recordatorio agregado. Descargue el archivo de calendario para guardarlo.",
+    remindListingTitle: "Dar seguimiento",
+    remindersTitle: "Mis recordatorios",
+    remindersIntro: "Lleve la cuenta de renovaciones y seguimientos. Los recordatorios se quedan solo en esta pestaña, a menos que active Recordar en este dispositivo. No se envía nada a ZipShift.",
+    remindersEmpty: "Todavía no hay recordatorios.",
+    remindersProgram: "Beneficio",
+    remindersRenewalTitle: "vence la renovación",
+    remindersRenewalDetails: "Envíe su renovación antes de esta fecha para que sus beneficios no se detengan. Medi-Cal, CalFresh y CalWORKs se pueden renovar en BenefitsCal.com o con la oficina del condado.",
+    remindersDownload: "Descargar archivo de calendario (.ics)",
+    remindersDownloadAll: "Descargar todos (.ics)",
+    remindersRemove: "Quitar",
+    remindersBadDate: "Elija una fecha válida.",
+    remindersFull: "Ya tiene el máximo de recordatorios. Quite uno primero.",
     safetyNote: "Los programas de violencia doméstica y otros de seguridad no se muestran aquí. Llame a la Línea Nacional contra la Violencia Doméstica al 1-800-799-7233 o envíe START al 88788.",
     footer: "Los listados vienen de páginas públicas de agencias y proveedores. ZipShift no los ha verificado con el personal. Esto es parte de una estrategia de intervención basada en la informática y no afirma que mejore el acceso. Llame antes de ir.",
     sourceCount: "listados públicos",

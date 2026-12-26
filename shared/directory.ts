@@ -11,6 +11,7 @@
  * (2026-11-11 audit baseline is frozen and linked, never edited), Privacy 5
  * (domestic-violence listings are stored but never sent to the public).
  */
+import { redactPersonalDetails } from "./redact";
 import { isSensitiveLocation } from "./sensitiveLocations";
 
 export const NOT_STATED = "not stated" as const;
@@ -421,3 +422,32 @@ export type ListingProblemReason = (typeof LISTING_PROBLEM_REASONS)[number];
 export function isListingProblemReason(value: unknown): value is ListingProblemReason {
   return typeof value === "string" && (LISTING_PROBLEM_REASONS as readonly string[]).includes(value);
 }
+
+/** Optional note on a problem report: short, and stripped of personal details before it is stored. */
+export const LISTING_REPORT_NOTE_MAX = 280;
+
+/** A "wrong phone" note may carry the listing's correct number; every other note has phone numbers removed. */
+export function sanitizeListingReportNote(raw: unknown, reason: ListingProblemReason): string {
+  return redactPersonalDetails(raw, { maxLength: LISTING_REPORT_NOTE_MAX, keepPhoneNumbers: reason === "phone" });
+}
+
+/** Steward queue status: a report is open until a steward checks the listing and resolves it. */
+export const LISTING_REPORT_STATUSES = ["open", "resolved"] as const;
+export type ListingReportStatus = (typeof LISTING_REPORT_STATUSES)[number];
+
+export function isListingReportStatus(value: unknown): value is ListingReportStatus {
+  return typeof value === "string" && (LISTING_REPORT_STATUSES as readonly string[]).includes(value);
+}
+
+/** What the staff/admin workspace shows for one report (never a case id, never who reported it). */
+export type ListingReport = {
+  id: string;
+  listingId: string | null;
+  listingName: string | null;
+  reason: ListingProblemReason | "dead_end" | null;
+  note: string | null;
+  source: "public_report" | "handoff_dead_end";
+  status: ListingReportStatus;
+  createdAt: number;
+  resolvedAt: number | null;
+};

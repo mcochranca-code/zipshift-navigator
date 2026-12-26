@@ -6,6 +6,8 @@ import StaffInvitesPanel from "./StaffInvitesPanel";
 import { MfaChallenge, MfaEnrollment, StaffAuthShell } from "./StaffAuth";
 import AccessOutcomeRecorder from "./AccessOutcomeRecorder";
 import AccessOutcomesPanel from "./AccessOutcomesPanel";
+import ListingReportsPanel from "./ListingReportsPanel";
+import PathwayAuditPanel from "./PathwayAuditPanel";
 import HandoffClosureReportPanel from "./HandoffClosureReportPanel";
 import ExportApprovalPanel from "./ExportApprovalPanel";
 import { useDialogA11y } from "../lib/a11y";
@@ -265,6 +267,7 @@ function LoginPanel({ role, onAuthenticated, onBack }: { role: StaffRole; onAuth
 
 export default function StaffWorkspace({ role, onBack, onSessionChange, section, focus, caseId, caseNumber, participantId, embedded = false, onSignedIn }: StaffWorkspaceProps) {
   const [user, setUser] = useState<WorkspaceUser | null>(null);
+  const [capabilities, setCapabilities] = useState<string[]>([]);
   const [mfaPending, setMfaPending] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [activeSection, setActiveSection] = useState<StaffSection>(role === "admin" ? "cases" : "overview");
@@ -291,12 +294,16 @@ export default function StaffWorkspace({ role, onBack, onSessionChange, section,
   // aggregate tools only; the server refuses the rest with 403 regardless.
   const researchOnly = isResearchOnly(user);
   const identifiedAccess = canAccessIdentifiedData(user);
-  const navigation = useMemo<StaffSection[]>(() => role === "admin" ? ["overview", "outcomes", "navigator", "directory", "cases", "research", "yellowbook", "reports", "team"] : researchOnly ? ["overview", "outcomes", "research", "reports"] : ["overview", "outcomes", "navigator", "cases", "research", "yellowbook", "reports"], [role, researchOnly]);
+  // Directory stewards are research-tier accounts; they also get the directory section and its problem-report queue.
+  const steward = capabilities.includes("directory.edit") && researchOnly;
+  const canStudy = role === "admin" || capabilities.includes("research.study");
+  const navigation = useMemo<StaffSection[]>(() => role === "admin" ? ["overview", "outcomes", "navigator", "directory", "cases", "research", "yellowbook", "reports", "team"] : researchOnly ? (steward ? ["overview", "outcomes", "directory", "research", "reports"] : ["overview", "outcomes", "research", "reports"]) : ["overview", "outcomes", "navigator", "cases", "research", "yellowbook", "reports"], [role, researchOnly, steward]);
 
   const loadSession = async () => {
     setCheckingSession(true);
     try {
-      const data = await requestJson<{ user: WorkspaceUser; mfa?: { verified: boolean } | null }>("/api/auth/me");
+      const data = await requestJson<{ user: WorkspaceUser; mfa?: { verified: boolean } | null; staff?: { capabilities?: string[] } | null }>("/api/auth/me");
+      setCapabilities(Array.isArray(data.staff?.capabilities) ? data.staff!.capabilities! : []);
       setMfaPending(data.mfa?.verified === false);
       setUser(data.user);
       onSessionChange?.(data.user);
@@ -370,7 +377,10 @@ export default function StaffWorkspace({ role, onBack, onSessionChange, section,
       setStudies(studyData.studies);
       const studyId = studyData.studies.find((study) => study.id === selectedStudyId)?.id || studyData.studies[0]?.id || "";
       setSelectedStudyId(studyId);
-      if (studyId) {
+      if (studyId && !canStudy) {
+        // Research coders record pathway-audit codings only; participant tools stay closed to them.
+        setResearchParticipants([]); setResearchConfig(null);
+      } else if (studyId) {
         const [participantData, configData] = await Promise.all([
           requestJson<{ participants: ResearchParticipant[] }>(`/api/research/studies/${studyId}/participant-controls`),
           requestJson<ResearchConfig>(`/api/research/studies/${studyId}/research-config`),
@@ -465,9 +475,11 @@ export default function StaffWorkspace({ role, onBack, onSessionChange, section,
         {activeSection === "overview" && <AnalyticsPanel report={report} fieldTest={fieldTest} loading={loadingData} onOpenReports={() => setActiveSection("reports")} onOpenCases={identifiedAccess ? () => setActiveSection("cases") : undefined} />}
         {activeSection === "outcomes" && <><AccessOutcomesPanel /><div className="mt-6"><HandoffClosureReportPanel /></div></>}
         {activeSection === "navigator" && <NavigatorPanel cases={cases} loading={loadingData} onAdvance={(record) => void advanceNavigatorCase(record)} onSelect={(record) => setSelectedCase({ ...record })} onOpenFhir={(record) => { setFhirCase(record); void requestJson("/api/staff/navigator-events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId: record.id, eventType: "NAVIGATOR_FHIR_PREVIEWED", details: { caseNumber: record.caseNumber } }) }).catch((err) => setError(err instanceof Error ? err.message : "Unable to log the FHIR preview.")); }} />}
+        {activeSection === "directory" && <div className="mb-6"><ListingReportsPanel /></div>}
         {activeSection === "directory" && <DirectoryPanel loading={loadingData} resources={directory} search={directorySearch} onSearch={setDirectorySearch} onSubmit={() => void loadDirectory()} />}
         {activeSection === "cases" && <CasesPanel cases={cases} loading={loadingData} filter={caseStatus} onFilter={setCaseStatus} onSelect={setSelectedCase} onOpenYellowBook={(record) => { setYellowBookCase(record); setActiveSection("yellowbook"); }} />}
         {activeSection === "research" && <ResearchConsole studies={studies} selectedStudyId={selectedStudyId} onStudyChange={(value) => { setSelectedStudyId(value); setSelectedParticipantId(""); }} config={researchConfig} participants={researchParticipants} cases={identifiedAccess ? cases.filter((record) => record.studyId === selectedStudyId) : []} canEnroll={identifiedAccess} loading={loadingData} selectedParticipantId={selectedParticipantId} onParticipantChange={setSelectedParticipantId} assessments={selectedAssessments} onRefresh={() => { void loadResearch(); if (selectedParticipantId) void loadParticipantAssessments(selectedParticipantId); }} onError={setError} />}
+        {activeSection === "research" && selectedStudyId && <div className="mt-6"><PathwayAuditPanel studyId={selectedStudyId} canExport={role === "admin" || capabilities.includes("research.export")} /></div>}
         {activeSection === "yellowbook" && (yellowBookCase ? <YellowBookEncounter caseId={yellowBookCase.id} caseNumber={yellowBookCase.caseNumber} clientName={yellowBookCase.clientName} serviceCategory={yellowBookCase.serviceCategory} onBack={() => setActiveSection("cases")} /> : <YellowBookLauncher cases={cases} loading={loadingData} onOpen={(record) => setYellowBookCase(record)} />)}
         {activeSection === "reports" && <ReportsPanel report={report} zipDemand={zipDemand} loading={loadingData} canExportCases={identifiedAccess} />}
         {activeSection === "team" && <div className="space-y-6"><StaffInvitesPanel /><AdminControlCenter /></div>}

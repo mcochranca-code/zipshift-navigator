@@ -29,6 +29,9 @@ const EXPECTED_RESEARCHER_ROUTES = new Set([
   "GET /api/exports/requests", "POST /api/exports/requests",
   "PATCH /api/research/participant-controls/:controlId/retention", "POST /api/research/participant-controls/:controlId/withdraw",
   "GET /api/research/participant-controls/:controlId/assessments", "POST /api/research/participant-controls/:controlId/assessments",
+  // Research alignment 2026-12: pathway-audit task events (no participant data) and the directory steward queue (stewards are research-tier).
+  "GET /api/research/studies/:studyId/pathway-audits", "POST /api/research/studies/:studyId/pathway-audits", "GET /api/research/studies/:studyId/pathway-audits.csv",
+  "GET /api/staff/directory/reports", "PATCH /api/staff/directory/reports/:reportId",
 ]);
 
 const concrete = (route: string) => route.replace(/:[A-Za-z]+/g, "test-id");

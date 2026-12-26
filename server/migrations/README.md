@@ -92,3 +92,9 @@ Partner intake's case scope (`agency_handoffs`) now also covers cases with a sen
 ## 20261213 — Fillable intake PDFs
 
 `20261213_intake_pdf_flow.sql` repoints the ten `intake_packet_forms.storage_url` values at the blank PDFs now shipped at `/forms/intake/<file>`, and adds `intake_form_sessions` (draft field values, signature document, completed file, handoff) and `intake_handoff_documents` (which completed forms went with a handoff, and why others were held back). See `docs/intake-pdf-flow.md`.
+
+## 20261226 — Pathway-audit task events
+
+`20261226_pathway_audit_attempts.sql` adds `pathway_audit_attempts` (The Route to Help, Appendix D3): one row per rater per audit attempt, scoped to a study (`study_id` → `studies`, cascade), with scenario, listing (service), channel, attempt date, start/end and elapsed seconds, the ordered event sequence (JSON), contact status, requirement encountered, redirect destination, capacity observed, `actionable_contact`, `dead_end`, failure reason, missingness code, condition, tool (build) and protocol versions, a redacted note, `recorded_by` and `created_at`. Two raters coding the same attempt share `attempt_key` and differ by `rater_id`. Application code only inserts, so adjudications never erase original ratings. No client or participant data. Routes: `GET/POST /api/research/studies/:studyId/pathway-audits` and `GET …/pathway-audits.csv` (study-membership scoped; `research.study` or `coding.blind`; the CSV also needs a second-approver `pathway-audit-csv` export approval). `CREATE TABLE IF NOT EXISTS` only; translated to `db/cockroach-migrations/20261226_pathway_audit_attempts.cockroach.sql`.
+
+Listing problem reports need no migration: they stay in `work_items` (kind `directory_report`, added in 20261210), with an optional redacted `note` in `payload_json`; resolving sets `state = 'done'` with `completed_at` / `completed_by`.
