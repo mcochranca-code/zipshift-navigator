@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Bell, BookOpen, Bookmark, BriefcaseBusiness, ClipboardCheck, ClipboardList, Compass, FileBarChart2, FileText, FlaskConical, FolderKanban, Handshake, HeartHandshake, Home as HomeIcon, Info, Landmark, LayoutDashboard, ListChecks, Map, MessageSquare, NotebookPen, ScrollText, Search, Settings, ShieldAlert, ShieldCheck, Sparkles, UserCircle, UsersRound, X } from "lucide-react";
+import { Bell, BookOpen, HeartPulse, Bookmark, BriefcaseBusiness, ClipboardCheck, ClipboardList, Compass, FileBarChart2, FileText, FlaskConical, FolderKanban, Handshake, HeartHandshake, Home as HomeIcon, Info, Landmark, LayoutDashboard, ListChecks, Map, MessageSquare, NotebookPen, ScrollText, Search, Settings, ShieldAlert, ShieldCheck, Sparkles, UserCircle, UsersRound, X } from "lucide-react";
 import { navGroups, sameRoute, type AppRoute, type NavContext, type NavIcon } from "../../lib/routes";
 
 /**
@@ -12,7 +12,7 @@ import { navGroups, sameRoute, type AppRoute, type NavContext, type NavIcon } fr
 
 export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   home: HomeIcon, search: Search, map: Map, greenbook: BookOpen, aor: MessageSquare, saved: Bookmark, status: ClipboardList,
-  emergency: ShieldAlert, county: Landmark, guided: Sparkles, profile: UserCircle, notifications: Bell, history: ListChecks, consent: ShieldCheck,
+  emergency: ShieldAlert, county: Landmark, guided: Sparkles, coverage: HeartPulse, profile: UserCircle, notifications: Bell, history: ListChecks, consent: ShieldCheck,
   caseload: UsersRound, handoffs: Handshake, work: BriefcaseBusiness, care: HeartHandshake, intake: ClipboardCheck, outcomes: FileBarChart2,
   reports: LayoutDashboard, research: FlaskConical, encounter: NotebookPen, directory: FolderKanban, team: Settings, portal: Compass,
   settings: Settings, about: Info, privacy: ShieldCheck, terms: FileText, feedback: ScrollText,

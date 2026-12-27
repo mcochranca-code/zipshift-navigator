@@ -19,6 +19,7 @@ export const CLIENT_SCREEN_COVERAGE = [
   { id: "privacy", label: "Privacy Policy", sourceState: "Support link", selector: "menu" },
   { id: "terms", label: "Terms of Use", sourceState: "Support link", selector: "menu" },
   { id: "settings", label: "Settings", sourceState: "Accessibility and language", selector: "more" },
+  { id: "coverage-updates", label: "Coverage updates", sourceState: "Monthly HPSJ, Health Net, Medi-Cal and CalAIM reminders", selector: "sidebar+home" },
 ] as const;
 
 export const FIGMA_PRIMARY_CLIENT_PAGES = [

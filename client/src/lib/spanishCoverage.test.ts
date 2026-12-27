@@ -7,6 +7,7 @@ import { REFERRAL_STATUS_COPY } from "../../../shared/referralStatus";
 import { DV_HOTLINE_COPY } from "../../../shared/sensitiveLocations";
 import { FLOW_COPY } from "./flowCopy";
 import { DIRECTORY_COPY } from "../components/ClientDirectory";
+import { COVERAGE_COPY } from "../components/CoverageUpdates";
 
 // Brief (c)8: full Spanish for IntakeFormFlow and every client string on the public path.
 const ROOT = path.resolve(__dirname, "../../..");
@@ -30,6 +31,7 @@ const FULLY_TRANSLATED = [
   "client/src/components/flow/FlowChrome.tsx",
   "client/src/components/NotificationCenter.tsx",
   "client/src/components/ReferralHistory.tsx",
+  "client/src/components/CoverageUpdates.tsx",
 ];
 
 /**
@@ -61,7 +63,7 @@ describe("Spanish coverage", () => {
   });
 
   it("every copy table has the same keys in English and Spanish, with no empty Spanish values", () => {
-    for (const [name, table] of Object.entries({ INTAKE_COPY, STEP_COPY, REFERRAL_STATUS_COPY, DV_HOTLINE_COPY, FLOW_COPY, DIRECTORY_COPY })) {
+    for (const [name, table] of Object.entries({ INTAKE_COPY, STEP_COPY, REFERRAL_STATUS_COPY, DV_HOTLINE_COPY, FLOW_COPY, DIRECTORY_COPY, COVERAGE_COPY })) {
       expect(keyShape(table.es), name).toEqual(keyShape(table.en));
       const flat = JSON.stringify(table.es);
       expect(flat, name).not.toMatch(/""/);
