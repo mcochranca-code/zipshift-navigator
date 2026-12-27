@@ -11,7 +11,9 @@ import ClientProfile from "../components/ClientProfile";
 import ClientDirectory from "../components/ClientDirectory";
 import NotificationCenter from "../components/NotificationCenter";
 import EmergencyResourceDirectory from "../components/EmergencyResourceDirectory";
-import CoverageUpdates from "../components/CoverageUpdates";
+import CoverageUpdates, { formatCoverageDate } from "../components/CoverageUpdates";
+import { COVERAGE_EDITIONS } from "../../../shared/coverage-updates";
+import { currentEdition, localIsoDate, orderCoverageItems } from "../../../shared/coverageUpdates";
 import CountyResourceDirectory from "../components/CountyResourceDirectory";
 import ClientQuickGuideModal from "../components/ClientQuickGuideModal";
 import ReferralDestinationFlow from "../components/ReferralDestinationFlow";
@@ -115,7 +117,6 @@ const GREENBOOK_LOGO_ON_DARK = BRAND.greenbookLogoOnDark;
 const AOR_LOGO = BRAND.aorLogo;
 const ZIPSHIFT_LOGO = BRAND.zipshiftLogo;
 const ZIPSHIFT_LOGO_ON_DARK = BRAND.zipshiftLogoOnDark;
-const PROMO_VIDEO = "/manus-storage/zipshift-navigator-website-promo-30s_1fd1b365.mp4";
 const RESOURCE_LOGOS = {
   county: "/manus-storage/01-stanislaus-county-oes_b879595d.png",
   directory: "/manus-storage/02-211-stanislaus_acf1341e.png",
@@ -1200,10 +1201,20 @@ export default function Home() {
               {lastReferralCode && <p style={{ margin: resume ? "10px 0 0" : 0, fontSize: 14, color: fg }}>{language === "es" ? "Su código de referencia:" : "Your referral code:"} <strong style={{ fontFamily: "ui-monospace, monospace", letterSpacing: 0.5 }}>{lastReferralCode}</strong> <button type="button" onClick={() => navigate("referral-status")} style={{ border: "none", background: "none", color: "var(--zs-color-brand)", fontWeight: 800, fontSize: 14, cursor: "pointer", padding: 0, textDecoration: "underline" }}>{language === "es" ? "Revisar estado" : "Check status"}</button></p>}
             </section>;
           })()}
-          {lowData ? <p style={{ marginBottom: 20, fontSize: 13, color: subFg }}>{language === "es" ? "Modo de pocos datos activado: video e imágenes ocultos." : "Low-data mode is on: video and images are hidden."} <button type="button" onClick={() => setLowData(false)} style={{ border: "none", background: "none", color: "var(--zs-color-brand)", fontWeight: 700, cursor: "pointer", padding: 0, fontSize: 13 }}>{language === "es" ? "Mostrar" : "Show them"}</button></p> :           <section aria-labelledby="zipshift-promo-title" style={{ marginBottom: 20, overflow: "hidden", borderRadius: 16, background: "var(--zs-theme-text)", boxShadow: "var(--zs-shadow-3)" }}>
-            <video src={PROMO_VIDEO} controls muted playsInline preload="metadata" style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }} aria-label={language === "es" ? "Video de 30 segundos sobre ZipShift Navigator" : "ZipShift Navigator 30-second overview video"} />
-            <div style={{ padding: "12px 14px 14px", color: "var(--zs-theme-on-primary)" }}><div id="zipshift-promo-title" style={{ fontWeight: 800, fontSize: 14 }}>{language === "es" ? "Conoce ZipShift Navigator" : "See ZipShift Navigator in action"}</div><div style={{ marginTop: 4, color: "var(--zs-color-border)", fontSize: 12 }}>{language === "es" ? "Recursos, acceso y coordinación en un solo lugar." : "Resources, access, and care coordination in one place."}</div></div>
-          </section>}
+          {lowData && <p style={{ marginBottom: 12, fontSize: 13, color: subFg }}>{language === "es" ? "Modo de pocos datos activado: imágenes ocultas." : "Low-data mode is on: images are hidden."} <button type="button" onClick={() => setLowData(false)} style={{ border: "none", background: "none", color: "var(--zs-color-brand)", fontWeight: 700, cursor: "pointer", padding: 0, fontSize: 13 }}>{language === "es" ? "Mostrar" : "Show them"}</button></p>}
+          {(() => {
+            const edition = currentEdition(COVERAGE_EDITIONS, localIsoDate(new Date()));
+            if (!edition) return null;
+            const top = orderCoverageItems(edition.items).slice(0, 3);
+            return <section aria-labelledby="home-coverage-title" data-home-coverage-updates style={{ marginBottom: 20, borderRadius: 16, background: cardBg, border: `1px solid ${borderColor}`, boxShadow: "var(--zs-shadow-3)", padding: "14px 16px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--zs-color-brand-strong)" }}><HeartPulse size={18} aria-hidden="true" /><h2 id="home-coverage-title" style={{ margin: 0, fontSize: 16, fontWeight: 900 }}>{language === "es" ? "Novedades de cobertura de Medi-Cal" : "Medi-Cal coverage updates"}</h2></div>
+              <p style={{ margin: "6px 0 10px", fontSize: 13, color: subFg }}>{edition.title[language]}</p>
+              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+                {top.map((item) => <li key={item.id} style={{ fontSize: 14, color: fg }}><strong>{item.title[language]}</strong>{item.effective_date ? <span style={{ color: subFg }}> · {formatCoverageDate(item.effective_date, language)}</span> : null}<div style={{ fontSize: 12, color: subFg }}>{item.plan}</div></li>)}
+              </ul>
+              <button type="button" data-open-coverage-updates onClick={() => navigate("coverage-updates")} style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 8, border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)", padding: "10px 14px", fontWeight: 900, fontSize: 12, cursor: "pointer" }}>{language === "es" ? `Ver las ${edition.items.length} novedades` : `See all ${edition.items.length} updates`}<ArrowRight size={14} aria-hidden="true" /></button>
+            </section>;
+          })()}
           {navigatorLoadError && online && <div role="status" data-offline-fallback style={{ marginBottom: 14, padding: "10px 12px", borderRadius: 9, background: "var(--zs-color-brand-soft)", color: "var(--zs-color-brand-strong)", fontSize: 13 }}>{language === "es" ? `No pudimos conectar con el servidor. Mostrando la lista del ${listingsAsOfLabel}.` : `We can't reach the server. Showing listings as of ${listingsAsOfLabel}.`}</div>}
           {/* Search bar */}
           <div style={{
