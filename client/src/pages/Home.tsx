@@ -11,6 +11,7 @@ import ClientProfile from "../components/ClientProfile";
 import ClientDirectory from "../components/ClientDirectory";
 import NotificationCenter from "../components/NotificationCenter";
 import EmergencyResourceDirectory from "../components/EmergencyResourceDirectory";
+import CoverageUpdates from "../components/CoverageUpdates";
 import CountyResourceDirectory from "../components/CountyResourceDirectory";
 import ClientQuickGuideModal from "../components/ClientQuickGuideModal";
 import ReferralDestinationFlow from "../components/ReferralDestinationFlow";
@@ -267,7 +268,7 @@ const SCREEN_TITLES: Partial<Record<Screen, string>> = {
   "intake-form": "Intake form", "admin-dashboard": "Admin workspace", "researcher-analytics": "Research workspace", "referral-history": "My referrals",
   "client-profile": "Profile", "client-directory": "Client directory", "county-directory": "County resource directory", "emergency-directory": "Emergency resources",
   notifications: "Notifications", "referral-destination": "Referral destination", "role-portal": "Choose a workspace", "staff-intake": "Staff intake",
-  "referrals-dispatch": "Referrals dispatch", "care-coordination": "Care coordination", "specialist-dashboard": "Handoffs", "guided-entry": "Guided start", "staff-home": "Staff home",
+  "referrals-dispatch": "Referrals dispatch", "care-coordination": "Care coordination", "specialist-dashboard": "Handoffs", "guided-entry": "Guided start", "staff-home": "Staff home", "coverage-updates": "Coverage updates",
 };
 
 /** Spanish labels for the Get Help needs; the English value is what the API stores. */
@@ -282,7 +283,7 @@ const SCREEN_TITLES_ES: Partial<Record<Screen, string>> = {
   about: "Acerca de", privacy: "Privacidad", terms: "Términos", feedback: "Comentarios", settings: "Configuración", "referral-status": "Revisar mi referencia",
   "intake-form": "Formulario para pedir ayuda", "referral-history": "Mis referencias", "client-profile": "Perfil", "client-directory": "Directorio completo",
   "county-directory": "Directorio del condado", "emergency-directory": "Recursos de emergencia", notifications: "Notificaciones",
-  "referral-destination": "A dónde enviar la solicitud", "guided-entry": "Empezar aquí",
+  "referral-destination": "A dónde enviar la solicitud", "guided-entry": "Empezar aquí", "coverage-updates": "Novedades de cobertura",
 };
 function screenTitle(screen: Screen, language: "en" | "es") {
   return (language === "es" ? SCREEN_TITLES_ES[screen] : undefined) ?? SCREEN_TITLES[screen];
@@ -459,7 +460,7 @@ export default function Home() {
     const requested = routeFromSearch(window.location.search);
     const requestedScreen = (requested?.screen ?? null) as Screen | null;
     if (requested?.params) setRouteParams(requested.params);
-    const allowedScreens: Screen[] = ["staff-home", "about", "terms", "feedback", "settings", "guided-entry", "admin-dashboard", "researcher-analytics", "client-profile", "client-directory", "county-directory", "emergency-directory", "notifications", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard", "referral-history", "privacy", "referral-status", "more", "gethelp", "map", "favorites", "search-results"];
+    const allowedScreens: Screen[] = ["staff-home", "about", "terms", "feedback", "settings", "guided-entry", "admin-dashboard", "researcher-analytics", "client-profile", "client-directory", "county-directory", "emergency-directory", "coverage-updates", "notifications", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard", "referral-history", "privacy", "referral-status", "more", "gethelp", "map", "favorites", "search-results"];
     // People looking for help land on the public navigator; staff reach the
     // workspace selector from "Staff sign-in" or ?screen=role-portal.
     const targetScreen = requestedScreen && allowedScreens.includes(requestedScreen) ? requestedScreen : "home";
@@ -1186,7 +1187,7 @@ export default function Home() {
           <div style={{ marginBottom: 16 }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: fg }}>{t.goodMorning}</div>
             <div style={{ fontSize: 14, color: subFg }}>{t.howCanWeHelp}</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><button onClick={() => setScreen("guided-entry")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)", padding: "11px 14px", fontWeight: 900, fontSize: 12, cursor: "pointer" }}><Sparkles size={15} aria-hidden="true" />{language === "es" ? "Empezar aquí" : "Start here"}</button><button onClick={() => setQuickGuideOpen(true)} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><FileText size={15} aria-hidden="true" />{language === "es" ? "Guía rápida de recursos" : "Quick resource guide"}</button><button type="button" data-open-referral-status onClick={() => navigate("referral-status")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Revisar mi referencia" : "Check my referral"}</button><button onClick={() => setLandingConsent("privacy")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ShieldCheck size={15} aria-hidden="true" />{language === "es" ? "Privacidad y consentimiento" : "Privacy & consent"}</button><button onClick={() => setLandingConsent("research")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Consentimiento de investigación" : "Research consent"}</button></div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><button onClick={() => setScreen("guided-entry")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: 0, borderRadius: 10, background: "var(--zs-color-brand)", color: "var(--zs-theme-on-primary)", padding: "11px 14px", fontWeight: 900, fontSize: 12, cursor: "pointer" }}><Sparkles size={15} aria-hidden="true" />{language === "es" ? "Empezar aquí" : "Start here"}</button><button onClick={() => setQuickGuideOpen(true)} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><FileText size={15} aria-hidden="true" />{language === "es" ? "Guía rápida de recursos" : "Quick resource guide"}</button><button type="button" data-open-referral-status onClick={() => navigate("referral-status")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Revisar mi referencia" : "Check my referral"}</button><button type="button" data-open-coverage-updates onClick={() => navigate("coverage-updates")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><HeartPulse size={15} aria-hidden="true" />{language === "es" ? "Novedades de Medi-Cal" : "Medi-Cal coverage updates"}</button><button onClick={() => setLandingConsent("privacy")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ShieldCheck size={15} aria-hidden="true" />{language === "es" ? "Privacidad y consentimiento" : "Privacy & consent"}</button><button onClick={() => setLandingConsent("research")} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--zs-theme-control-border)", borderRadius: 10, background: cardBg, color: "var(--zs-color-brand-strong)", padding: "10px 13px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><ClipboardList size={15} aria-hidden="true" />{language === "es" ? "Consentimiento de investigación" : "Research consent"}</button></div>
           </div>
           <InstallPrompt language={language} engaged={recentlyViewed.length > 0} />
           {sessionNotice && <p role="status" style={{ margin: "0 0 16px", padding: "12px 14px", borderRadius: 10, background: "var(--zs-color-success-soft)", color: "var(--zs-color-success-strong)", fontSize: 14, fontWeight: 700 }}>{sessionNotice}</p>}
@@ -2387,6 +2388,9 @@ export default function Home() {
   }
   if (screen === "emergency-directory") {
     return <div key={screen} className="zs-screen"><EmergencyResourceDirectory language={language} onBack={() => setScreen("more")} /></div>;
+  }
+  if (screen === "coverage-updates") {
+    return <div key={screen} className="zs-screen"><CoverageUpdates language={language} onBack={() => setScreen("home")} /></div>;
   }
   if (screen === "county-directory") {
     return <div key={screen} className="zs-screen"><CountyResourceDirectory language={language} onBack={() => setScreen("more")} /></div>;

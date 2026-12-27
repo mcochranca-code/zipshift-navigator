@@ -1,0 +1,468 @@
+{
+  "schema_version": 1,
+  "edition": "2027-01",
+  "published_at": "2026-12-26",
+  "counties": [
+    "Stanislaus",
+    "San Joaquin",
+    "Merced"
+  ],
+  "title": {
+    "en": "January 2027 coverage updates",
+    "es": "Novedades de cobertura de enero de 2027"
+  },
+  "intro": {
+    "en": "Big Medi-Cal changes start in January 2027. Most people keep their Medi-Cal. Read what applies to you, open every letter, and renew on time.",
+    "es": "En enero de 2027 empiezan cambios grandes en Medi-Cal. La mayoría de las personas siguen teniendo Medi-Cal. Lea lo que le aplica a usted, abra cada carta y renueve a tiempo."
+  },
+  "spanish_review": "machine-assisted; needs a human check by a fluent Spanish reader before it is called reviewed",
+  "items": [
+    {
+      "id": "2027-01-plans-stanislaus-san-joaquin",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "plan change",
+      "effective_date": null,
+      "counties": [
+        "Stanislaus",
+        "San Joaquin"
+      ],
+      "title": {
+        "en": "Your Medi-Cal plan choices in Stanislaus and San Joaquin",
+        "es": "Sus opciones de plan de Medi-Cal en Stanislaus y San Joaquin"
+      },
+      "summary": {
+        "en": "Health Net still serves Medi-Cal members in Stanislaus and San Joaquin. The other plan is Health Plan of San Joaquin (HPSJ). Some people can pick Kaiser Permanente.",
+        "es": "Health Net todavía atiende a miembros de Medi-Cal en Stanislaus y San Joaquin. El otro plan es Health Plan of San Joaquin (HPSJ). Algunas personas pueden elegir Kaiser Permanente."
+      },
+      "action": {
+        "en": "Not sure which plan you have? Look at your plan card, or call Health Care Options at 1-800-430-4263.",
+        "es": "¿No sabe qué plan tiene? Mire la tarjeta de su plan o llame a Health Care Options al 1-800-430-4263."
+      },
+      "source_url": "https://www.dhcs.ca.gov/individuals/medi-cal-managed-care-health-plan-directory/stanislaus-county",
+      "source_name": "DHCS: Medi-Cal Managed Care Health Plan Directory, Stanislaus County",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "DHCS: Health Plan Directory, San Joaquin County",
+          "url": "https://www.dhcs.ca.gov/individuals/medi-cal-managed-care-health-plan-directory/san-joaquin-county"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-plans-merced",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "plan change",
+      "effective_date": null,
+      "counties": [
+        "Merced"
+      ],
+      "title": {
+        "en": "Merced County: your Medi-Cal plan is the Alliance",
+        "es": "Condado de Merced: su plan de Medi-Cal es la Alliance"
+      },
+      "summary": {
+        "en": "In Merced County, Medi-Cal care comes through Central California Alliance for Health. HPSJ and Health Net are not Medi-Cal plans in Merced.",
+        "es": "En el condado de Merced, la atención de Medi-Cal es por medio de Central California Alliance for Health. HPSJ y Health Net no son planes de Medi-Cal en Merced."
+      },
+      "action": {
+        "en": "Questions about your doctor or benefits? Call the Alliance at 1-800-700-3874, ext. 5505.",
+        "es": "¿Preguntas sobre su doctor o sus beneficios? Llame a la Alliance al 1-800-700-3874, ext. 5505."
+      },
+      "source_url": "https://www.dhcs.ca.gov/individuals/medi-cal-managed-care-health-plan-directory/merced-county",
+      "source_name": "DHCS: Medi-Cal Managed Care Health Plan Directory, Merced County",
+      "checked_at": "2026-12-26"
+    },
+    {
+      "id": "2027-01-work-rule-starts",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "policy update",
+      "effective_date": "2027-01-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "New Medi-Cal work rule starts January 1",
+        "es": "La nueva regla de trabajo de Medi-Cal empieza el 1 de enero"
+      },
+      "summary": {
+        "en": "Some adults ages 19 to 64 must work, volunteer, go to school, or be in job training. You need 80 hours a month, or $580 a month in income, or school at least half-time. Many people do not have to do this. This includes parents of kids 13 or younger, people with a disability or a serious health, mental health, or drug or alcohol problem, and people who got out of jail or prison in the last 90 days.",
+        "es": "Algunos adultos de 19 a 64 años tendrán que trabajar, hacer trabajo voluntario, estudiar o capacitarse para un trabajo. Necesita 80 horas al mes, o $580 al mes de ingresos, o estudiar por lo menos medio tiempo. Muchas personas no tienen que hacerlo, como padres de niños de 13 años o menos, personas con una discapacidad o un problema serio de salud, salud mental, drogas o alcohol, y personas que salieron de la cárcel o prisión hace 90 días o menos."
+      },
+      "action": {
+        "en": "Open every Medi-Cal letter right away. Use the DHCS online check to see if the rule may apply to you. If you think you do not have to follow it, tell your county Medi-Cal office.",
+        "es": "Abra cada carta de Medi-Cal enseguida. Use la herramienta en línea del DHCS para ver si la regla le puede aplicar. Si cree que no tiene que cumplirla, avísele a la oficina de Medi-Cal de su condado."
+      },
+      "source_url": "https://www.dhcs.ca.gov/medi-cal/updates/medi-cal-changes",
+      "source_name": "DHCS: Medi-Cal Changes",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "DHCS: Medi-Cal Work Rules (online check)",
+          "url": "https://www.dhcs.ca.gov/medi-cal/updates/work-rules/"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-work-rule-grace-period",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "policy update",
+      "effective_date": "2027-01-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "A grace period for the work rule in 2027",
+        "es": "Un periodo de gracia para la regla de trabajo en 2027"
+      },
+      "summary": {
+        "en": "From January 1 to June 30, 2027, no new application will be denied just because of the work rule. If you already have Medi-Cal, you will not lose it just because of the work rule before September 2027.",
+        "es": "Del 1 de enero al 30 de junio de 2027, no se negará ninguna solicitud nueva solo por la regla de trabajo. Si usted ya tiene Medi-Cal, no lo perderá solo por la regla de trabajo antes de septiembre de 2027."
+      },
+      "action": {
+        "en": "Keep going to your doctor. Still answer every letter and renew on time. Missing a renewal deadline can still end your Medi-Cal.",
+        "es": "Siga yendo a su doctor. Aun así, conteste cada carta y renueve a tiempo. Si no cumple con la fecha de su renovación, todavía puede perder su Medi-Cal."
+      },
+      "source_url": "https://www.dhcs.ca.gov/november-2026-coverage-ambassador-webinar-questions-and-answers",
+      "source_name": "DHCS: Coverage Ambassador Webinar Questions and Answers (November 2026)",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "DHCS: Medi-Cal Changes",
+          "url": "https://www.dhcs.ca.gov/medi-cal/updates/medi-cal-changes"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-high-unemployment-exception",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "policy update",
+      "effective_date": "2026-09-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "Our counties can get a break from the work rule",
+        "es": "Nuestros condados pueden tener una excepción a la regla de trabajo"
+      },
+      "summary": {
+        "en": "On December 18, 2026, the federal government approved a work-rule break for some members in counties with high unemployment. Stanislaus, San Joaquin, and Merced are on the list starting September 1, 2026. The county puts the break in place for you in the months that count. DHCS will post the exact months.",
+        "es": "El 18 de diciembre de 2026, el gobierno federal aprobó una excepción a la regla de trabajo para algunos miembros en condados con mucho desempleo. Stanislaus, San Joaquin y Merced están en la lista desde el 1 de septiembre de 2026. El condado le aplica la excepción en los meses que cuentan. El DHCS publicará los meses exactos."
+      },
+      "action": {
+        "en": "You do not need to ask for this break. Still open your letters and answer them. Ask your county Medi-Cal office which months count.",
+        "es": "No tiene que pedir esta excepción. Aun así, abra sus cartas y contéstelas. Pregunte en la oficina de Medi-Cal de su condado qué meses cuentan."
+      },
+      "source_url": "https://www.dhcs.ca.gov/news/stakeholder-news-december-21-2026/",
+      "source_name": "DHCS: Stakeholder News, December 21, 2026",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "DHCS: Webinar Q&A (county applies the exception automatically)",
+          "url": "https://www.dhcs.ca.gov/november-2026-coverage-ambassador-webinar-questions-and-answers"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-six-month-renewals",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "renewal reminder",
+      "effective_date": "2027-03-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "Some adults will renew every 6 months, starting March 2027",
+        "es": "Algunos adultos renovarán cada 6 meses, desde marzo de 2027"
+      },
+      "summary": {
+        "en": "Starting March 1, 2027, some adults ages 19 to 64 must renew Medi-Cal two times a year, not once. People whose renewal month is March 2027 change first. If your renewal month is January or February 2027, your next renewal stays one year away. Pregnant people, American Indians and Alaska Natives, and former foster youth under 26 still renew once a year.",
+        "es": "Desde el 1 de marzo de 2027, algunos adultos de 19 a 64 años tendrán que renovar Medi-Cal dos veces al año, no una. Las personas cuyo mes de renovación es marzo de 2027 cambian primero. Si su mes de renovación es enero o febrero de 2027, su próxima renovación sigue siendo en un año. Las personas embarazadas, los indígenas americanos y nativos de Alaska, y los jóvenes menores de 26 años que estuvieron en cuidado de crianza (foster care) siguen renovando una vez al año."
+      },
+      "action": {
+        "en": "Find your renewal month in BenefitsCal or call your county. Watch for a yellow envelope and send it back by the due date.",
+        "es": "Busque su mes de renovación en BenefitsCal o llame a su condado. Esté pendiente de un sobre amarillo y devuélvalo antes de la fecha límite."
+      },
+      "source_url": "https://www.dhcs.ca.gov/medi-cal/updates/medi-cal-changes",
+      "source_name": "DHCS: Medi-Cal Changes",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "DHCS: ACWDL 26-14, six-month renewal timing",
+          "url": "https://www.dhcs.ca.gov/wp-content/uploads/2026/09/ACWDL-26-14.pdf"
+        },
+        {
+          "name": "HPSJ: Keep your Medi-Cal (yellow envelope)",
+          "url": "https://www.hpsj.com/keep/"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-retroactive-coverage",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "benefit change",
+      "effective_date": "2027-01-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "Less time to get help with old medical bills",
+        "es": "Menos tiempo para recibir ayuda con facturas médicas viejas"
+      },
+      "summary": {
+        "en": "Starting January 1, 2027, Medi-Cal will pay for fewer months of bills from before you applied. Adults without children: 1 month. Everyone else: 2 months.",
+        "es": "Desde el 1 de enero de 2027, Medi-Cal pagará menos meses de facturas de antes de su solicitud. Adultos sin hijos: 1 mes. Todos los demás: 2 meses."
+      },
+      "action": {
+        "en": "If you get care and do not have Medi-Cal, apply right away. Do not wait. Apply at BenefitsCal.com or at your county office.",
+        "es": "Si recibe atención médica y no tiene Medi-Cal, presente su solicitud enseguida. No espere. Hágalo en BenefitsCal.com o en la oficina de su condado."
+      },
+      "source_url": "https://www.dhcs.ca.gov/medi-cal/updates/medi-cal-changes",
+      "source_name": "DHCS: Medi-Cal Changes",
+      "checked_at": "2026-12-26"
+    },
+    {
+      "id": "2027-01-fee-for-service-move",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "plan change",
+      "effective_date": "2027-01-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "Some members leave their health plan on January 1",
+        "es": "Algunos miembros dejan su plan de salud el 1 de enero"
+      },
+      "summary": {
+        "en": "Starting January 1, 2027, people who are undocumented, some green card holders in the 5-year wait, and people with PRUCOL status get Medi-Cal straight from the state. This is called Fee-for-Service. You keep Medi-Cal, and Fee-for-Service does not mean you pay. Enhanced Care Management and Community Supports stop for these members.",
+        "es": "Desde el 1 de enero de 2027, las personas indocumentadas, algunas personas con tarjeta verde (green card) en la espera de 5 años y las personas con estatus PRUCOL reciben Medi-Cal directamente del estado. Esto se llama Fee-for-Service (pago por servicio). Usted sigue teniendo Medi-Cal, y Fee-for-Service no significa que usted tenga que pagar. Para estos miembros, terminan la Administración de Atención Mejorada (ECM) y los Apoyos Comunitarios (Community Supports)."
+      },
+      "action": {
+        "en": "Ask your doctor: “Do you take Medi-Cal Fee-for-Service?” Bring your Medi-Cal card (BIC) to every visit. For help finding a doctor, call 1-800-541-5555.",
+        "es": "Pregúntele a su doctor: “¿Acepta Medi-Cal Fee-for-Service?” Lleve su tarjeta de Medi-Cal (BIC) a cada cita. Para ayuda para encontrar un doctor, llame al 1-800-541-5555."
+      },
+      "source_url": "https://www.dhcs.ca.gov/medi-cal/updates/fee-for-service-transition/",
+      "source_name": "DHCS: Fee-for-Service Transition",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "DHCS: Medi-Cal Changes",
+          "url": "https://www.dhcs.ca.gov/medi-cal/updates/medi-cal-changes"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-hpsj-texts-and-renewal-help",
+      "plan": "HPSJ",
+      "category": "renewal reminder",
+      "effective_date": null,
+      "counties": [
+        "Stanislaus",
+        "San Joaquin"
+      ],
+      "title": {
+        "en": "HPSJ members: real Medi-Cal texts and free renewal help",
+        "es": "Miembros de HPSJ: mensajes de texto reales de Medi-Cal y ayuda gratis para renovar"
+      },
+      "summary": {
+        "en": "HPSJ says texts from 1-279-279-6004 are real messages from Medi-Cal (DHCS). Renewing Medi-Cal never costs money. If someone asks you to pay, do not send money.",
+        "es": "HPSJ dice que los mensajes de texto del 1-279-279-6004 son mensajes reales de Medi-Cal (DHCS). Renovar Medi-Cal nunca cuesta dinero. Si alguien le pide pagar, no mande dinero."
+      },
+      "action": {
+        "en": "Save the number 1-279-279-6004. For free help to renew, call HPSJ Enrollment Assistance at 209-888-1750. In Stanislaus, you can also call the Parent Resource Center at 209-549-8193.",
+        "es": "Guarde el número 1-279-279-6004. Para ayuda gratis para renovar, llame a Asistencia de Inscripción de HPSJ al 209-888-1750. En Stanislaus, también puede llamar al Parent Resource Center al 209-549-8193."
+      },
+      "source_url": "https://www.hpsj.com/keep/",
+      "source_name": "Health Plan of San Joaquin / Mountain Valley Health Plan: Keep your Medi-Cal",
+      "checked_at": "2026-12-26"
+    },
+    {
+      "id": "2027-01-health-net-member-help",
+      "plan": "Health Net",
+      "category": "renewal reminder",
+      "effective_date": null,
+      "counties": [
+        "Stanislaus",
+        "San Joaquin"
+      ],
+      "title": {
+        "en": "Health Net members: who to call about 2027 changes",
+        "es": "Miembros de Health Net: a quién llamar sobre los cambios de 2027"
+      },
+      "summary": {
+        "en": "Health Net Member Services can answer questions about your care and the 2027 changes. They are open 24 hours a day, 7 days a week. Members who move to Fee-for-Service on January 1 keep using their Medi-Cal card (BIC). No new card is sent.",
+        "es": "Servicios para Miembros de Health Net puede contestar preguntas sobre su atención y los cambios de 2027. Atienden las 24 horas, los 7 días de la semana. Los miembros que pasan a Fee-for-Service el 1 de enero siguen usando su tarjeta de Medi-Cal (BIC). No se manda una tarjeta nueva."
+      },
+      "action": {
+        "en": "Call Health Net Member Services at 1-800-675-6110 (TTY 711). Keep your address up to date with Health Net or your county Medi-Cal office.",
+        "es": "Llame a Servicios para Miembros de Health Net al 1-800-675-6110 (TTY 711). Mantenga su dirección al día con Health Net o con la oficina de Medi-Cal de su condado."
+      },
+      "source_url": "https://www.healthnet.com/content/healthnet/en_us/members/medi-cal.html",
+      "source_name": "Health Net: Medi-Cal Members",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "Health Net: Unsatisfactory Immigration Status Members Information",
+          "url": "https://www.healthnet.com/content/healthnet/en_us/members/medi-cal/medi-cal-ffs-uis-member-transition.html"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-calaim-extended",
+      "plan": "CalAIM",
+      "category": "policy update",
+      "effective_date": "2027-01-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "CalAIM programs keep going through 2027",
+        "es": "Los programas de CalAIM siguen durante 2027"
+      },
+      "summary": {
+        "en": "CalAIM was set to end on December 31, 2026. Now it will go on for one more year, to December 31, 2027. These keep going: help for people leaving jail or prison (reentry services), drug and alcohol care through Drug Medi-Cal, and Recovery Incentives.",
+        "es": "CalAIM iba a terminar el 31 de diciembre de 2026. Ahora seguirá un año más, hasta el 31 de diciembre de 2027. Siguen: la ayuda para personas que salen de la cárcel o prisión (servicios de reingreso), la atención de drogas y alcohol por medio de Drug Medi-Cal y el programa Recovery Incentives."
+      },
+      "action": {
+        "en": "If you get one of these services, keep going. If you or someone you know will leave jail or prison soon, ask about Medi-Cal reentry services.",
+        "es": "Si recibe uno de estos servicios, siga yendo. Si usted o alguien que conoce va a salir pronto de la cárcel o prisión, pregunte por los servicios de reingreso de Medi-Cal."
+      },
+      "source_url": "https://www.dhcs.ca.gov/news/california-secures-one-year-extension-to-continue-successful-calaim-programs-while-renewal-review-continues/",
+      "source_name": "DHCS: California Secures One-Year Extension to Continue CalAIM Programs (December 14, 2026)",
+      "checked_at": "2026-12-26"
+    },
+    {
+      "id": "2027-01-post-hospital-housing-change",
+      "plan": "CalAIM",
+      "category": "benefit change",
+      "effective_date": "2027-01-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "Changes to housing help after a hospital stay",
+        "es": "Cambios en la ayuda de vivienda después del hospital"
+      },
+      "summary": {
+        "en": "On January 1, 2027, Short-Term Post-Hospitalization Housing ends as its own service. DHCS plans to fold it into Recuperative Care. Recuperative Care is a place to heal after an illness or injury if you have no stable home. It continues, but Medi-Cal will no longer pay for the room and meals. You still get care coordination and case management there.",
+        "es": "El 1 de enero de 2027, termina la Vivienda a Corto Plazo después de la Hospitalización (Short-Term Post-Hospitalization Housing) como servicio aparte. El DHCS planea unirla a los Cuidados de Recuperación (Recuperative Care). Recuperative Care es un lugar para sanar después de una enfermedad o lesión si no tiene un hogar estable. Este servicio sigue, pero Medi-Cal ya no pagará el cuarto ni las comidas. Allí todavía recibe coordinación de cuidados y manejo de casos."
+      },
+      "action": {
+        "en": "If you use one of these services now, ask your care manager or health plan today what your next step is.",
+        "es": "Si usa uno de estos servicios ahora, pregúntele hoy a su administrador de cuidados o a su plan de salud cuál es su próximo paso."
+      },
+      "source_url": "https://www.dhcs.ca.gov/news/california-secures-one-year-extension-to-continue-successful-calaim-programs-while-renewal-review-continues/",
+      "source_name": "DHCS: California Secures One-Year Extension to Continue CalAIM Programs (December 14, 2026)",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "DHCS: Stakeholder News, December 21, 2026",
+          "url": "https://www.dhcs.ca.gov/news/stakeholder-news-december-21-2026/"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-transitional-rent",
+      "plan": "CalAIM",
+      "category": "benefit change",
+      "effective_date": "2026-01-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "Reminder: Transitional Rent can pay up to 6 months of rent",
+        "es": "Recordatorio: Transitional Rent puede pagar hasta 6 meses de renta"
+      },
+      "summary": {
+        "en": "All Medi-Cal health plans must offer Transitional Rent to members who qualify. It can pay up to 6 months of rent in a temporary or permanent place. It is for people who are homeless or at risk. They must also have certain mental health or drug use needs, and be going through a big change, like leaving jail, prison, a hospital, or foster care.",
+        "es": "Todos los planes de salud de Medi-Cal deben ofrecer Transitional Rent (renta de transición) a los miembros que califican. Puede pagar hasta 6 meses de renta en un lugar temporal o permanente. Es para personas sin hogar o en riesgo de perderlo. También deben tener ciertas necesidades de salud mental o de uso de drogas, y estar pasando por un cambio grande, como salir de la cárcel, la prisión, un hospital o el cuidado de crianza (foster care)."
+      },
+      "action": {
+        "en": "Ask your health plan or your care manager if you qualify. Plans here are HPSJ, Health Net, and the Alliance. If you move to Fee-for-Service on January 1, you cannot get this help.",
+        "es": "Pregúntele a su plan de salud o a su administrador de cuidados si usted califica. Aquí los planes son HPSJ, Health Net y la Alliance. Si usted pasa a Fee-for-Service el 1 de enero, no puede recibir esta ayuda."
+      },
+      "source_url": "https://www.dhcs.ca.gov/newsroom-office-of-communications/january-5-2026",
+      "source_name": "DHCS: Stakeholder Update, January 5, 2026 (Transitional Rent)",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "DHCS: Medi-Cal Changes",
+          "url": "https://www.dhcs.ca.gov/medi-cal/updates/medi-cal-changes"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-asset-limit-july-2027",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "benefit change",
+      "effective_date": "2027-07-01",
+      "counties": [
+        "Stanislaus",
+        "San Joaquin",
+        "Merced"
+      ],
+      "title": {
+        "en": "Asset limit for older adults and people with disabilities drops in July 2027",
+        "es": "Baja el límite de bienes para mayores y personas con discapacidad en julio de 2027"
+      },
+      "summary": {
+        "en": "Right now, some members can own up to $130,000 in things that count, like bank accounts and cash. Each extra person adds $65,000. On July 1, 2027, the limit drops to $21,000 for one person and $31,000 for two people. The home you live in and one car do not count.",
+        "es": "Ahora, algunos miembros pueden tener hasta $130,000 en bienes que cuentan, como cuentas de banco y dinero en efectivo. Cada persona adicional suma $65,000. El 1 de julio de 2027, el límite baja a $21,000 para una persona y $31,000 para dos personas. La casa donde vive y un vehículo no cuentan."
+      },
+      "action": {
+        "en": "Are you 65 or older? Do you have a disability or live in a nursing home? Ask your county Medi-Cal office before July how this may affect you.",
+        "es": "¿Tiene 65 años o más? ¿Tiene una discapacidad o vive en un asilo de ancianos (nursing home)? Pregunte antes de julio en la oficina de Medi-Cal de su condado cómo esto le puede afectar."
+      },
+      "source_url": "https://stanworks.com/hr1/index.html",
+      "source_name": "Stanislaus County Community Services Agency: Navigating H.R. 1",
+      "checked_at": "2026-12-26",
+      "more_sources": [
+        {
+          "name": "DHCS: Medi-Cal Changes",
+          "url": "https://www.dhcs.ca.gov/medi-cal/updates/medi-cal-changes"
+        }
+      ]
+    },
+    {
+      "id": "2027-01-stanislaus-csa-contacts",
+      "plan": "Medi-Cal (DHCS)",
+      "category": "renewal reminder",
+      "effective_date": null,
+      "counties": [
+        "Stanislaus"
+      ],
+      "title": {
+        "en": "Stanislaus: where to apply, renew, or ask about Medi-Cal",
+        "es": "Stanislaus: dónde solicitar, renovar o preguntar sobre Medi-Cal"
+      },
+      "summary": {
+        "en": "The Stanislaus County Community Services Agency (CSA) runs Medi-Cal here. The main office is at 251 E. Hackett Road, Modesto. People without a home can turn in applications at the CSA Housing & Homeless Access Center, 912 D Street, Modesto. Offices are open Monday to Friday, 8 a.m. to 5 p.m.",
+        "es": "La Agencia de Servicios Comunitarios del condado de Stanislaus (CSA) maneja Medi-Cal aquí. La oficina principal está en 251 E. Hackett Road, Modesto. Las personas sin hogar pueden entregar solicitudes en el CSA Housing & Homeless Access Center, 912 D Street, Modesto. Las oficinas abren de lunes a viernes, de 8 a.m. a 5 p.m."
+      },
+      "action": {
+        "en": "Call 1-877-652-0734, or apply or renew online at BenefitsCal.com. Tell CSA right away if your address or phone number changes.",
+        "es": "Llame al 1-877-652-0734, o haga su solicitud o renovación en línea en BenefitsCal.com. Avísele enseguida a CSA si cambia su dirección o su número de teléfono."
+      },
+      "source_url": "https://stanworks.com/medi-cal/index.html",
+      "source_name": "Stanislaus County Community Services Agency: Medi-Cal",
+      "checked_at": "2026-12-26"
+    }
+  ]
+}

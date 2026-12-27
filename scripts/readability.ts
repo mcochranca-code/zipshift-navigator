@@ -21,6 +21,7 @@ export const CLIENT_COPY_FILES = [
   "client/src/components/EmergencyResourceDirectory.tsx",
   "client/src/components/GuidedAccess.tsx",
   "client/src/components/ClientQuickGuideModal.tsx",
+  "client/src/components/CoverageUpdates.tsx",
   "client/src/lib/stepTracker.ts",
   "client/src/lib/offline.ts",
   "shared/referralStatus.ts",

@@ -17,7 +17,7 @@ export const APP_SCREENS = [
   "splash", "home", "map", "favorites", "gethelp", "more",
   "search-results", "resource-detail", "before-you-go", "directions",
   "about", "privacy", "terms", "feedback", "settings", "referral-status",
-  "intake-form", "admin-dashboard", "researcher-analytics", "referral-history", "client-profile", "client-directory", "county-directory", "emergency-directory", "notifications", "referral-destination", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard", "guided-entry", "staff-home",
+  "intake-form", "admin-dashboard", "researcher-analytics", "referral-history", "client-profile", "client-directory", "county-directory", "emergency-directory", "notifications", "referral-destination", "role-portal", "staff-intake", "referrals-dispatch", "care-coordination", "specialist-dashboard", "guided-entry", "staff-home", "coverage-updates",
 ] as const;
 export type AppScreen = (typeof APP_SCREENS)[number];
 
@@ -94,7 +94,7 @@ export function sameRoute(a: AppRoute, b: AppRoute) {
 
 // ── Menu ───────────────────────────────────────────────────────────────────
 export type NavIcon =
-  | "home" | "search" | "map" | "greenbook" | "aor" | "saved" | "status" | "emergency" | "county" | "guided"
+  | "home" | "search" | "map" | "greenbook" | "aor" | "saved" | "status" | "emergency" | "county" | "guided" | "coverage"
   | "profile" | "notifications" | "history" | "consent"
   | "caseload" | "handoffs" | "work" | "care" | "intake" | "outcomes" | "reports" | "research" | "encounter" | "directory" | "team" | "portal"
   | "settings" | "about" | "privacy" | "terms" | "feedback";
@@ -125,6 +125,7 @@ export function navGroups(ctx: NavContext): NavGroup[] {
       item("guided", "guided", "Start here (guided)", "Empezar aquí (guiado)", { screen: "guided-entry" }),
       item("emergency", "emergency", "Emergency resources", "Recursos de emergencia", { screen: "emergency-directory" }),
       item("county", "county", "County resource directory", "Directorio del condado", { screen: "county-directory" }),
+      item("coverage", "coverage", "Coverage updates (Medi-Cal)", "Novedades de cobertura (Medi-Cal)", { screen: "coverage-updates" }),
     ],
   });
 
